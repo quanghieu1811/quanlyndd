@@ -131,7 +131,7 @@ Trước khi gọi API AI, client phân tích câu hỏi tiếng Việt (không 
 - **Kiểm soát quyền 2 tầng**: Cả client (`buildAuthorizedContext`) và server (`enforceDataIsolation` + `pruneContextForQuery` dựa trên Bearer Token đã xác thực) đều lọc dữ liệu theo đúng vai trò (Khách không thấy điểm; PHHS chỉ thấy duy nhất dữ liệu con mình; Tổ trưởng chỉ thấy tổ mình).
 - **Nén dữ liệu (`formatCompactContext`)**: Thay thế JSON cồng kềnh bằng định dạng text cấu trúc mật độ cao (giảm ~75–85% token), giới hạn top bản ghi tiêu biểu và 2 lượt hội thoại gần nhất.
 - **Rate Limiter cửa sổ trượt 60 giây (`checkTpmQuota`)**: Giám sát lưu lượng token/phút trên server (`MAX_TPM_LIMIT = 16,000`, ngưỡng an toàn `SAFE_TPM_CAP = 14,500`). Nếu sắp chạm trần, server tự động trễ ngắn ($\le 4$ giây) để điều phối hoặc trả mã `429` kèm số liệu TPM thực tế (`/api/ai-assistant/token-status`).
-- **Streaming & Dự phòng mô hình**: Hỗ trợ phản hồi luồng SSE (`stream: true`), tự động fallback từ `PRIMARY_MODEL` (`gemini-4-hydrogen`) sang `SECONDARY_MODEL` (`gemini-3.1-flash-lite`) khi gặp lỗi tạm thời, và có bộ tổng hợp dự phòng phía client (`synthesizeClientResponse`) nếu mất kết nối AI.
+- **Streaming & Dự phòng mô hình**: Hỗ trợ phản hồi luồng SSE (`stream: true`), tự động fallback từ `PRIMARY_MODEL` (`gemini-3.1-flash-lite`) sang `SECONDARY_MODEL` (`gemini-3.5-flash-lite`) khi gặp lỗi tạm thời, và có bộ tổng hợp dự phòng phía client (`synthesizeClientResponse`) nếu mất kết nối AI.
 
 ### 6.3. OCR Đọc đơn & Chữ viết tay (`/api/ocr-document`)
 - Nhận ảnh Base64 (đơn xin phép nghỉ học viết tay, giấy khen, phiếu khám bệnh, thẻ BHYT...) kèm danh sách học sinh của lớp hiện tại.
