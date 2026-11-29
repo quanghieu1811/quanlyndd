@@ -434,9 +434,13 @@ function getServerGeminiClient(): GoogleGenAI | null {
   });
 }
 
-// Standard model selection (fast, reliable, low token footprint)
-const PRIMARY_MODEL = 'gemini-3.1-flash-lite';
-const SECONDARY_MODEL = 'gemini-3.5-flash-lite';
+// Chat AI model selection (Gemini 3 Flash Lite)
+const CHAT_PRIMARY_MODEL = 'gemini-3.1-flash-lite';
+const CHAT_SECONDARY_MODEL = 'gemini-3.5-flash-lite';
+
+// OCR model selection (Gemma 4 Vision combined with Tesseract.js pre-OCR)
+const OCR_PRIMARY_MODEL = 'gemma-4-31b-it';
+const OCR_SECONDARY_MODEL = 'gemma-4-26b-a4b-it';
 
 // ----------------------------------------------------------------------------
 // 16K TPM (TOKENS PER MINUTE) RATE LIMITER & BUDGET MANAGER
@@ -1754,11 +1758,18 @@ app.post('/api/auth/change-admin-password', (req: Request, res: Response) => {
   }
 });
 
-// AI Document & Handwriting OCR endpoint using Gemma 4
+// AI Document & Handwriting OCR endpoint using Tesseract.js + Gemma 4
 app.post('/api/ocr-document', async (req: Request, res: Response) => {
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
-    const { imageBase64, mimeType = 'image/jpeg', currentClassId = '8A1', studentList = [] } = body;
+    const {
+      imageBase64,
+      mimeType = 'image/jpeg',
+      currentClassId = '8A1',
+      studentList = [],
+      tesseractText = '',
+      tesseractConfidence,
+    } = body;
 
     if (!imageBase64 || typeof imageBase64 !== 'string') {
       res.status(400).json({ error: 'Dữ liệu hình ảnh không hợp lệ hoặc bị trống.' });
@@ -1783,6 +1794,16 @@ app.post('/api/ocr-document', async (req: Request, res: Response) => {
       },
     };
 
+    const cleanTesseractText =
+      typeof tesseractText === 'string' ? tesseractText.trim().slice(0, 6000) : '';
+    const tesseractSection = cleanTesseractText
+      ? `\nVăn bản thô tách trước từ Tesseract.js${
+          typeof tesseractConfidence === 'number'
+            ? ` (độ tin cậy ~${Math.round(tesseractConfidence)}%)`
+            : ''
+        } để đối chiếu thêm (có thể sai sót dấu hoặc chữ viết tay, hãy ưu tiên đối chiếu trực tiếp với hình ảnh gốc):\n"""\n${cleanTesseractText}\n"""\n`
+      : '';
+
     const studentNamesContext =
       Array.isArray(studentList) && studentList.length > 0
         ? `Danh sách học sinh lớp ${currentClassId} để bạn đối chiếu tên:\n` +
@@ -1791,7 +1812,7 @@ app.post('/api/ocr-document', async (req: Request, res: Response) => {
 
     const promptText = `Bạn là chuyên gia OCR và trợ lý giáo vụ thông minh của trường học Việt Nam (Trường THCS Nguyễn Đăng Đạo).
 Nhiệm vụ của bạn:
-1. Đọc và nhận diện kỹ hình ảnh tài liệu, văn bản hoặc đơn từ đính kèm (có thể là chữ viết tay của phụ huynh/học sinh hoặc văn bản in ấn, ví dụ: Đơn xin phép nghỉ học, Giấy khen học sinh giỏi, Giấy xác nhận y tế / viện phí, Thẻ BHYT, Giấy chứng nhận, Biên bản / Bản kiểm điểm...).
+1. Đọc và nhận diện kỹ hình ảnh tài liệu, văn bản hoặc đơn từ đính kèm (có thể là chữ viết tay của phụ huynh/học sinh hoặc văn bản in ấn, ví dụ: Đơn xin phép nghỉ học, Giấy khen học sinh giỏi, Giấy xác nhận y tế / viện phí, Thẻ BHYT, Giấy chứng nhận, Biên bản / Bản kiểm điểm...), kết hợp với bản tách chữ tham khảo từ Tesseract.js (nếu có).
 2. Trích xuất chính xác các thông tin quan trọng:
    - detectedStudentName: Tên đầy đủ có dấu của học sinh trong văn bản (ví dụ "Nguyễn Quang Hiếu").
    - matchedStudentId: Nếu trong danh sách học sinh lớp ${currentClassId} có học sinh trùng hoặc tương ứng tên này, hãy điền ID của học sinh đó.
@@ -1801,8 +1822,8 @@ Nhiệm vụ của bạn:
    - documentType: Loại hồ sơ, chọn một trong các giá trị: "Đơn xin phép nghỉ học", "Giấy khen / Giải thưởng", "Giấy xác nhận y tế / Khám bệnh", "Thẻ BHYT", "Bản kiểm điểm / Giải trình", hoặc "Tài liệu khác".
    - documentDate: Ngày tháng ghi trong đơn / giấy tờ (ví dụ "04/11/2026").
    - reasonOrSummary: Tóm tắt ngắn gọn và chuẩn xác 1-2 câu về nội dung hoặc lý do (ví dụ: "Kính xin phép cô cho em Nguyễn Quang Hiếu nghỉ học ngày 04/11 do bị sốt, gia đình cam kết nhắc con học bài đầy đủ.").
-   - fullText: Toàn bộ văn bản đã đọc được từ ảnh (chữ viết tay hoặc in ấn nguyên văn).
-
+   - fullText: Toàn bộ văn bản đã đọc và hiệu chỉnh chuẩn dấu tiếng Việt từ ảnh (kết hợp đối chiếu Tesseract.js và ảnh gốc).
+${tesseractSection}
 ${studentNamesContext}
 
 Hãy phản hồi DUY NHẤT dưới dạng JSON thuần (không thêm markdown \`\`\` hay giải thích ngoài JSON) theo cấu trúc:
@@ -1855,9 +1876,9 @@ Hãy phản hồi DUY NHẤT dưới dạng JSON thuần (không thêm markdown 
 
     let ocrResult: any = null;
     let lastOcrError: unknown = null;
-    let lastOcrModel = PRIMARY_MODEL;
+    let lastOcrModel = OCR_PRIMARY_MODEL;
     const ocrFailedAttempts: string[] = [];
-    const modelsToTry = [PRIMARY_MODEL, SECONDARY_MODEL];
+    const modelsToTry = [OCR_PRIMARY_MODEL, OCR_SECONDARY_MODEL];
 
     for (const modelName of modelsToTry) {
       lastOcrModel = modelName;
@@ -1906,10 +1927,23 @@ Hãy phản hồi DUY NHẤT dưới dạng JSON thuần (không thêm markdown 
       return;
     }
 
+    const detectedStudentName =
+      ocrResult.detectedStudentName || ocrResult.studentName || '';
+    const fullText =
+      ocrResult.fullText || ocrResult.rawText || cleanTesseractText || '';
+
     res.json({
       success: true,
-      data: ocrResult,
+      data: {
+        ...ocrResult,
+        detectedStudentName,
+        studentName: detectedStudentName,
+        fullText,
+        rawText: fullText,
+        tesseractText: cleanTesseractText || undefined,
+      },
       model: lastOcrModel,
+      tesseractUsed: Boolean(cleanTesseractText),
     });
   } catch (err: any) {
     console.error('Error in /api/ocr-document:', err);
@@ -2085,13 +2119,13 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Súc tích, đi thẳng vào trọng tâm, 
       res.setHeader('Connection', 'keep-alive');
 
       let streamRes;
-      let activeModel = PRIMARY_MODEL;
+      let activeModel = CHAT_PRIMARY_MODEL;
       let streamErr: unknown = null;
       const streamAttemptErrors: string[] = [];
 
       try {
         streamRes = await client.models.generateContentStream({
-          model: PRIMARY_MODEL,
+          model: CHAT_PRIMARY_MODEL,
           contents: fullPromptString,
           config: modelGenConfig,
         });
@@ -2099,14 +2133,14 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Súc tích, đi thẳng vào trọng tâm, 
         streamErr = err;
         const details = extractErrorDetails(err);
         streamAttemptErrors.push(
-          `${details.status ? `[HTTP ${details.status}] ` : ''}(${PRIMARY_MODEL}) ${details.message}`
+          `${details.status ? `[HTTP ${details.status}] ` : ''}(${CHAT_PRIMARY_MODEL}) ${details.message}`
         );
-        console.warn(`Primary model ${PRIMARY_MODEL} failed, trying secondary ${SECONDARY_MODEL}...`, err);
+        console.warn(`Primary model ${CHAT_PRIMARY_MODEL} failed, trying secondary ${CHAT_SECONDARY_MODEL}...`, err);
         if (!isAuthKeyError(err)) {
-          activeModel = SECONDARY_MODEL;
+          activeModel = CHAT_SECONDARY_MODEL;
           try {
             streamRes = await client.models.generateContentStream({
-              model: SECONDARY_MODEL,
+              model: CHAT_SECONDARY_MODEL,
               contents: fullPromptString,
               config: modelGenConfig,
             });
@@ -2157,56 +2191,56 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Súc tích, đi thẳng vào trọng tâm, 
 
     let replyText = '';
     let lastError: unknown = null;
-    let lastModel = PRIMARY_MODEL;
+    let lastModel = CHAT_PRIMARY_MODEL;
     const failedAttempts: string[] = [];
 
-    // Attempt with Primary Model
+    // Attempt with Primary Chat Model
     try {
-      lastModel = PRIMARY_MODEL;
+      lastModel = CHAT_PRIMARY_MODEL;
       const response = await client.models.generateContent({
-        model: PRIMARY_MODEL,
+        model: CHAT_PRIMARY_MODEL,
         contents: fullPromptString,
         config: modelGenConfig,
       });
       if (response.text && response.text.trim().length > 0) {
         replyText = response.text;
       } else {
-        const emptyDesc = describeEmptyGenAiResponse(response, PRIMARY_MODEL);
+        const emptyDesc = describeEmptyGenAiResponse(response, CHAT_PRIMARY_MODEL);
         lastError = new Error(emptyDesc);
-        failedAttempts.push(`(${PRIMARY_MODEL}) ${emptyDesc}`);
+        failedAttempts.push(`(${CHAT_PRIMARY_MODEL}) ${emptyDesc}`);
       }
     } catch (err: any) {
       lastError = err;
       const details = extractErrorDetails(err);
       failedAttempts.push(
-        `${details.status ? `[HTTP ${details.status}] ` : ''}(${PRIMARY_MODEL}) ${details.message}`
+        `${details.status ? `[HTTP ${details.status}] ` : ''}(${CHAT_PRIMARY_MODEL}) ${details.message}`
       );
-      console.warn(`AI model error (${PRIMARY_MODEL}):`, err);
+      console.warn(`AI model error (${CHAT_PRIMARY_MODEL}):`, err);
     }
 
-    // Fallback to Secondary Model if primary failed and not auth key error
+    // Fallback to Secondary Chat Model if primary failed and not auth key error
     if (!replyText && !isAuthKeyError(lastError) && !isNonRetryableGemmaError(lastError)) {
       try {
-        lastModel = SECONDARY_MODEL;
+        lastModel = CHAT_SECONDARY_MODEL;
         const response = await client.models.generateContent({
-          model: SECONDARY_MODEL,
+          model: CHAT_SECONDARY_MODEL,
           contents: fullPromptString,
           config: modelGenConfig,
         });
         if (response.text && response.text.trim().length > 0) {
           replyText = response.text;
         } else {
-          const emptyDesc = describeEmptyGenAiResponse(response, SECONDARY_MODEL);
+          const emptyDesc = describeEmptyGenAiResponse(response, CHAT_SECONDARY_MODEL);
           lastError = new Error(emptyDesc);
-          failedAttempts.push(`(${SECONDARY_MODEL}) ${emptyDesc}`);
+          failedAttempts.push(`(${CHAT_SECONDARY_MODEL}) ${emptyDesc}`);
         }
       } catch (err: any) {
         lastError = err;
         const details = extractErrorDetails(err);
         failedAttempts.push(
-          `${details.status ? `[HTTP ${details.status}] ` : ''}(${SECONDARY_MODEL}) ${details.message}`
+          `${details.status ? `[HTTP ${details.status}] ` : ''}(${CHAT_SECONDARY_MODEL}) ${details.message}`
         );
-        console.warn(`Secondary AI model error (${SECONDARY_MODEL}):`, err);
+        console.warn(`Secondary AI model error (${CHAT_SECONDARY_MODEL}):`, err);
       }
     }
 

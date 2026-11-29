@@ -13,6 +13,7 @@ import {
   deleteParentSubmission,
 } from '../services/db.ts';
 import { ParentDocConfigModal } from './ParentDocConfigModal.tsx';
+import { createWorker } from 'tesseract.js';
 import {
   FolderCheck,
   Plus,
@@ -87,14 +88,18 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
 
   // OCR Document Scanning States
   const [ocrScanning, setOcrScanning] = useState(false);
+  const [ocrStageText, setOcrStageText] = useState<string>('');
   const [ocrResult, setOcrResult] = useState<{
     studentName?: string;
+    matchedStudentId?: string;
     parentName?: string;
     parentPhone?: string;
     documentType?: string;
     date?: string;
     reasonOrSummary?: string;
     rawText?: string;
+    modelUsed?: string;
+    tesseractUsed?: boolean;
   } | null>(null);
   const [ocrError, setOcrError] = useState<string | null>(null);
   const [ocrAutoFilled, setOcrAutoFilled] = useState(false);
@@ -142,7 +147,49 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
     setIsSubmitModalOpen(true);
   };
 
-  // Perform AI OCR Scanning via server-side Gemma 4
+  // Extract raw text on browser using Tesseract.js (non-blocking fallback if language download/timeout fails)
+  const extractWithTesseract = async (
+    imageDataUrl: string
+  ): Promise<{ text: string; confidence?: number }> => {
+    const workerRef: { current: Awaited<ReturnType<typeof createWorker>> | null } = {
+      current: null,
+    };
+    try {
+      const runOcr = async () => {
+        try {
+          workerRef.current = await createWorker('vie+eng', 1, {
+            logger: (m) => {
+              if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+                setOcrStageText(`Tesseract.js đang tách chữ ảnh (${Math.round(m.progress * 100)}%)...`);
+              }
+            },
+          });
+        } catch {
+          workerRef.current = await createWorker('eng', 1);
+        }
+        const result = await workerRef.current.recognize(imageDataUrl);
+        return {
+          text: (result?.data?.text || '').trim(),
+          confidence: typeof result?.data?.confidence === 'number' ? result.data.confidence : undefined,
+        };
+      };
+
+      const timeoutPromise = new Promise<{ text: string; confidence?: number }>((resolve) => {
+        setTimeout(() => resolve({ text: '' }), 15000);
+      });
+
+      return await Promise.race([runOcr(), timeoutPromise]);
+    } catch (tessErr) {
+      console.warn('Tesseract.js pre-OCR warning:', tessErr);
+      return { text: '' };
+    } finally {
+      if (workerRef.current) {
+        await workerRef.current.terminate().catch(() => {});
+      }
+    }
+  };
+
+  // Perform Hybrid OCR Scanning: Tesseract.js (client) + Gemma 4 (server)
   const handleScanDocument = async (base64UrlOverride?: string) => {
     const fileUrlToScan = base64UrlOverride || subFileUrl;
     if (!fileUrlToScan) {
@@ -159,12 +206,26 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
       else if (fileUrlToScan.startsWith('data:image/webp')) mimeType = 'image/webp';
       else if (fileUrlToScan.startsWith('data:application/pdf')) mimeType = 'application/pdf';
 
+      let tesseractText = '';
+      let tesseractConfidence: number | undefined = undefined;
+      if (fileUrlToScan.startsWith('data:image')) {
+        setOcrStageText('Tesseract.js đang quét và tách chữ từ hình ảnh...');
+        const tessResult = await extractWithTesseract(fileUrlToScan);
+        tesseractText = tessResult.text;
+        tesseractConfidence = tessResult.confidence;
+      }
+
+      setOcrStageText('Gemma 4 đang phân tích ngữ nghĩa & chuẩn hóa thông tin...');
       const resp = await fetch('/api/ocr-document', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           imageBase64: fileUrlToScan,
           mimeType,
+          currentClassId: selectedClassId,
+          studentList: students.map((s) => ({ id: s.id, name: s.name, group: s.group })),
+          tesseractText,
+          tesseractConfidence,
         }),
       });
 
@@ -191,7 +252,15 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
         throw new Error(`${baseMsg}${detailSuffix}`);
       }
 
-      const extracted = resData.data;
+      const rawExtracted = resData.data || {};
+      const extracted = {
+        ...rawExtracted,
+        studentName: rawExtracted.studentName || rawExtracted.detectedStudentName || '',
+        rawText: rawExtracted.rawText || rawExtracted.fullText || tesseractText || '',
+        date: rawExtracted.date || rawExtracted.documentDate || '',
+        modelUsed: resData.model,
+        tesseractUsed: Boolean(resData.tesseractUsed || tesseractText),
+      };
       setOcrResult(extracted);
 
       // Auto-fill values if available
@@ -205,15 +274,22 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
         setSubNotes(extracted.reasonOrSummary);
       }
 
-      // Try matching student name with students in class
-      if (extracted.studentName && (!isPhhs || !currentChildStudent)) {
-        const detected = extracted.studentName.trim().toLowerCase();
-        const matched = students.find((s) => {
-          const sName = s.name.trim().toLowerCase();
-          return sName === detected || sName.includes(detected) || detected.includes(sName);
-        });
-        if (matched) {
-          setSubStudentId(matched.id);
+      // Try matching student ID or name with students in class
+      if ((!isPhhs || !currentChildStudent)) {
+        const matchedById = extracted.matchedStudentId
+          ? students.find((s) => s.id === extracted.matchedStudentId)
+          : undefined;
+        if (matchedById) {
+          setSubStudentId(matchedById.id);
+        } else if (extracted.studentName) {
+          const detected = extracted.studentName.trim().toLowerCase();
+          const matched = students.find((s) => {
+            const sName = s.name.trim().toLowerCase();
+            return sName === detected || sName.includes(detected) || detected.includes(sName);
+          });
+          if (matched) {
+            setSubStudentId(matched.id);
+          }
         }
       }
 
@@ -241,6 +317,7 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
       setOcrError(err.message || 'Lỗi khi quét OCR tài liệu.');
     } finally {
       setOcrScanning(false);
+      setOcrStageText('');
     }
   };
 
@@ -1226,10 +1303,10 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
                         <Loader2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400 animate-spin shrink-0" />
                         <div>
                           <span className="font-bold text-xs text-indigo-900 dark:text-indigo-200 block">
-                            ✨ AI Gemini Flash đang quét và bóc tách nội dung (OCR)...
+                            ✨ {ocrStageText || 'Tesseract.js + Gemma 4 đang quét và bóc tách nội dung (OCR)...'}
                           </span>
                           <span className="text-[10px] text-indigo-700 dark:text-indigo-400">
-                            Đang tự động nhận diện tên học sinh, phụ huynh, số điện thoại và lý do trên đơn.
+                            Đang tách chữ từ ảnh và chuẩn hóa tên học sinh, phụ huynh, số điện thoại và lý do.
                           </span>
                         </div>
                       </div>
@@ -1296,7 +1373,7 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
                         <div className="flex items-center gap-2">
                           <Sparkles className="w-4 h-4 text-purple-600" />
                           <span className="text-slate-700 dark:text-slate-300 text-[11px]">
-                            Trích xuất nội dung tự động bằng AI Gemini
+                            Trích xuất nội dung tự động bằng Tesseract.js + Gemma 4
                           </span>
                         </div>
                         <button
