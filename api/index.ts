@@ -24,7 +24,7 @@ interface ServerAdminCred {
 let claimedAdminCred: ServerAdminCred | null = null;
 
 function getConfiguredAdminPassword(): string {
-  return process.env.ADMIN_PASSWORD?.trim() || '12345678';
+  return process.env.ADMIN_PASSWORD?.trim() || '';
 }
 
 function loadFirebaseConfigForServer() {
@@ -80,45 +80,76 @@ function verifyPbkdf2Sha256(password: string, storedHash: string, salt: string, 
   return timingSafeStringEqual(derived, storedHash);
 }
 
+async function hasFirestoreAdminCredential(): Promise<boolean> {
+  try {
+    const serverDb = getServerFirestoreDb();
+    const credSnap = await getDoc(doc(serverDb, 'account_credentials', 'admin'));
+    if (!credSnap.exists()) return false;
+    const cred = credSnap.data();
+    return Boolean(cred?.hash && cred?.salt);
+  } catch {
+    return false;
+  }
+}
+
+async function getAdminSetupStatus(): Promise<{
+  envConfigured: boolean;
+  needsBootstrap: boolean;
+}> {
+  const envPass = getConfiguredAdminPassword();
+  if (envPass) {
+    return { envConfigured: true, needsBootstrap: false };
+  }
+  if (claimedAdminCred) {
+    return { envConfigured: false, needsBootstrap: false };
+  }
+  const hasFsCred = await hasFirestoreAdminCredential();
+  return {
+    envConfigured: false,
+    needsBootstrap: !hasFsCred,
+  };
+}
+
 async function verifyAdminPassword(rawPassword: string): Promise<boolean> {
   if (!rawPassword) return false;
 
-  // 1. Check process.env.ADMIN_PASSWORD (or default '12345678')
+  // 1. Authoritative override: process.env.ADMIN_PASSWORD (when configured)
   const envPass = getConfiguredAdminPassword();
-  if (envPass && timingSafeStringEqual(rawPassword, envPass)) {
-    return true;
+  if (envPass) {
+    return timingSafeStringEqual(rawPassword, envPass);
   }
 
-  // 2. Check in-memory claimedAdminCred
+  // Never accept the legacy default password '12345678' for Admin
+  if (rawPassword === '12345678') {
+    return false;
+  }
+
+  // 2. Check in-memory claimedAdminCred (set via first-run claim or change-admin-password)
   if (claimedAdminCred) {
     const computed = hashScryptPassword(rawPassword, claimedAdminCred.salt);
-    if (timingSafeStringEqual(computed, claimedAdminCred.hash)) {
-      return true;
-    }
+    return timingSafeStringEqual(computed, claimedAdminCred.hash);
   }
 
-  // 3. Check Firestore account_credentials/admin
+  // 3. Check Firestore account_credentials/admin (if provisioned)
   try {
     const serverDb = getServerFirestoreDb();
     const credSnap = await getDoc(doc(serverDb, 'account_credentials', 'admin'));
     if (credSnap.exists()) {
       const cred = credSnap.data();
       if (cred?.hash && cred?.salt) {
-        const matches = verifyPbkdf2Sha256(
+        return verifyPbkdf2Sha256(
           rawPassword,
           String(cred.hash),
           String(cred.salt),
           typeof cred.iterations === 'number' ? cred.iterations : 100000
         );
-        if (matches) return true;
       }
     }
   } catch {
     // Ignore read error
   }
 
-  // 4. Default admin password is '12345678'
-  return timingSafeStringEqual(rawPassword, '12345678');
+  return false;
 }
 
 interface ServerSessionPayload {
@@ -1939,6 +1970,16 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     if (rawUsername.toLowerCase() === 'admin') {
       const validAdmin = await verifyAdminPassword(rawPassword);
       if (!validAdmin) {
+        const setupStatus = await getAdminSetupStatus();
+        if (setupStatus.needsBootstrap) {
+          res.status(401).json({
+            success: false,
+            needsAdminSetup: true,
+            message:
+              'Mật khẩu mặc định của Admin đã bị xóa. Vui lòng thiết lập mật khẩu Admin mới hoặc đăng nhập bằng Google (Gmail).',
+          });
+          return;
+        }
         res.status(401).json({ success: false, message: 'Mật khẩu Admin không chính xác.' });
         return;
       }
@@ -2006,7 +2047,67 @@ app.post('/api/auth/verify-session', (req: Request, res: Response) => {
   res.json({ valid: true, user: payload });
 });
 
-app.post('/api/auth/change-admin-password', (req: Request, res: Response) => {
+app.get('/api/auth/admin-setup-status', async (_req: Request, res: Response) => {
+  const status = await getAdminSetupStatus();
+  res.json(status);
+});
+
+app.post('/api/auth/claim-admin-password', async (req: Request, res: Response) => {
+  try {
+    const setupStatus = await getAdminSetupStatus();
+    if (setupStatus.envConfigured) {
+      res.status(403).json({
+        success: false,
+        message: 'Mật khẩu Admin đã được cấu hình cố định qua biến môi trường ADMIN_PASSWORD.',
+      });
+      return;
+    }
+    if (!setupStatus.needsBootstrap) {
+      res.status(409).json({
+        success: false,
+        message: 'Mật khẩu Admin đã được thiết lập trước đó. Vui lòng đăng nhập bình thường.',
+      });
+      return;
+    }
+
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword.trim() : '';
+
+    if (newPassword.length < 6 || newPassword.length > 128) {
+      res.status(400).json({ success: false, message: 'Mật khẩu Admin mới phải từ 6 đến 128 ký tự.' });
+      return;
+    }
+    if (newPassword === '12345678') {
+      res.status(400).json({
+        success: false,
+        message: 'Không được sử dụng mật khẩu mặc định 12345678 cho tài khoản Admin.',
+      });
+      return;
+    }
+
+    const newSalt = crypto.randomBytes(16).toString('hex');
+    const newHash = hashScryptPassword(newPassword, newSalt);
+    claimedAdminCred = { hash: newHash, salt: newSalt };
+
+    const adminUser = {
+      username: 'admin',
+      displayName: 'Nguyễn Quang Hiếu (Phụ trách CNTT & Admin)',
+      role: 'admin',
+      authMethod: 'password' as const,
+    };
+    const token = signServerToken(adminUser);
+    res.json({
+      success: true,
+      token,
+      user: adminUser,
+      message: 'Thiết lập mật khẩu Admin thành công!',
+    });
+  } catch {
+    res.status(400).json({ success: false, message: 'Lỗi khi thiết lập mật khẩu Admin.' });
+  }
+});
+
+app.post('/api/auth/change-admin-password', async (req: Request, res: Response) => {
   try {
     const token = extractBearerToken(req);
     const session = verifyServerToken(token);
@@ -2032,10 +2133,17 @@ app.post('/api/auth/change-admin-password', (req: Request, res: Response) => {
       res.status(400).json({ success: false, message: 'Mật khẩu mới phải từ 6 đến 128 ký tự.' });
       return;
     }
+    if (newPassword === '12345678') {
+      res.status(400).json({
+        success: false,
+        message: 'Không được sử dụng mật khẩu mặc định 12345678 cho tài khoản Admin.',
+      });
+      return;
+    }
 
-    if (claimedAdminCred && session.authMethod !== 'google') {
-      const computed = hashScryptPassword(oldPassword, claimedAdminCred.salt);
-      if (!timingSafeStringEqual(computed, claimedAdminCred.hash)) {
+    if (session.authMethod !== 'google') {
+      const validCurrent = await verifyAdminPassword(oldPassword);
+      if (!validCurrent) {
         res.status(401).json({ success: false, message: 'Mật khẩu hiện tại không đúng.' });
         return;
       }

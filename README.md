@@ -66,7 +66,7 @@ Lớp dữ liệu tập trung tại `src/services/db.ts`, sử dụng **Firebase
 
 ### 3.2. Cơ chế đăng nhập & Phiên làm việc (`api/index.ts` & `src/utils/security.ts`)
 - **Xác thực hoàn toàn phía Server**: Mọi đăng nhập mật khẩu đi qua `POST /api/auth/login`.
-  - Tài khoản `admin`: Không bao giờ kiểm tra trên client hay đọc từ collection công khai; server đối chiếu bằng `ADMIN_PASSWORD` / `scryptSync` (khi đổi mật khẩu động) / `account_credentials/admin` (PBKDF2) bằng hàm so sánh hằng thời gian `timingSafeStringEqual`.
+  - Tài khoản `admin`: Không bao giờ kiểm tra trên client hay sử dụng mật khẩu mặc định; server đối chiếu qua biến môi trường `ADMIN_PASSWORD`, khóa `scryptSync` thiết lập lần đầu / đổi mật khẩu, `account_credentials/admin` (PBKDF2), hoặc đăng nhập Google Admin (`ADMIN_EMAILS`) bằng hàm so sánh hằng thời gian `timingSafeStringEqual`.
   - Tài khoản non-admin: Mật khẩu băm bằng **PBKDF2-SHA256 (100.000 iterations + salt 16 bytes)** lưu tại collection `account_credentials`.
 - **Token phiên trong RAM (`src/utils/sessionTokenStore.ts`)**:
   - Sau khi xác thực thành công, server ký token dạng `payloadB64.hmacSha256Sig` bằng `SESSION_SECRET` (thời hạn 24 giờ).
