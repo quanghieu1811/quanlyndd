@@ -421,9 +421,93 @@ async function verifyNonAdminSystemPassword(
   return legacyPass ? timingSafeStringEqual(rawPassword, legacyPass) : rawPassword === '12345678';
 }
 
-function getServerGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.VITE_GEMINI_API_KEY?.trim();
-  if (!apiKey) return null;
+// Chat AI model selection (Gemini 3 Flash Lite)
+const CHAT_PRIMARY_MODEL = 'gemini-3.1-flash-lite';
+const CHAT_SECONDARY_MODEL = 'gemini-3.5-flash-lite';
+
+// OCR model selection (Gemma 4 Vision combined with Tesseract.js pre-OCR)
+const OCR_PRIMARY_MODEL = 'gemma-4-31b-it';
+const OCR_SECONDARY_MODEL = 'gemma-4-26b-a4b-it';
+
+// ----------------------------------------------------------------------------
+// MULTI-KEY API POOL & FAILOVER MANAGER (Supports multi-line env configuration)
+// ----------------------------------------------------------------------------
+interface ApiKeyHealthState {
+  keyHash: string;
+  cooldownUntil: number;
+  invalidUntil: number;
+  consecutiveFailures: number;
+  successCount: number;
+  lastErrorStatus?: number;
+  lastUsedAt?: number;
+}
+
+const keyHealthRegistry = new Map<string, ApiKeyHealthState>();
+
+function parseApiKeysFromRaw(raw?: string): string[] {
+  if (!raw || typeof raw !== 'string') return [];
+  const normalized = raw.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n');
+  const lines = normalized.split(/\r?\n/);
+  const keys: string[] = [];
+
+  for (const line of lines) {
+    const segments = line.split(/[;,]/);
+    for (const seg of segments) {
+      let cleaned = seg.trim().replace(/\s+#.*$/, '').trim();
+      if (!cleaned || cleaned.startsWith('#')) continue;
+      if (
+        (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+        (cleaned.startsWith("'") && cleaned.endsWith("'")) ||
+        (cleaned.startsWith('`') && cleaned.endsWith('`'))
+      ) {
+        cleaned = cleaned.slice(1, -1).trim();
+      }
+      if (cleaned && !keys.includes(cleaned)) {
+        keys.push(cleaned);
+      }
+    }
+  }
+  return keys;
+}
+
+export function getConfiguredGeminiApiKeys(): string[] {
+  const sources = [
+    process.env.VITE_GEMINI_API_KEY,
+    process.env.GEMINI_API_KEY,
+    process.env.GEMINI_API_KEYS,
+  ];
+  const pool: string[] = [];
+  for (const src of sources) {
+    for (const key of parseApiKeysFromRaw(src)) {
+      if (!pool.includes(key)) {
+        pool.push(key);
+      }
+    }
+  }
+  return pool;
+}
+
+function hashApiKeyId(apiKey: string): string {
+  return crypto.createHash('sha256').update(apiKey).digest('hex').slice(0, 12);
+}
+
+function getOrInitKeyHealth(apiKey: string): ApiKeyHealthState {
+  const keyHash = hashApiKeyId(apiKey);
+  let state = keyHealthRegistry.get(keyHash);
+  if (!state) {
+    state = {
+      keyHash,
+      cooldownUntil: 0,
+      invalidUntil: 0,
+      consecutiveFailures: 0,
+      successCount: 0,
+    };
+    keyHealthRegistry.set(keyHash, state);
+  }
+  return state;
+}
+
+function createGeminiClientForKey(apiKey: string): GoogleGenAI {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
@@ -434,89 +518,309 @@ function getServerGeminiClient(): GoogleGenAI | null {
   });
 }
 
-// Chat AI model selection (Gemini 3 Flash Lite)
-const CHAT_PRIMARY_MODEL = 'gemini-3.1-flash-lite';
-const CHAT_SECONDARY_MODEL = 'gemini-3.5-flash-lite';
+function getOrderedGeminiApiKeys(now = Date.now()): {
+  orderedKeys: Array<{ key: string; index: number; keyHash: string }>;
+  totalKeys: number;
+} {
+  const keys = getConfiguredGeminiApiKeys();
+  const ready: Array<{ key: string; index: number; keyHash: string }> = [];
+  const cooling: Array<{ key: string; index: number; keyHash: string; retryAt: number }> = [];
+  const invalid: Array<{ key: string; index: number; keyHash: string; retryAt: number }> = [];
 
-// OCR model selection (Gemma 4 Vision combined with Tesseract.js pre-OCR)
-const OCR_PRIMARY_MODEL = 'gemma-4-31b-it';
-const OCR_SECONDARY_MODEL = 'gemma-4-26b-a4b-it';
+  keys.forEach((key, index) => {
+    const state = getOrInitKeyHealth(key);
+    if (state.invalidUntil > now) {
+      invalid.push({ key, index, keyHash: state.keyHash, retryAt: state.invalidUntil });
+    } else if (state.cooldownUntil > now) {
+      cooling.push({ key, index, keyHash: state.keyHash, retryAt: state.cooldownUntil });
+    } else {
+      ready.push({ key, index, keyHash: state.keyHash });
+    }
+  });
+
+  cooling.sort((a, b) => a.retryAt - b.retryAt);
+  invalid.sort((a, b) => a.retryAt - b.retryAt);
+
+  const orderedKeys = [
+    ...ready,
+    ...cooling.map(({ key, index, keyHash }) => ({ key, index, keyHash })),
+    ...invalid.map(({ key, index, keyHash }) => ({ key, index, keyHash })),
+  ];
+
+  return { orderedKeys, totalKeys: keys.length };
+}
+
+function markKeySuccess(apiKey: string): void {
+  const state = getOrInitKeyHealth(apiKey);
+  state.cooldownUntil = 0;
+  state.invalidUntil = 0;
+  state.consecutiveFailures = 0;
+  state.successCount += 1;
+  state.lastErrorStatus = undefined;
+  state.lastUsedAt = Date.now();
+}
+
+function markKeyFailure(apiKey: string, err: unknown): void {
+  const now = Date.now();
+  const state = getOrInitKeyHealth(apiKey);
+  const { status, message } = extractErrorDetails(err);
+  const lower = message.toLowerCase();
+
+  state.consecutiveFailures += 1;
+  state.lastErrorStatus = status;
+  state.lastUsedAt = now;
+
+  if (isAuthKeyError(err)) {
+    state.invalidUntil = now + 5 * 60 * 1000; // 5 minutes deprioritization for invalid/unauthorized key
+    return;
+  }
+
+  if (
+    status === 429 ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('quota') ||
+    lower.includes('rate limit') ||
+    lower.includes('too many requests')
+  ) {
+    state.cooldownUntil = now + 60 * 1000; // 60s cooldown when rate limited
+    return;
+  }
+
+  state.cooldownUntil = now + 20 * 1000; // 20s transient cooldown for other upstream failures
+}
+
+function getKeyPoolSummary(now = Date.now()): {
+  totalKeys: number;
+  readyKeys: number;
+  cooldownKeys: number;
+  invalidKeys: number;
+} {
+  const keys = getConfiguredGeminiApiKeys();
+  let readyKeys = 0;
+  let cooldownKeys = 0;
+  let invalidKeys = 0;
+
+  for (const key of keys) {
+    const state = getOrInitKeyHealth(key);
+    if (state.invalidUntil > now) {
+      invalidKeys += 1;
+    } else if (state.cooldownUntil > now) {
+      cooldownKeys += 1;
+    } else {
+      readyKeys += 1;
+    }
+  }
+
+  return {
+    totalKeys: keys.length,
+    readyKeys,
+    cooldownKeys,
+    invalidKeys,
+  };
+}
 
 // ----------------------------------------------------------------------------
-// 16K TPM (TOKENS PER MINUTE) RATE LIMITER & BUDGET MANAGER
-// Enforces a strict 60-second sliding-window limit of ≤ 16,000 tokens/minute.
+// REAL-TIME AI USAGE & OVERLOAD TELEMETRY (No 16K Token Cap)
 // ----------------------------------------------------------------------------
-interface TokenUsageEntry {
+interface AiTrafficEntry {
   timestamp: number;
   tokens: number;
+  kind: 'chat' | 'ocr';
+  latencyMs: number;
+  failed: boolean;
+  failoverUsed: boolean;
   label?: string;
 }
 
-const MAX_TPM_LIMIT = 16000; // Standard benchmark: 16,000 tokens per minute
-const SAFE_TPM_CAP = 14500; // 1,500 token buffer to prevent edge-case 429
-const SLIDING_WINDOW_MS = 60 * 1000; // 60 seconds
+interface ActiveAiClientEntry {
+  lastSeen: number;
+  lastAiSeen: number;
+  aiModalOpenUntil: number;
+  role: string;
+}
 
-const serverTokenUsageLog: TokenUsageEntry[] = [];
+const SLIDING_WINDOW_MS = 60 * 1000; // 60 seconds traffic window
+const ACTIVE_WEB_USER_TTL_MS = 5 * 60 * 1000; // 5 minutes for active web users
+const ACTIVE_AI_USER_TTL_MS = 2 * 60 * 1000; // 2 minutes for recent AI activity
+
+const serverAiTrafficLog: AiTrafficEntry[] = [];
+const activeClientSessions = new Map<string, ActiveAiClientEntry>();
+let activeChatRequests = 0;
+let activeOcrRequests = 0;
+
+function resolveTelemetryClientId(req: Request, username?: string): string {
+  if (username) return `u:${username}`;
+  const headerId = req.headers['x-telemetry-id'];
+  const rawTelemetryId = Array.isArray(headerId) ? headerId[0] : headerId;
+  if (typeof rawTelemetryId === 'string' && rawTelemetryId.trim()) {
+    const hash = crypto.createHash('sha256').update(rawTelemetryId.trim()).digest('hex').slice(0, 16);
+    return `t:${hash}`;
+  }
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  const ua = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : '';
+  const fallbackHash = crypto.createHash('sha256').update(`${ip}|${ua}`).digest('hex').slice(0, 16);
+  return `a:${fallbackHash}`;
+}
+
+function recordClientPresence(
+  req: Request,
+  options: {
+    username?: string;
+    role?: string;
+    aiActive?: boolean;
+    modalOpen?: boolean;
+    modalClosed?: boolean;
+  } = {}
+): void {
+  const now = Date.now();
+  const id = resolveTelemetryClientId(req, options.username);
+  const existing = activeClientSessions.get(id);
+  const next: ActiveAiClientEntry = {
+    lastSeen: now,
+    lastAiSeen: options.aiActive ? now : existing?.lastAiSeen || 0,
+    aiModalOpenUntil: options.modalClosed
+      ? 0
+      : options.modalOpen
+      ? now + 20 * 1000
+      : existing?.aiModalOpenUntil || 0,
+    role: options.role || existing?.role || 'guest',
+  };
+  activeClientSessions.set(id, next);
+
+  // Prune stale sessions
+  for (const [key, entry] of activeClientSessions.entries()) {
+    if (now - entry.lastSeen > ACTIVE_WEB_USER_TTL_MS) {
+      activeClientSessions.delete(key);
+    }
+  }
+}
 
 export function cleanExpiredTokenUsage(now = Date.now()): void {
   const cutoff = now - SLIDING_WINDOW_MS;
-  while (serverTokenUsageLog.length > 0 && serverTokenUsageLog[0].timestamp <= cutoff) {
-    serverTokenUsageLog.shift();
+  while (serverAiTrafficLog.length > 0 && serverAiTrafficLog[0].timestamp <= cutoff) {
+    serverAiTrafficLog.shift();
   }
 }
 
 export function getTokensUsedInLastMinute(now = Date.now()): number {
   cleanExpiredTokenUsage(now);
-  return serverTokenUsageLog.reduce((acc, curr) => acc + curr.tokens, 0);
+  return serverAiTrafficLog.reduce((acc, curr) => acc + curr.tokens, 0);
 }
 
-export function recordTokenConsumption(tokens: number, label = 'assistant', now = Date.now()): void {
+export function recordAiTraffic(entry: Omit<AiTrafficEntry, 'timestamp'>, now = Date.now()): void {
   cleanExpiredTokenUsage(now);
-  serverTokenUsageLog.push({ timestamp: now, tokens, label });
-}
-
-export function checkTpmQuota(estimatedRequestTokens: number): {
-  allowed: boolean;
-  currentUsed: number;
-  remainingTokens: number;
-  waitTimeMs: number;
-} {
-  const now = Date.now();
-  cleanExpiredTokenUsage(now);
-  const currentUsed = getTokensUsedInLastMinute(now);
-  const remainingTokens = Math.max(0, MAX_TPM_LIMIT - currentUsed);
-
-  if (currentUsed + estimatedRequestTokens <= SAFE_TPM_CAP) {
-    return {
-      allowed: true,
-      currentUsed,
-      remainingTokens,
-      waitTimeMs: 0,
-    };
-  }
-
-  // Calculate wait time until enough tokens expire to accommodate the request
-  let tokensToFree = (currentUsed + estimatedRequestTokens) - SAFE_TPM_CAP;
-  let waitTimeMs = 0;
-  for (const item of serverTokenUsageLog) {
-    tokensToFree -= item.tokens;
-    const expiresAt = item.timestamp + SLIDING_WINDOW_MS;
-    waitTimeMs = Math.max(0, expiresAt - now);
-    if (tokensToFree <= 0) break;
-  }
-
-  return {
-    allowed: false,
-    currentUsed,
-    remainingTokens,
-    waitTimeMs: Math.max(500, waitTimeMs),
-  };
+  serverAiTrafficLog.push({ ...entry, timestamp: now });
 }
 
 export function estimateTextTokens(text?: string | null): number {
   if (!text) return 0;
   // Vietnamese characters with combining accents: ~2.8 chars per token average
   return Math.ceil(text.length / 2.8) + 4;
+}
+
+export function getAiLiveStatusSnapshot(now = Date.now()) {
+  cleanExpiredTokenUsage(now);
+
+  // Clean stale active client entries
+  let activeWebUsers = 0;
+  let activeAiUsers = 0;
+  for (const [key, entry] of activeClientSessions.entries()) {
+    if (now - entry.lastSeen > ACTIVE_WEB_USER_TTL_MS) {
+      activeClientSessions.delete(key);
+      continue;
+    }
+    activeWebUsers += 1;
+    if (entry.aiModalOpenUntil > now || (entry.lastAiSeen > 0 && now - entry.lastAiSeen <= ACTIVE_AI_USER_TTL_MS)) {
+      activeAiUsers += 1;
+    }
+  }
+
+  const concurrentRequests = activeChatRequests + activeOcrRequests;
+  const effectiveActiveAiUsers = Math.max(activeAiUsers, concurrentRequests > 0 ? 1 : 0);
+  const effectiveActiveWebUsers = Math.max(activeWebUsers, effectiveActiveAiUsers);
+
+  const requestsInLastMinute = serverAiTrafficLog.length;
+  const chatRequestsInLastMinute = serverAiTrafficLog.filter((e) => e.kind === 'chat').length;
+  const ocrRequestsInLastMinute = serverAiTrafficLog.filter((e) => e.kind === 'ocr').length;
+  const tokensInLastMinute = serverAiTrafficLog.reduce((acc, e) => acc + e.tokens, 0);
+  const errorsInLastMinute = serverAiTrafficLog.filter((e) => e.failed).length;
+  const failoversInLastMinute = serverAiTrafficLog.filter((e) => e.failoverUsed).length;
+
+  const successfulEntries = serverAiTrafficLog.filter((e) => !e.failed && e.latencyMs > 0);
+  const avgLatencyMs =
+    successfulEntries.length > 0
+      ? Math.round(successfulEntries.reduce((acc, e) => acc + e.latencyMs, 0) / successfulEntries.length)
+      : 0;
+
+  const keyPool = getKeyPoolSummary(now);
+
+  let loadPercent = 0;
+  let overloadLevel: 'optimal' | 'moderate' | 'elevated' | 'overloaded' | 'no_keys' = 'optimal';
+  let overloadLabel = 'Thông thoáng';
+
+  if (keyPool.totalKeys === 0) {
+    loadPercent = 100;
+    overloadLevel = 'no_keys';
+    overloadLabel = 'Chưa cấu hình API Key';
+  } else if (keyPool.readyKeys === 0) {
+    loadPercent = 100;
+    overloadLevel = 'overloaded';
+    overloadLabel = 'Đang quá tải (Tất cả Key đang tạm nghỉ)';
+  } else {
+    const safeConcurrentCapacity = Math.max(2, keyPool.readyKeys * 4);
+    const safeRpmCapacity = Math.max(8, keyPool.readyKeys * 15);
+    const concurrentScore = Math.min(45, (concurrentRequests / safeConcurrentCapacity) * 45);
+    const rpmScore = Math.min(30, (requestsInLastMinute / safeRpmCapacity) * 30);
+    const errorRatio = requestsInLastMinute > 0 ? errorsInLastMinute / requestsInLastMinute : 0;
+    const keyPenalty = (keyPool.cooldownKeys + keyPool.invalidKeys) / keyPool.totalKeys;
+    const errorScore = Math.min(35, errorRatio * 25 + keyPenalty * 20);
+    const latencyScore = avgLatencyMs > 3000 ? Math.min(20, ((avgLatencyMs - 3000) / 7000) * 20) : 0;
+
+    loadPercent = Math.min(100, Math.round(concurrentScore + rpmScore + errorScore + latencyScore));
+    if (loadPercent >= 85) {
+      overloadLevel = 'overloaded';
+      overloadLabel = 'Đang quá tải';
+    } else if (loadPercent >= 65) {
+      overloadLevel = 'elevated';
+      overloadLabel = 'Tải cao';
+    } else if (loadPercent >= 35) {
+      overloadLevel = 'moderate';
+      overloadLabel = 'Hoạt động vừa phải';
+    } else {
+      overloadLevel = 'optimal';
+      overloadLabel = 'Thông thoáng';
+    }
+  }
+
+  return {
+    activeAiUsers: effectiveActiveAiUsers,
+    activeWebUsers: effectiveActiveWebUsers,
+    concurrentRequests,
+    activeChatRequests,
+    activeOcrRequests,
+    requestsInLastMinute,
+    chatRequestsInLastMinute,
+    ocrRequestsInLastMinute,
+    tokensInLastMinute,
+    usedInLastMinute: tokensInLastMinute,
+    errorsInLastMinute,
+    failoversInLastMinute,
+    avgLatencyMs,
+    loadPercent,
+    overloadLevel,
+    overloadLabel,
+    status: overloadLevel,
+    windowSeconds: 60,
+    keyPool,
+    tokenLimitRemoved: true,
+    models: {
+      chatPrimary: CHAT_PRIMARY_MODEL,
+      chatSecondary: CHAT_SECONDARY_MODEL,
+      ocrPrimary: OCR_PRIMARY_MODEL,
+      ocrSecondary: OCR_SECONDARY_MODEL,
+    },
+    updatedAt: new Date(now).toISOString(),
+  };
 }
 
 function parseEmbeddedErrorPayload(raw: string): any | null {
@@ -1137,8 +1441,8 @@ function pruneContextForQuery(
 
 /**
  * Ultra-compact contextual formatting for LLM prompt.
- * Replaces heavy JSON.stringify() with high-density, low-token plain text.
- * Achieves ~75-85% token reduction to comfortably honor the ≤16k TPM limit.
+ * Replaces heavy JSON.stringify() with high-density, low-token plain text
+ * for fast responses and lower latency.
  */
 function formatCompactContext(data: AuthorizedDataContext, scope: UserScopePayload): string {
   const sections: string[] = [];
@@ -1758,8 +2062,12 @@ app.post('/api/auth/change-admin-password', (req: Request, res: Response) => {
   }
 });
 
-// AI Document & Handwriting OCR endpoint using Tesseract.js + Gemma 4
+// AI Document & Handwriting OCR endpoint using Tesseract.js + Gemma 4 with Multi-Key Failover
 app.post('/api/ocr-document', async (req: Request, res: Response) => {
+  const startedAt = Date.now();
+  activeOcrRequests += 1;
+  recordClientPresence(req, { aiActive: true });
+
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
     const {
@@ -1862,9 +2170,16 @@ Hãy phản hồi DUY NHẤT dưới dạng JSON thuần (không thêm markdown 
       }
     };
 
-    const client = getServerGeminiClient();
+    const { orderedKeys, totalKeys } = getOrderedGeminiApiKeys();
 
-    if (!client) {
+    if (totalKeys === 0 || orderedKeys.length === 0) {
+      recordAiTraffic({
+        tokens: 0,
+        kind: 'ocr',
+        latencyMs: Date.now() - startedAt,
+        failed: true,
+        failoverUsed: false,
+      });
       res.status(503).json({
         success: false,
         error:
@@ -1877,41 +2192,78 @@ Hãy phản hồi DUY NHẤT dưới dạng JSON thuần (không thêm markdown 
     let ocrResult: any = null;
     let lastOcrError: unknown = null;
     let lastOcrModel = OCR_PRIMARY_MODEL;
+    let usedTokens = estimateTextTokens(promptText);
     const ocrFailedAttempts: string[] = [];
     const modelsToTry = [OCR_PRIMARY_MODEL, OCR_SECONDARY_MODEL];
+    let failoverUsed = false;
 
-    for (const modelName of modelsToTry) {
-      lastOcrModel = modelName;
-      try {
-        const response = await client.models.generateContent({
-          model: modelName,
-          contents: { parts: [imagePart, { text: promptText }] },
-        });
+    for (let kIdx = 0; kIdx < orderedKeys.length; kIdx++) {
+      const keyEntry = orderedKeys[kIdx];
+      if (kIdx > 0) failoverUsed = true;
+      const client = createGeminiClientForKey(keyEntry.key);
+      let shouldSwitchKeyImmediately = false;
 
-        const parsed = parseJsonSafe(response.text);
-        if (parsed) {
-          ocrResult = parsed;
-          break;
+      for (const modelName of modelsToTry) {
+        lastOcrModel = modelName;
+        try {
+          const response = await client.models.generateContent({
+            model: modelName,
+            contents: { parts: [imagePart, { text: promptText }] },
+          });
+
+          const parsed = parseJsonSafe(response.text);
+          if (parsed) {
+            ocrResult = parsed;
+            markKeySuccess(keyEntry.key);
+            const metaTokens = (response as any)?.usageMetadata?.totalTokenCount;
+            usedTokens =
+              typeof metaTokens === 'number' && metaTokens > 0
+                ? metaTokens
+                : estimateTextTokens(promptText) + estimateTextTokens(response.text);
+            break;
+          }
+          const emptyMsg = response.text
+            ? `Mô hình ${modelName} trả về nội dung không đúng định dạng JSON OCR: ${response.text.slice(0, 240)}`
+            : describeEmptyGenAiResponse(response, modelName);
+          lastOcrError = new Error(emptyMsg);
+          ocrFailedAttempts.push(`(Key #${keyEntry.index + 1} • ${modelName}) ${emptyMsg}`);
+        } catch (genAiErr) {
+          lastOcrError = genAiErr;
+          const details = extractErrorDetails(genAiErr);
+          const lowerMsg = details.message.toLowerCase();
+          ocrFailedAttempts.push(
+            `${details.status ? `[HTTP ${details.status}] ` : ''}(Key #${keyEntry.index + 1} • ${modelName}) ${details.message}`
+          );
+          console.warn(`Gemma OCR generation error (Key #${keyEntry.index + 1} / ${modelName}):`, genAiErr);
+
+          if (
+            isAuthKeyError(genAiErr) ||
+            details.status === 429 ||
+            lowerMsg.includes('resource_exhausted') ||
+            lowerMsg.includes('quota') ||
+            lowerMsg.includes('rate limit')
+          ) {
+            markKeyFailure(keyEntry.key, genAiErr);
+            shouldSwitchKeyImmediately = true;
+            break;
+          }
         }
-        const emptyMsg = response.text
-          ? `Mô hình ${modelName} trả về nội dung không đúng định dạng JSON OCR: ${response.text.slice(0, 240)}`
-          : describeEmptyGenAiResponse(response, modelName);
-        lastOcrError = new Error(emptyMsg);
-        ocrFailedAttempts.push(`(${modelName}) ${emptyMsg}`);
-      } catch (genAiErr) {
-        lastOcrError = genAiErr;
-        const details = extractErrorDetails(genAiErr);
-        ocrFailedAttempts.push(
-          `${details.status ? `[HTTP ${details.status}] ` : ''}(${modelName}) ${details.message}`
-        );
-        console.warn(`Gemma OCR generation error (${modelName}):`, genAiErr);
-        if (isAuthKeyError(genAiErr)) {
-          break;
-        }
+      }
+
+      if (ocrResult) break;
+      if (!shouldSwitchKeyImmediately) {
+        markKeyFailure(keyEntry.key, lastOcrError);
       }
     }
 
     if (!ocrResult) {
+      recordAiTraffic({
+        tokens: 0,
+        kind: 'ocr',
+        latencyMs: Date.now() - startedAt,
+        failed: true,
+        failoverUsed,
+      });
       const priorAttempts = ocrFailedAttempts.slice(0, -1);
       const formatted = formatGemmaError(
         lastOcrError || new Error('Không nhận được kết quả OCR từ mô hình Gemma.'),
@@ -1923,9 +2275,18 @@ Hãy phản hồi DUY NHẤT dưới dạng JSON thuần (không thêm markdown 
         error: formatted.userMessage,
         errorDetail: formatted.rawDetail,
         model: lastOcrModel,
+        liveStatus: getAiLiveStatusSnapshot(),
       });
       return;
     }
+
+    recordAiTraffic({
+      tokens: usedTokens,
+      kind: 'ocr',
+      latencyMs: Date.now() - startedAt,
+      failed: false,
+      failoverUsed,
+    });
 
     const detectedStudentName =
       ocrResult.detectedStudentName || ocrResult.studentName || '';
@@ -1944,23 +2305,38 @@ Hãy phản hồi DUY NHẤT dưới dạng JSON thuần (không thêm markdown 
       },
       model: lastOcrModel,
       tesseractUsed: Boolean(cleanTesseractText),
+      failoverUsed,
+      liveStatus: getAiLiveStatusSnapshot(),
     });
   } catch (err: any) {
+    recordAiTraffic({
+      tokens: 0,
+      kind: 'ocr',
+      latencyMs: Date.now() - startedAt,
+      failed: true,
+      failoverUsed: false,
+    });
     console.error('Error in /api/ocr-document:', err);
     const formatted = formatGemmaError(err);
     res.status(formatted.statusCode).json({
       success: false,
       error: formatted.userMessage,
       errorDetail: formatted.rawDetail,
+      liveStatus: getAiLiveStatusSnapshot(),
     });
+  } finally {
+    activeOcrRequests = Math.max(0, activeOcrRequests - 1);
   }
 });
 
 // AI Assistant endpoint registered at module level so Vercel serverless function can access it
 app.post('/api/ai-assistant', async (req: Request, res: Response) => {
+  const startedAt = Date.now();
+  activeChatRequests += 1;
+
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
-    const { message, history, userScope, authorizedData, stream = false } = body;
+    const { message, history, authorizedData, stream = false } = body;
 
     if (!message || typeof message !== 'string') {
       res.status(400).json({ error: 'Nội dung câu hỏi không hợp lệ.' });
@@ -1980,6 +2356,13 @@ app.post('/api/ai-assistant', async (req: Request, res: Response) => {
           studentName: verifiedSession.studentName,
         }
       : { role: 'guest' };
+
+    recordClientPresence(req, {
+      username: scope.username,
+      role: scope.role || 'guest',
+      aiActive: true,
+    });
+
     const safeData = enforceDataIsolation(scope, authorizedData);
     const prunedData = pruneContextForQuery(message, scope, safeData);
 
@@ -2016,9 +2399,6 @@ app.post('/api/ai-assistant', async (req: Request, res: Response) => {
       ? `\n- CHÚ Ý BẢO MẬT: Dữ liệu Tuần ${safeData.schoolInfo?.currentWeek || ''} hiện đang tạm ẩn, không được trả lời hay suy đoán điểm tuần này.`
       : '';
 
-    // ========================================================================
-    // CĂN CHỈNH PROMPT SIÊU TINH GỌN (TIÊU CHUẨN ≤ 16K TOKEN/PHÚT)
-    // ========================================================================
     const compactContextText = formatCompactContext(prunedData, scope);
 
     const systemInstruction = `Bạn là Trợ lý AI Nền nếp Học đường Trường THCS Nguyễn Đăng Đạo.
@@ -2028,17 +2408,17 @@ app.post('/api/ai-assistant', async (req: Request, res: Response) => {
 DỮ LIỆU ĐÃ XÁC THỰC CỦA HỆ THỐNG:
 ${compactContextText}
 
-TIÊU CHUẨN ĐỘ DÀI & TIẾT KIỆM TOKEN (≤ 16K TPM):
+NGUYÊN TẮC TRẢ LỜI:
 1. Giọng điệu: Tự nhiên, ân cần, đồng hành, tích cực giáo dục (xưng Tớ/Mình/Trợ lý; gọi Phụ huynh/Thầy Cô/Em).
-2. Độ dài: Trả lời cô đọng, súc tích, trực diện vào câu hỏi trong khoảng 100 - 250 từ.
-3. Trình bày: Dùng bullet points ngắn, Markdown rõ ràng, icon phù hợp (🌸, ⭐, ⏰, ⚠️). Tuyệt đối không lặp lại nguyên văn bảng dữ liệu lớn.
+2. Độ dài: Trả lời rõ ràng, súc tích, trực diện vào câu hỏi (khoảng 100 - 300 từ, có thể chi tiết hơn nếu người dùng yêu cầu liệt kê đầy đủ).
+3. Trình bày: Dùng bullet points ngắn, Markdown rõ ràng, icon phù hợp (🌸, ⭐, ⏰, ⚠️).
 4. Bảo mật: Nghiêm túc tuân thủ quyền riêng tư học đường, không bịa thêm số liệu ngoài phạm vi.`;
 
     let historyText = '';
     if (Array.isArray(history) && history.length > 0) {
       const recentHistory = history
         .filter((h: any) => h && typeof h.text === 'string' && h.text.trim())
-        .slice(-4); // Giới hạn tối đa 2 lượt hội thoại gần nhất
+        .slice(-6);
       if (recentHistory.length > 0) {
         historyText =
           '\nLỊCH SỬ HỘI THOẠI GẦN ĐÂY:\n' +
@@ -2046,9 +2426,9 @@ TIÊU CHUẨN ĐỘ DÀI & TIẾT KIỆM TOKEN (≤ 16K TPM):
             .map((h: any) => {
               const roleTag = h.role === 'model' ? 'Trợ lý' : 'Người dùng';
               const cleanText =
-                h.role === 'model' && h.text.length > 180
-                  ? h.text.slice(0, 180) + '...'
-                  : h.text.slice(0, 300);
+                h.role === 'model' && h.text.length > 320
+                  ? h.text.slice(0, 320) + '...'
+                  : h.text.slice(0, 500);
               return `${roleTag}: ${cleanText}`;
             })
             .join('\n') +
@@ -2061,40 +2441,25 @@ ${historyText}---
 CÂU HỎI CỦA NGƯỜI DÙNG:
 ${message}
 
-CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Súc tích, đi thẳng vào trọng tâm, dùng gạch đầu dòng):`;
+CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Rõ ràng, trọng tâm, dùng gạch đầu dòng):`;
 
     const estimatedPromptTokens = estimateTextTokens(fullPromptString);
-    const estimatedOutputTokens = 300;
-    const quotaCheck = checkTpmQuota(estimatedPromptTokens + estimatedOutputTokens);
+    const { orderedKeys, totalKeys } = getOrderedGeminiApiKeys();
 
-    if (!quotaCheck.allowed) {
-      if (quotaCheck.waitTimeMs <= 4000) {
-        // Tự động điều phối chờ trong thời gian ngắn (<= 4s) để tiếp tục
-        await new Promise((resolve) => setTimeout(resolve, quotaCheck.waitTimeMs));
-      } else {
-        res.status(429).json({
-          error:
-            'Lưu lượng AI đang tiệm cận giới hạn quy chuẩn (≤ 16,000 token/phút). Hệ thống kích hoạt bộ tổng hợp an toàn.',
-          rateLimited: true,
-          waitTimeSeconds: Math.ceil(quotaCheck.waitTimeMs / 1000),
-          tokenMetrics: {
-            promptTokens: estimatedPromptTokens,
-            tpmUsedInLastMinute: quotaCheck.currentUsed,
-            tpmLimit: MAX_TPM_LIMIT,
-            remainingTpm: quotaCheck.remainingTokens,
-          },
-        });
-        return;
-      }
-    }
-
-    const client = getServerGeminiClient();
-
-    if (!client) {
+    if (totalKeys === 0 || orderedKeys.length === 0) {
+      recordAiTraffic({
+        tokens: 0,
+        kind: 'chat',
+        latencyMs: Date.now() - startedAt,
+        failed: true,
+        failoverUsed: false,
+        label: scope.username || scope.role || 'user',
+      });
       const missingKeyPayload = {
         error:
           'Trợ lí AI đang trục trặc do hệ thống chưa được cấu hình khóa API (VITE_GEMINI_API_KEY).',
         errorDetail: 'Missing VITE_GEMINI_API_KEY on server.',
+        liveStatus: getAiLiveStatusSnapshot(),
       };
       if (stream) {
         res.setHeader('Content-Type', 'text/event-stream');
@@ -2110,54 +2475,86 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Súc tích, đi thẳng vào trọng tâm, 
 
     const modelGenConfig = {
       thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      maxOutputTokens: 600,
+      maxOutputTokens: 1200,
     };
+
+    const modelsToTry = [CHAT_PRIMARY_MODEL, CHAT_SECONDARY_MODEL];
 
     if (stream) {
       res.setHeader('Content-Type', 'text/event-stream');
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Connection', 'keep-alive');
 
-      let streamRes;
+      let streamRes: any = null;
       let activeModel = CHAT_PRIMARY_MODEL;
+      let activeKeyEntry = orderedKeys[0];
       let streamErr: unknown = null;
       const streamAttemptErrors: string[] = [];
+      let failoverUsed = false;
 
-      try {
-        streamRes = await client.models.generateContentStream({
-          model: CHAT_PRIMARY_MODEL,
-          contents: fullPromptString,
-          config: modelGenConfig,
-        });
-      } catch (err) {
-        streamErr = err;
-        const details = extractErrorDetails(err);
-        streamAttemptErrors.push(
-          `${details.status ? `[HTTP ${details.status}] ` : ''}(${CHAT_PRIMARY_MODEL}) ${details.message}`
-        );
-        console.warn(`Primary model ${CHAT_PRIMARY_MODEL} failed, trying secondary ${CHAT_SECONDARY_MODEL}...`, err);
-        if (!isAuthKeyError(err)) {
-          activeModel = CHAT_SECONDARY_MODEL;
+      for (let kIdx = 0; kIdx < orderedKeys.length; kIdx++) {
+        const keyEntry = orderedKeys[kIdx];
+        if (kIdx > 0) failoverUsed = true;
+        const client = createGeminiClientForKey(keyEntry.key);
+        let shouldSwitchKeyImmediately = false;
+
+        for (const modelName of modelsToTry) {
+          activeModel = modelName;
+          activeKeyEntry = keyEntry;
           try {
             streamRes = await client.models.generateContentStream({
-              model: CHAT_SECONDARY_MODEL,
+              model: modelName,
               contents: fullPromptString,
               config: modelGenConfig,
             });
             streamErr = null;
-          } catch (innerErr) {
-            streamErr = innerErr;
+            break;
+          } catch (err) {
+            streamErr = err;
+            const details = extractErrorDetails(err);
+            const lowerMsg = details.message.toLowerCase();
+            streamAttemptErrors.push(
+              `${details.status ? `[HTTP ${details.status}] ` : ''}(Key #${keyEntry.index + 1} • ${modelName}) ${details.message}`
+            );
+            console.warn(`Stream model ${modelName} failed on Key #${keyEntry.index + 1}:`, err);
+
+            if (
+              isAuthKeyError(err) ||
+              details.status === 429 ||
+              lowerMsg.includes('resource_exhausted') ||
+              lowerMsg.includes('quota') ||
+              lowerMsg.includes('rate limit')
+            ) {
+              markKeyFailure(keyEntry.key, err);
+              shouldSwitchKeyImmediately = true;
+              break;
+            }
           }
+        }
+
+        if (streamRes && !streamErr) break;
+        if (!shouldSwitchKeyImmediately) {
+          markKeyFailure(keyEntry.key, streamErr);
         }
       }
 
       if (!streamRes || streamErr) {
-        const formatted = formatGemmaError(streamErr, activeModel, streamAttemptErrors);
+        recordAiTraffic({
+          tokens: 0,
+          kind: 'chat',
+          latencyMs: Date.now() - startedAt,
+          failed: true,
+          failoverUsed,
+          label: scope.username || scope.role || 'user',
+        });
+        const priorAttempts = streamAttemptErrors.slice(0, -1);
+        const formatted = formatGemmaError(streamErr, activeModel, priorAttempts);
         res.write(
           `data: ${JSON.stringify({
             error: formatted.userMessage,
             errorDetail: formatted.rawDetail,
             model: activeModel,
+            liveStatus: getAiLiveStatusSnapshot(),
           })}\n\n`
         );
         res.end();
@@ -2165,26 +2562,61 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Súc tích, đi thẳng vào trọng tâm, 
       }
 
       let accumulatedStreamText = '';
+      let streamUsageTokens = 0;
       try {
         for await (const chunk of streamRes) {
           if (chunk.text) {
             accumulatedStreamText += chunk.text;
             res.write(`data: ${JSON.stringify({ text: chunk.text })}\n\n`);
           }
+          const chunkMetaTokens = (chunk as any)?.usageMetadata?.totalTokenCount;
+          if (typeof chunkMetaTokens === 'number' && chunkMetaTokens > 0) {
+            streamUsageTokens = chunkMetaTokens;
+          }
         }
+        markKeySuccess(activeKeyEntry.key);
       } catch (chunkErr) {
+        markKeyFailure(activeKeyEntry.key, chunkErr);
+        recordAiTraffic({
+          tokens: estimatedPromptTokens + estimateTextTokens(accumulatedStreamText),
+          kind: 'chat',
+          latencyMs: Date.now() - startedAt,
+          failed: true,
+          failoverUsed,
+          label: scope.username || scope.role || 'user',
+        });
         const formatted = formatGemmaError(chunkErr, activeModel, streamAttemptErrors);
         res.write(
           `data: ${JSON.stringify({
             error: formatted.userMessage,
             errorDetail: formatted.rawDetail,
             model: activeModel,
+            liveStatus: getAiLiveStatusSnapshot(),
           })}\n\n`
         );
+        res.end();
+        return;
       }
 
       const streamOutputTokens = estimateTextTokens(accumulatedStreamText);
-      recordTokenConsumption(estimatedPromptTokens + streamOutputTokens, scope.username || scope.role || 'user');
+      const totalStreamTokens =
+        streamUsageTokens > 0 ? streamUsageTokens : estimatedPromptTokens + streamOutputTokens;
+      recordAiTraffic({
+        tokens: totalStreamTokens,
+        kind: 'chat',
+        latencyMs: Date.now() - startedAt,
+        failed: false,
+        failoverUsed,
+        label: scope.username || scope.role || 'user',
+      });
+      res.write(
+        `data: ${JSON.stringify({
+          done: true,
+          model: activeModel,
+          failoverUsed,
+          liveStatus: getAiLiveStatusSnapshot(),
+        })}\n\n`
+      );
       res.end();
       return;
     }
@@ -2192,59 +2624,79 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Súc tích, đi thẳng vào trọng tâm, 
     let replyText = '';
     let lastError: unknown = null;
     let lastModel = CHAT_PRIMARY_MODEL;
+    let totalTokensFromMeta = 0;
     const failedAttempts: string[] = [];
+    let failoverUsed = false;
 
-    // Attempt with Primary Chat Model
-    try {
-      lastModel = CHAT_PRIMARY_MODEL;
-      const response = await client.models.generateContent({
-        model: CHAT_PRIMARY_MODEL,
-        contents: fullPromptString,
-        config: modelGenConfig,
-      });
-      if (response.text && response.text.trim().length > 0) {
-        replyText = response.text;
-      } else {
-        const emptyDesc = describeEmptyGenAiResponse(response, CHAT_PRIMARY_MODEL);
-        lastError = new Error(emptyDesc);
-        failedAttempts.push(`(${CHAT_PRIMARY_MODEL}) ${emptyDesc}`);
-      }
-    } catch (err: any) {
-      lastError = err;
-      const details = extractErrorDetails(err);
-      failedAttempts.push(
-        `${details.status ? `[HTTP ${details.status}] ` : ''}(${CHAT_PRIMARY_MODEL}) ${details.message}`
-      );
-      console.warn(`AI model error (${CHAT_PRIMARY_MODEL}):`, err);
-    }
+    for (let kIdx = 0; kIdx < orderedKeys.length; kIdx++) {
+      const keyEntry = orderedKeys[kIdx];
+      if (kIdx > 0) failoverUsed = true;
+      const client = createGeminiClientForKey(keyEntry.key);
+      let shouldSwitchKeyImmediately = false;
 
-    // Fallback to Secondary Chat Model if primary failed and not auth key error
-    if (!replyText && !isAuthKeyError(lastError) && !isNonRetryableGemmaError(lastError)) {
-      try {
-        lastModel = CHAT_SECONDARY_MODEL;
-        const response = await client.models.generateContent({
-          model: CHAT_SECONDARY_MODEL,
-          contents: fullPromptString,
-          config: modelGenConfig,
-        });
-        if (response.text && response.text.trim().length > 0) {
-          replyText = response.text;
-        } else {
-          const emptyDesc = describeEmptyGenAiResponse(response, CHAT_SECONDARY_MODEL);
-          lastError = new Error(emptyDesc);
-          failedAttempts.push(`(${CHAT_SECONDARY_MODEL}) ${emptyDesc}`);
+      for (const modelName of modelsToTry) {
+        lastModel = modelName;
+        try {
+          const response = await client.models.generateContent({
+            model: modelName,
+            contents: fullPromptString,
+            config: modelGenConfig,
+          });
+          if (response.text && response.text.trim().length > 0) {
+            replyText = response.text;
+            markKeySuccess(keyEntry.key);
+            const metaTokens = (response as any)?.usageMetadata?.totalTokenCount;
+            if (typeof metaTokens === 'number' && metaTokens > 0) {
+              totalTokensFromMeta = metaTokens;
+            }
+            break;
+          } else {
+            const emptyDesc = describeEmptyGenAiResponse(response, modelName);
+            lastError = new Error(emptyDesc);
+            failedAttempts.push(`(Key #${keyEntry.index + 1} • ${modelName}) ${emptyDesc}`);
+          }
+        } catch (err: any) {
+          lastError = err;
+          const details = extractErrorDetails(err);
+          const lowerMsg = details.message.toLowerCase();
+          failedAttempts.push(
+            `${details.status ? `[HTTP ${details.status}] ` : ''}(Key #${keyEntry.index + 1} • ${modelName}) ${details.message}`
+          );
+          console.warn(`AI model error (Key #${keyEntry.index + 1} / ${modelName}):`, err);
+
+          if (
+            isAuthKeyError(err) ||
+            details.status === 429 ||
+            lowerMsg.includes('resource_exhausted') ||
+            lowerMsg.includes('quota') ||
+            lowerMsg.includes('rate limit')
+          ) {
+            markKeyFailure(keyEntry.key, err);
+            shouldSwitchKeyImmediately = true;
+            break;
+          }
+
+          if (isNonRetryableGemmaError(err)) {
+            break;
+          }
         }
-      } catch (err: any) {
-        lastError = err;
-        const details = extractErrorDetails(err);
-        failedAttempts.push(
-          `${details.status ? `[HTTP ${details.status}] ` : ''}(${CHAT_SECONDARY_MODEL}) ${details.message}`
-        );
-        console.warn(`Secondary AI model error (${CHAT_SECONDARY_MODEL}):`, err);
+      }
+
+      if (replyText) break;
+      if (!shouldSwitchKeyImmediately) {
+        markKeyFailure(keyEntry.key, lastError);
       }
     }
 
     if (!replyText) {
+      recordAiTraffic({
+        tokens: 0,
+        kind: 'chat',
+        latencyMs: Date.now() - startedAt,
+        failed: true,
+        failoverUsed,
+        label: scope.username || scope.role || 'user',
+      });
       const priorAttempts = failedAttempts.slice(0, -1);
       const formatted = formatGemmaError(
         lastError || new Error('Mô hình không trả về nội dung phản hồi.'),
@@ -2255,52 +2707,79 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Súc tích, đi thẳng vào trọng tâm, 
         error: formatted.userMessage,
         errorDetail: formatted.rawDetail,
         model: lastModel,
+        liveStatus: getAiLiveStatusSnapshot(),
       });
       return;
     }
 
-    // Record token usage into the sliding window
     const responseTokensEst = estimateTextTokens(replyText);
-    const totalRequestTokens = estimatedPromptTokens + responseTokensEst;
-    recordTokenConsumption(totalRequestTokens, scope.username || scope.role || 'user');
-    const updatedTpmUsage = getTokensUsedInLastMinute();
+    const totalRequestTokens =
+      totalTokensFromMeta > 0 ? totalTokensFromMeta : estimatedPromptTokens + responseTokensEst;
+
+    recordAiTraffic({
+      tokens: totalRequestTokens,
+      kind: 'chat',
+      latencyMs: Date.now() - startedAt,
+      failed: false,
+      failoverUsed,
+      label: scope.username || scope.role || 'user',
+    });
+
+    const liveStatus = getAiLiveStatusSnapshot();
 
     res.json({
       reply: replyText,
       model: lastModel,
       userRole: scope.role || 'guest',
+      failoverUsed,
       tokenMetrics: {
         promptTokens: estimatedPromptTokens,
         responseTokens: responseTokensEst,
         totalTokens: totalRequestTokens,
-        tpmUsedInLastMinute: updatedTpmUsage,
-        tpmLimit: MAX_TPM_LIMIT,
-        remainingTpm: Math.max(0, MAX_TPM_LIMIT - updatedTpmUsage),
+        tpmUsedInLastMinute: liveStatus.tokensInLastMinute,
       },
+      liveStatus,
     });
   } catch (err: any) {
+    recordAiTraffic({
+      tokens: 0,
+      kind: 'chat',
+      latencyMs: Date.now() - startedAt,
+      failed: true,
+      failoverUsed: false,
+    });
     console.error('Error in /api/ai-assistant:', err);
     const formatted = formatGemmaError(err);
     res.status(formatted.statusCode).json({
       error: formatted.userMessage,
       errorDetail: formatted.rawDetail,
+      liveStatus: getAiLiveStatusSnapshot(),
     });
+  } finally {
+    activeChatRequests = Math.max(0, activeChatRequests - 1);
   }
 });
 
-// Live token metrics endpoint for UI telemetry (Standard ≤ 16,000 TPM)
-app.get('/api/ai-assistant/token-status', (_req: Request, res: Response) => {
-  const now = Date.now();
-  cleanExpiredTokenUsage(now);
-  const used = getTokensUsedInLastMinute(now);
-  res.json({
-    standardTpmLimit: MAX_TPM_LIMIT,
-    usedInLastMinute: used,
-    remainingTpm: Math.max(0, MAX_TPM_LIMIT - used),
-    windowSeconds: 60,
-    status: used >= SAFE_TPM_CAP ? 'throttling' : used > 10000 ? 'elevated' : 'optimal',
+// Real-time AI load, active users & multi-key pool status endpoints
+const handleAiStatusRequest = (req: Request, res: Response) => {
+  const bearerToken = extractBearerToken(req);
+  const verifiedSession = verifyServerToken(bearerToken);
+  const aiActive = req.query.aiActive === '1' || req.query.aiActive === 'true';
+  const modalClosed = req.query.aiClosed === '1' || req.query.aiClosed === 'true';
+
+  recordClientPresence(req, {
+    username: verifiedSession?.username,
+    role: verifiedSession?.role || 'guest',
+    aiActive,
+    modalOpen: aiActive && !modalClosed,
+    modalClosed,
   });
-});
+
+  res.json(getAiLiveStatusSnapshot());
+};
+
+app.get('/api/ai-assistant/status', handleAiStatusRequest);
+app.get('/api/ai-assistant/token-status', handleAiStatusRequest);
 
 // Ensure /api/* Express middleware errors always return JSON errorDetail
 app.use('/api', (err: any, _req: Request, res: Response, _next: NextFunction) => {

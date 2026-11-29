@@ -9,8 +9,11 @@ import {
 } from '../types.ts';
 import {
   ChatMessage,
+  AiLiveStatus,
   buildAuthorizedContext,
   sendAiAssistantMessage,
+  fetchAiLiveStatus,
+  getLastAiLiveStatus,
 } from '../services/aiAssistant.ts';
 import {
   Sparkles,
@@ -33,6 +36,10 @@ import {
   Minimize2,
   Terminal,
   FileText,
+  Users,
+  Activity,
+  Gauge,
+  KeyRound,
 } from 'lucide-react';
 import { PromptLogModal } from './PromptLogModal.tsx';
 
@@ -68,8 +75,28 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [showPromptLogModal, setShowPromptLogModal] = useState<boolean>(false);
+  const [liveStatus, setLiveStatus] = useState<AiLiveStatus | null>(() => getLastAiLiveStatus());
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Poll real-time AI usage & overload metrics while drawer is open
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    const load = async () => {
+      const status = await fetchAiLiveStatus({ aiActive: true });
+      if (!cancelled && status) {
+        setLiveStatus(status);
+      }
+    };
+    load();
+    const timer = window.setInterval(load, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      fetchAiLiveStatus({ aiClosed: true }).catch(() => {});
+    };
+  }, [isOpen]);
 
   // Initialize welcome message when modal opens or user changes
   useEffect(() => {
@@ -267,6 +294,12 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
     } finally {
       setIsLoading(false);
       setCurrentStreamingId(null);
+      const latest = getLastAiLiveStatus();
+      if (latest) {
+        setLiveStatus(latest);
+      } else {
+        fetchAiLiveStatus({ aiActive: true }).then((s) => s && setLiveStatus(s));
+      }
     }
   };
 
@@ -309,16 +342,30 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
               <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-black text-base tracking-tight text-white flex items-center gap-1.5">
                   Trợ lý AI Nền nếp
                 </h3>
                 <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 border border-emerald-400/30">
                   Online
                 </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/30 text-blue-100 border border-blue-400/30 flex items-center gap-1" title="Chuẩn giới hạn: 1 phút không quá 16,000 token">
-                  <Zap className="w-2.5 h-2.5 text-amber-300" /> ≤ 16k TPM
-                </span>
+                {liveStatus && (
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 ${
+                      liveStatus.overloadLevel === 'overloaded' || liveStatus.overloadLevel === 'no_keys'
+                        ? 'bg-rose-500/30 text-rose-100 border-rose-400/40'
+                        : liveStatus.overloadLevel === 'elevated'
+                        ? 'bg-amber-500/30 text-amber-100 border-amber-400/40'
+                        : liveStatus.overloadLevel === 'moderate'
+                        ? 'bg-sky-500/30 text-sky-100 border-sky-400/40'
+                        : 'bg-emerald-500/25 text-emerald-100 border-emerald-400/30'
+                    }`}
+                    title={`Mức tải AI hiện tại: ${liveStatus.loadPercent}% • ${liveStatus.activeAiUsers} người dùng AI`}
+                  >
+                    <Gauge className="w-2.5 h-2.5" />
+                    {liveStatus.overloadLabel} ({liveStatus.loadPercent}%)
+                  </span>
+                )}
               </div>
               <p className="text-[11px] text-blue-100 flex items-center gap-1">
                 <span>{systemConfig?.schoolShortName || 'THCS Nguyễn Đăng Đạo'}</span>
@@ -412,6 +459,56 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
               <span>Đăng nhập</span>
             </button>
           )}
+        </div>
+
+        {/* Live AI Telemetry & Overload Status Strip */}
+        <div className="px-4 py-1.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300 shrink-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1 font-semibold" title="Số người đang mở hoặc dùng AI">
+              <Users className="w-3.5 h-3.5 text-blue-500" />
+              Đang dùng AI:{' '}
+              <strong className="text-slate-900 dark:text-white">
+                {liveStatus ? liveStatus.activeAiUsers : '—'}
+              </strong>
+            </span>
+            <span className="inline-flex items-center gap-1 font-semibold" title="Số yêu cầu Chat & OCR đang xử lý đồng thời">
+              <Activity className="w-3.5 h-3.5 text-indigo-500" />
+              Đang xử lý:{' '}
+              <strong className="text-slate-900 dark:text-white">
+                {liveStatus ? liveStatus.concurrentRequests : 0}
+              </strong>
+            </span>
+            <span className="inline-flex items-center gap-1" title="Tổng lượt gọi và token trong 60 giây gần nhất (không giới hạn 16k)">
+              <Zap className="w-3.5 h-3.5 text-amber-500" />
+              60s:{' '}
+              <strong className="text-slate-900 dark:text-white">
+                {liveStatus ? liveStatus.requestsInLastMinute : 0} lượt
+              </strong>
+              <span className="text-slate-400">•</span>
+              <span className="font-mono">
+                {liveStatus ? liveStatus.tokensInLastMinute.toLocaleString() : 0} tok
+              </span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {liveStatus && (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
+                title="Số API Key sẵn sàng / Tổng API Key đang cấu hình (tự động chuyển key khi lỗi)"
+              >
+                <KeyRound className="w-3 h-3 text-emerald-500" />
+                {liveStatus.keyPool.readyKeys}/{liveStatus.keyPool.totalKeys} Key sẵn sàng
+              </span>
+            )}
+            <button
+              onClick={() => fetchAiLiveStatus({ aiActive: true }).then((s) => s && setLiveStatus(s))}
+              className="p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition cursor-pointer"
+              title="Cập nhật thông số tải AI"
+            >
+              <RefreshCw className="w-3 h-3" />
+            </button>
+          </div>
         </div>
 
         {/* Messages Feed */}

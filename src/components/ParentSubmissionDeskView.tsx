@@ -13,6 +13,7 @@ import {
   deleteParentSubmission,
 } from '../services/db.ts';
 import { ParentDocConfigModal } from './ParentDocConfigModal.tsx';
+import { getTelemetryClientId } from '../services/aiAssistant.ts';
 import { createWorker } from 'tesseract.js';
 import {
   FolderCheck,
@@ -218,7 +219,10 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
       setOcrStageText('Gemma 4 đang phân tích ngữ nghĩa & chuẩn hóa thông tin...');
       const resp = await fetch('/api/ocr-document', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Telemetry-Id': getTelemetryClientId(),
+        },
         body: JSON.stringify({
           imageBase64: fileUrlToScan,
           mimeType,

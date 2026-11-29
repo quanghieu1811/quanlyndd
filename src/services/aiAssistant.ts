@@ -529,7 +529,7 @@ export function buildAuthorizedContext(params: {
     schoolPenaltyMultiplier: systemConfig?.schoolPenaltyMultiplier || 2,
   };
 
-  // Condense rules representation to save tokens and respect ≤16k TPM limit
+  // Condense rules representation for fast, focused prompts
   let rulesSummary: string | undefined = undefined;
   if (intent.includeRules) {
     const normQ = normalizeViText(query);
@@ -764,8 +764,7 @@ export function buildAuthorizedContext(params: {
         isWarning: !isCurrentWeekHidden && cwMinus >= (systemConfig?.penaltyWarningThreshold || 6),
         recordsCount: studentRecords.length,
       },
-      // Capped to top 15 recent records for lean token payload (≤ 16k TPM standard)
-      recentRecords: matchedChildRecords.slice(0, 15).map((r) => mapFullRecord(r)),
+      recentRecords: matchedChildRecords.slice(0, 20).map((r) => mapFullRecord(r)),
     };
   }
 
@@ -849,8 +848,7 @@ export function buildAuthorizedContext(params: {
         members: memberStats,
         matchedRecordsCount: matchedRecords.length,
       },
-      // Capped to top 15 recent records for lean token payload (≤ 16k TPM standard)
-      recentRecords: matchedRecords.slice(0, 15).map((r) => mapFullRecord(r)),
+      recentRecords: matchedRecords.slice(0, 20).map((r) => mapFullRecord(r)),
     };
   }
 
@@ -1016,11 +1014,10 @@ export function buildAuthorizedContext(params: {
       // Include full dissected member list when focused on specific group(s), student(s), or specific week(s)
       ...(!intent.isSchoolWide ? { studentSummaries } : {}),
       ...(weeklyOverview ? { weeklyOverview } : {}),
-      // Capped to top 15 recent records for lean token payload (≤ 16k TPM standard)
       recentRecords:
         intent.isSchoolWide && intent.weeks === null && !intent.groups && !intent.studentIds
           ? []
-          : matchedRecords.slice(0, 15).map((r) => mapFullRecord(r, intent.isSchoolWide)),
+          : matchedRecords.slice(0, 25).map((r) => mapFullRecord(r, intent.isSchoolWide)),
     };
 
     if (role === 'admin') {
@@ -1393,19 +1390,103 @@ export interface TokenMetrics {
   responseTokens: number;
   totalTokens: number;
   tpmUsedInLastMinute: number;
-  tpmLimit: number;
-  remainingTpm: number;
+  tpmLimit?: number;
+  remainingTpm?: number;
+}
+
+export type AiOverloadLevel = 'optimal' | 'moderate' | 'elevated' | 'overloaded' | 'no_keys';
+
+export interface AiLiveStatus {
+  activeAiUsers: number;
+  activeWebUsers: number;
+  concurrentRequests: number;
+  activeChatRequests: number;
+  activeOcrRequests: number;
+  requestsInLastMinute: number;
+  chatRequestsInLastMinute: number;
+  ocrRequestsInLastMinute: number;
+  tokensInLastMinute: number;
+  usedInLastMinute: number;
+  errorsInLastMinute: number;
+  failoversInLastMinute: number;
+  avgLatencyMs: number;
+  loadPercent: number;
+  overloadLevel: AiOverloadLevel;
+  overloadLabel: string;
+  status: string;
+  windowSeconds: number;
+  keyPool: {
+    totalKeys: number;
+    readyKeys: number;
+    cooldownKeys: number;
+    invalidKeys: number;
+  };
+  tokenLimitRemoved?: boolean;
+  models?: {
+    chatPrimary: string;
+    chatSecondary: string;
+    ocrPrimary: string;
+    ocrSecondary: string;
+  };
+  updatedAt: string;
 }
 
 let lastRecordedTokenMetrics: TokenMetrics | null = null;
+let lastRecordedLiveStatus: AiLiveStatus | null = null;
+let inMemoryTelemetryClientId: string | null = null;
+
+export function getTelemetryClientId(): string {
+  if (!inMemoryTelemetryClientId) {
+    inMemoryTelemetryClientId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `cli-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+  return inMemoryTelemetryClientId;
+}
 
 export function getLastTokenMetrics(): TokenMetrics | null {
   return lastRecordedTokenMetrics;
 }
 
+export function getLastAiLiveStatus(): AiLiveStatus | null {
+  return lastRecordedLiveStatus;
+}
+
+export async function fetchAiLiveStatus(options?: {
+  aiActive?: boolean;
+  aiClosed?: boolean;
+}): Promise<AiLiveStatus | null> {
+  try {
+    const params = new URLSearchParams();
+    if (options?.aiActive) params.set('aiActive', '1');
+    if (options?.aiClosed) params.set('aiClosed', '1');
+    const qs = params.toString();
+    const url = `/api/ai-assistant/status${qs ? `?${qs}` : ''}`;
+
+    const bearerToken = getInMemoryBearerToken();
+    const headers: Record<string, string> = {
+      'X-Telemetry-Id': getTelemetryClientId(),
+    };
+    if (bearerToken) {
+      headers.Authorization = `Bearer ${bearerToken}`;
+    }
+
+    const resp = await fetch(url, { headers });
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as AiLiveStatus;
+    if (data) {
+      lastRecordedLiveStatus = data;
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Sends a query to the server-side AI assistant (/api/ai-assistant).
- * Strictly complies with the ≤ 16,000 Tokens Per Minute (16k TPM) benchmark.
+ * Uses multi-key failover without artificial token caps and captures live overload telemetry.
  */
 export async function sendAiAssistantMessage(
   message: string,
@@ -1441,6 +1522,7 @@ export async function sendAiAssistantMessage(
     const bearerToken = getInMemoryBearerToken();
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
+      'X-Telemetry-Id': getTelemetryClientId(),
     };
     if (bearerToken) {
       headers.Authorization = `Bearer ${bearerToken}`;
@@ -1456,17 +1538,6 @@ export async function sendAiAssistantMessage(
       }),
     });
   } catch (networkErr: any) {
-    // Attempt instant client-side synthesis before throwing error
-    try {
-      const sanitized = enforceDataIsolationOnClient(userScope, contextData);
-      const synthesized = synthesizeClientResponse(message, userScope, sanitized);
-      if (synthesized) {
-        const fallbackNotice = `⚡ *[Tạm thời kích hoạt bộ tổng hợp nhanh do mạng gián đoạn - Tiêu chuẩn 16k TPM]*\n\n${synthesized}`;
-        return await streamTextInChunks(fallbackNotice, onChunk);
-      }
-    } catch {
-      // Continue to error throw
-    }
     const detail = networkErr?.message || 'Không thể kết nối tới máy chủ.';
     throw new Error(
       `Trợ lí AI đang trục trặc do không kết nối được tới máy chủ, vui lòng quay lại sau giây lát.\n\n**Chi tiết lỗi:** \`${detail}\``
@@ -1483,36 +1554,14 @@ export async function sendAiAssistantMessage(
     }
   }
 
-  // Graceful handling for 429 Rate Limit (≤ 16,000 TPM limit reached)
-  if (response.status === 429 || result?.rateLimited) {
-    if (result?.tokenMetrics) {
-      lastRecordedTokenMetrics = result.tokenMetrics;
-    }
-    try {
-      const sanitized = enforceDataIsolationOnClient(userScope, contextData);
-      const synthesized = synthesizeClientResponse(message, userScope, sanitized);
-      const notice = `⚡ *[Hệ thống điều phối lưu lượng theo tiêu chuẩn ≤ 16,000 token/phút - Đang phản hồi tức thì từ bộ dữ liệu đã xác thực]:*\n\n${synthesized}`;
-      return await streamTextInChunks(notice, onChunk);
-    } catch {
-      // fallback to normal error if synthesize fails
-    }
+  if (result?.liveStatus) {
+    lastRecordedLiveStatus = result.liveStatus;
+  }
+  if (result?.tokenMetrics) {
+    lastRecordedTokenMetrics = result.tokenMetrics;
   }
 
   if (!response.ok || result?.error) {
-    // If upstream server error (502/503), also attempt local synthesis
-    if (response.status === 502 || response.status === 503) {
-      try {
-        const sanitized = enforceDataIsolationOnClient(userScope, contextData);
-        const synthesized = synthesizeClientResponse(message, userScope, sanitized);
-        if (synthesized) {
-          const notice = `⚡ *[Phản hồi nhanh tức thì từ dữ liệu nề nếp lớp]:*\n\n${synthesized}`;
-          return await streamTextInChunks(notice, onChunk);
-        }
-      } catch {
-        // Continue to detailed error
-      }
-    }
-
     const userMessage =
       typeof result?.error === 'string' && result.error.trim().length > 0
         ? result.error.trim()
@@ -1546,6 +1595,9 @@ export async function sendAiAssistantMessage(
   if (result && typeof result.reply === 'string' && result.reply.trim().length > 0) {
     if (result.tokenMetrics) {
       lastRecordedTokenMetrics = result.tokenMetrics;
+    }
+    if (result.liveStatus) {
+      lastRecordedLiveStatus = result.liveStatus;
     }
     return await streamTextInChunks(result.reply, onChunk);
   }

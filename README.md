@@ -25,9 +25,9 @@ Hệ thống được xây dựng theo mô hình **Single Page Application (Reac
         ▼                    ▼                           ▼
 ┌────────────────────────────┐              ┌──────────────────────────┐
 │  BACKEND (api/index.ts)    │              │  GOOGLE GENAI & FIRESTORE│
-│ • Xác thực & Ký HMAC Token │              │ • AI Assistant (≤16k TPM)│
+│ • Xác thực & Ký HMAC Token │              │ • AI Chat (Multi-Key)    │
 │ • Verify Google ID Token   │◄────────────►│ • OCR Ảnh / Chữ viết tay │
-│ • Enforce Data Isolation   │  REST / SDK  │ • Security Rules         │
+│ • Enforce Data Isolation   │  REST / SDK  │ • Live Load Telemetry    │
 └────────────────────────────┘              └──────────────────────────┘
 ```
 
@@ -127,11 +127,12 @@ Trước khi gọi API AI, client phân tích câu hỏi tiếng Việt (không 
 - **Đối tượng**: Lớp (nếu Admin hỏi nhiều lớp hoặc toàn trường), Tổ (`tổ 1..4`), tên học sinh cụ thể, môn học, thứ trong tuần, hoặc chỉ lọc điểm cộng/trừ.
 - **Phân tách câu hỏi nội quy**: Nếu chỉ hỏi quy chế/hướng dẫn chung, bộ máy bỏ qua hoàn toàn dữ liệu điểm học sinh để tiết kiệm token.
 
-### 6.2. Cô lập dữ liệu 2 lớp & Nén ngữ cảnh (Token Budget ≤ 16K TPM)
+### 6.2. Cô lập dữ liệu 2 lớp, Multi-Key Failover & Giám sát quá tải thời gian thực
 - **Kiểm soát quyền 2 tầng**: Cả client (`buildAuthorizedContext`) và server (`enforceDataIsolation` + `pruneContextForQuery` dựa trên Bearer Token đã xác thực) đều lọc dữ liệu theo đúng vai trò (Khách không thấy điểm; PHHS chỉ thấy duy nhất dữ liệu con mình; Tổ trưởng chỉ thấy tổ mình).
-- **Nén dữ liệu (`formatCompactContext`)**: Thay thế JSON cồng kềnh bằng định dạng text cấu trúc mật độ cao (giảm ~75–85% token), giới hạn top bản ghi tiêu biểu và 2 lượt hội thoại gần nhất.
-- **Rate Limiter cửa sổ trượt 60 giây (`checkTpmQuota`)**: Giám sát lưu lượng token/phút trên server (`MAX_TPM_LIMIT = 16,000`, ngưỡng an toàn `SAFE_TPM_CAP = 14,500`). Nếu sắp chạm trần, server tự động trễ ngắn ($\le 4$ giây) để điều phối hoặc trả mã `429` kèm số liệu TPM thực tế (`/api/ai-assistant/token-status`).
-- **Streaming & Dự phòng mô hình**: Chat AI hỗ trợ phản hồi luồng SSE (`stream: true`), sử dụng dòng **Gemini 3 Flash Lite** (`gemini-3.1-flash-lite` làm mô hình chính, dự phòng `gemini-3.5-flash-lite`), kèm bộ tổng hợp dự phòng phía client (`synthesizeClientResponse`) nếu mất kết nối AI.
+- **Nén dữ liệu (`formatCompactContext`)**: Thay thế JSON cồng kềnh bằng định dạng text cấu trúc mật độ cao để giảm độ trễ phản hồi. Đã gỡ bỏ hoàn toàn giới hạn cứng 16k token/phút.
+- **Cụm nhiều API Key & Tự động chuyển key (`getConfiguredGeminiApiKeys`)**: Hỗ trợ nhập nhiều API Key trên nhiều dòng trong biến môi trường (`VITE_GEMINI_API_KEY` / `GEMINI_API_KEY`). Nếu một API Key bị lỗi xác thực (`401/403`), hết hạn mức (`429`) hoặc gián đoạn, server tự động đánh dấu tạm nghỉ cho key đó và chuyển ngay sang API Key tiếp theo.
+- **Đo tải & cảnh báo quá tải thời gian thực (`/api/ai-assistant/status`)**: Ghi nhận số người đang sử dụng AI (`activeAiUsers`), người đang trực tuyến (`activeWebUsers`), số yêu cầu đang xử lý đồng thời (`concurrentRequests`), lưu lượng lượt gọi/token 60 giây gần nhất, độ trễ trung bình (`avgLatencyMs`), sức khỏe cụm key (`readyKeys/totalKeys`) và phần trăm mức độ quá tải (`loadPercent`, `overloadLabel`) hiển thị trực tiếp trên giao diện.
+- **Streaming & Dự phòng mô hình**: Chat AI hỗ trợ phản hồi luồng SSE (`stream: true`), sử dụng dòng **Gemini 3 Flash Lite** (`gemini-3.1-flash-lite` làm mô hình chính, dự phòng `gemini-3.5-flash-lite`).
 
 ### 6.3. OCR Đọc đơn & Chữ viết tay (`Tesseract.js` + `Gemma 4` tại `/api/ocr-document`)
 - **Tầng 1 (Trình duyệt - `Tesseract.js`)**: Tách văn bản thô trực tiếp từ ảnh (`vie+eng`) ngay phía client để giảm sai sót ký tự in ấn và cung cấp bản nháp tham khảo.
@@ -156,7 +157,7 @@ Trước khi gọi API AI, client phân tích câu hỏi tiếng Việt (không 
 
 ```text
 ├── api/
-│   └── index.ts                 # Express API: Auth, HMAC session, Google link verify, AI Assistant, OCR, TPM limiter
+│   └── index.ts                 # Express API: Auth, HMAC session, Google link verify, AI Multi-Key Failover, OCR, Live Telemetry
 ├── server.ts                    # Entry point khởi chạy HTTP server (dev Vite middleware / prod static)
 ├── firestore.rules              # Luật bảo mật Firestore (Default-Deny, PBKDF2 protection, schema validation)
 ├── firebase-blueprint.json      # Đặc tả cấu trúc 16 collections Firestore

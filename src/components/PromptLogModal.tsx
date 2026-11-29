@@ -21,10 +21,19 @@ import {
   Gauge,
   Activity,
   CheckCircle2,
+  Users,
+  KeyRound,
 } from 'lucide-react';
 import { Student, PointRecord, SchoolClass, SchoolSystemConfig } from '../types.ts';
 import { useAuth } from '../context/AuthContext.tsx';
-import { sendAiAssistantMessage, getLastTokenMetrics, TokenMetrics } from '../services/aiAssistant.ts';
+import {
+  sendAiAssistantMessage,
+  getLastTokenMetrics,
+  TokenMetrics,
+  AiLiveStatus,
+  fetchAiLiveStatus,
+  getLastAiLiveStatus,
+} from '../services/aiAssistant.ts';
 import { getHiddenWeeksSet } from '../utils/privacyMasking.ts';
 
 interface PromptLogModalProps {
@@ -81,23 +90,24 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
   const [phhsResponse, setPhhsResponse] = useState<string>(defaultPhhsAiResponse);
   const [isPhhsLoading, setIsPhhsLoading] = useState<boolean>(false);
   const [tokenMetrics, setTokenMetrics] = useState<TokenMetrics | null>(null);
-  const [serverTpmData, setServerTpmData] = useState<{
-    standardTpmLimit: number;
-    usedInLastMinute: number;
-    remainingTpm: number;
-    status: string;
-  } | null>(null);
+  const [liveStatus, setLiveStatus] = useState<AiLiveStatus | null>(() => getLastAiLiveStatus());
 
   React.useEffect(() => {
-    if (isOpen) {
-      setTokenMetrics(getLastTokenMetrics());
-      fetch('/api/ai-assistant/token-status')
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (data) setServerTpmData(data);
-        })
-        .catch(() => {});
-    }
+    if (!isOpen) return;
+    setTokenMetrics(getLastTokenMetrics());
+    let cancelled = false;
+    const loadStatus = async () => {
+      const data = await fetchAiLiveStatus({ aiActive: true });
+      if (!cancelled && data) {
+        setLiveStatus(data);
+      }
+    };
+    loadStatus();
+    const timer = window.setInterval(loadStatus, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
   }, [isOpen]);
 
   // Copy handler
@@ -155,6 +165,8 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
       );
       setGvcnResponse(reply);
       setTokenMetrics(getLastTokenMetrics());
+      const latestStatus = getLastAiLiveStatus();
+      if (latestStatus) setLiveStatus(latestStatus);
     } catch (err: any) {
       setGvcnResponse(`⚠️ Lỗi kết nối AI: ${err?.message || 'Vui lòng thử lại sau.'}`);
     } finally {
@@ -191,6 +203,8 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
       );
       setPhhsResponse(reply);
       setTokenMetrics(getLastTokenMetrics());
+      const latestStatus = getLastAiLiveStatus();
+      if (latestStatus) setLiveStatus(latestStatus);
     } catch (err: any) {
       setPhhsResponse(`⚠️ Lỗi kết nối AI: ${err?.message || 'Vui lòng thử lại sau.'}`);
     } finally {
@@ -230,43 +244,131 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
           </button>
         </div>
 
-        {/* Token Quota & Prompt Structure Telemetry Banner (≤ 16,000 TPM) */}
-        <div className="mx-6 mt-4 p-4 rounded-2xl bg-linear-to-r from-blue-50 via-indigo-50 to-emerald-50 dark:from-slate-800/80 dark:via-indigo-950/40 dark:to-emerald-950/30 border border-blue-200/80 dark:border-slate-700 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
-              <Gauge className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                  TIÊU CHUẨN LƯU LƯỢNG: ≤ 16,000 TOKEN/PHÚT (TPM)
-                </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                  Đã tối ưu hóa Prompt (-80% token)
-                </span>
+        {/* Real-Time AI Load, Active Users & Multi-Key Pool Telemetry Banner */}
+        <div className="mx-6 mt-4 p-4 rounded-2xl bg-linear-to-r from-blue-50 via-indigo-50 to-emerald-50 dark:from-slate-800/80 dark:via-indigo-950/40 dark:to-emerald-950/30 border border-blue-200/80 dark:border-slate-700 space-y-3 shadow-xs">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-600/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
+                <Gauge className="w-5 h-5 text-blue-600 dark:text-blue-400" />
               </div>
-              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-                Đoạn prompt đã được căn chỉnh siêu tinh gọn (không gửi JSON thô), cơ cấu gửi có bộ đệm trượt 60 giây và tự động điều phối để không bao giờ vượt quá 16k token/phút.
-              </p>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                    THÔNG SỐ VẬN HÀNH &amp; MỨC ĐỘ QUÁ TẢI AI (THỜI GIAN THỰC)
+                  </span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 flex items-center gap-1">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                    Không giới hạn 16k token • Tự động chuyển API Key
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                  Theo dõi số người đang dùng AI, số lượt xử lý đồng thời và sức khỏe cụm nhiều API Key để nhận biết mức độ tải thực tế của trang web.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 self-stretch md:self-auto shrink-0 bg-white dark:bg-slate-900 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs shadow-xs justify-between md:justify-end">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`w-2.5 h-2.5 rounded-full ${
+                    liveStatus?.overloadLevel === 'overloaded' || liveStatus?.overloadLevel === 'no_keys'
+                      ? 'bg-rose-500 animate-ping'
+                      : liveStatus?.overloadLevel === 'elevated'
+                      ? 'bg-amber-500 animate-pulse'
+                      : liveStatus?.overloadLevel === 'moderate'
+                      ? 'bg-sky-500 animate-pulse'
+                      : 'bg-emerald-500 animate-pulse'
+                  }`}
+                />
+                <div>
+                  <div className="text-[10px] text-slate-400 font-medium">Mức độ quá tải:</div>
+                  <div className="font-bold text-slate-800 dark:text-slate-100">
+                    {liveStatus ? `${liveStatus.overloadLabel} (${liveStatus.loadPercent}%)` : 'Đang đo...'}
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => fetchAiLiveStatus({ aiActive: true }).then((d) => d && setLiveStatus(d))}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition cursor-pointer"
+                title="Làm mới thông số"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 self-stretch md:self-auto shrink-0 bg-white dark:bg-slate-900 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs shadow-xs justify-between md:justify-end">
-            <div>
-              <div className="text-[10px] text-slate-400 font-medium">Tiêu thụ 60s gần nhất:</div>
-              <div className="font-mono font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                <span className="text-blue-600 dark:text-blue-400">
-                  {serverTpmData ? serverTpmData.usedInLastMinute.toLocaleString() : tokenMetrics ? tokenMetrics.tpmUsedInLastMinute.toLocaleString() : '320'}
+          {/* 4 Live Metrics Cards */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+            <div className="bg-white/90 dark:bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
+              <div className="text-[10px] text-slate-500 flex items-center gap-1 font-semibold">
+                <Users className="w-3 h-3 text-blue-500" />
+                Người đang dùng AI
+              </div>
+              <div className="font-black text-slate-900 dark:text-white mt-0.5">
+                {liveStatus ? liveStatus.activeAiUsers : '—'}{' '}
+                <span className="text-[10px] font-medium text-slate-500">
+                  ({liveStatus ? liveStatus.activeWebUsers : '—'} trên web)
                 </span>
-                <span className="text-slate-400 font-normal">/ 16,000 TPM</span>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200 dark:border-slate-800">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">Tối ưu</span>
+
+            <div className="bg-white/90 dark:bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
+              <div className="text-[10px] text-slate-500 flex items-center gap-1 font-semibold">
+                <Activity className="w-3 h-3 text-indigo-500" />
+                Đang xử lý đồng thời
+              </div>
+              <div className="font-black text-slate-900 dark:text-white mt-0.5">
+                {liveStatus ? liveStatus.concurrentRequests : 0}{' '}
+                <span className="text-[10px] font-medium text-slate-500">
+                  (Chat: {liveStatus?.activeChatRequests ?? 0}, OCR: {liveStatus?.activeOcrRequests ?? 0})
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-white/90 dark:bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
+              <div className="text-[10px] text-slate-500 flex items-center gap-1 font-semibold">
+                <Zap className="w-3 h-3 text-amber-500" />
+                Lưu lượng 60s gần nhất
+              </div>
+              <div className="font-black text-slate-900 dark:text-white mt-0.5">
+                {liveStatus ? liveStatus.requestsInLastMinute : 0} lượt{' '}
+                <span className="text-[10px] font-mono font-medium text-slate-500">
+                  • {(liveStatus ? liveStatus.tokensInLastMinute : tokenMetrics?.tpmUsedInLastMinute || 0).toLocaleString()} tok
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-white/90 dark:bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
+              <div className="text-[10px] text-slate-500 flex items-center gap-1 font-semibold">
+                <KeyRound className="w-3 h-3 text-emerald-500" />
+                Cụm API Key &amp; Độ trễ
+              </div>
+              <div className="font-black text-slate-900 dark:text-white mt-0.5">
+                {liveStatus ? `${liveStatus.keyPool.readyKeys}/${liveStatus.keyPool.totalKeys} Key` : '—'}{' '}
+                <span className="text-[10px] font-medium text-slate-500">
+                  {liveStatus && liveStatus.avgLatencyMs > 0 ? `• ~${liveStatus.avgLatencyMs}ms` : '• Sẵn sàng'}
+                </span>
+              </div>
             </div>
           </div>
+
+          {/* Overload Progress Bar */}
+          {liveStatus && (
+            <div className="w-full h-1.5 rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
+              <div
+                className={`h-full transition-all duration-500 ${
+                  liveStatus.overloadLevel === 'overloaded' || liveStatus.overloadLevel === 'no_keys'
+                    ? 'bg-rose-500'
+                    : liveStatus.overloadLevel === 'elevated'
+                    ? 'bg-amber-500'
+                    : liveStatus.overloadLevel === 'moderate'
+                    ? 'bg-sky-500'
+                    : 'bg-emerald-500'
+                }`}
+                style={{ width: `${Math.max(4, liveStatus.loadPercent)}%` }}
+              />
+            </div>
+          )}
         </div>
 
         {/* Module Switcher Tabs */}
@@ -453,7 +555,7 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
                         <span>Tổng: <b>~{tokenMetrics.totalTokens}</b> tokens</span>
                       </div>
                       <span className="font-sans font-bold text-emerald-600 dark:text-emerald-400">
-                        ⚡ Đạt chuẩn ≤ 16k TPM
+                        ⚡ Phản hồi trực tiếp (Không giới hạn 16k)
                       </span>
                     </div>
                   )}
@@ -615,7 +717,7 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
                         <span>Tổng: <b>~{tokenMetrics.totalTokens}</b> tokens</span>
                       </div>
                       <span className="font-sans font-bold text-purple-600 dark:text-purple-400">
-                        ⚡ Đạt chuẩn ≤ 16k TPM
+                        ⚡ Phản hồi trực tiếp (Không giới hạn 16k)
                       </span>
                     </div>
                   )}
