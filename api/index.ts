@@ -435,8 +435,8 @@ function getServerGeminiClient(): GoogleGenAI | null {
 }
 
 // Standard model selection (fast, reliable, low token footprint)
-const PRIMARY_MODEL = 'gemini-4-hydrogen';
-const SECONDARY_MODEL = 'gemini-3.1-flash-lite';
+const PRIMARY_MODEL = 'gemma-4-31b-it';
+const SECONDARY_MODEL = 'gemma-4-26b-a4b-it';
 
 // ----------------------------------------------------------------------------
 // 16K TPM (TOKENS PER MINUTE) RATE LIMITER & BUDGET MANAGER
