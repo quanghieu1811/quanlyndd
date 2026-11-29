@@ -1,0 +1,186 @@
+import { detectAcademicMonthFromWeek, detectCurrentAcademicWeek } from '../utils/academicWeeks.ts';
+import { TAB_PATHS } from '../utils/router.ts';
+
+export type PresentationSlideId =
+  | 'group_1'
+  | 'group_2'
+  | 'group_3'
+  | 'group_4'
+  | 'group_ranking'
+  | 'monthly_group_ranking'
+  | 'best_and_penalty';
+
+export type PresentationStageTheme = 'dark' | 'light';
+export type PresentationFontScale = 'normal' | 'large' | 'xlarge';
+
+export interface PresentationState {
+  slide: PresentationSlideId;
+  classId: string;
+  week: number;
+  month: number;
+  stageTheme: PresentationStageTheme;
+  fontScale: PresentationFontScale;
+  blackout: boolean;
+  blackoutMessage: string;
+  podiumRevealStep: number; // 0 = hidden, 1 = rank 4, 2 = ranks 3..4, 3 = ranks 2..4, 4 = all revealed
+  topStudentsCount: 5 | 8 | 10;
+  maskPenaltyNames: boolean;
+  spotlightStudentId: string | null; // When non-null, displays Student Detail overlay on Stage
+  updatedAt: number;
+}
+
+export interface PresentationSlideMeta {
+  id: PresentationSlideId;
+  order: number;
+  title: string;
+  shortTitle: string;
+  subtitle: string;
+}
+
+export const PRESENTATION_SLIDES: PresentationSlideMeta[] = [
+  {
+    id: 'group_1',
+    order: 1,
+    title: 'Bảng Điểm Thi Đua Tổ 1',
+    shortTitle: 'Tổ 1',
+    subtitle: 'Chi tiết điểm tuần của các thành viên Tổ 1',
+  },
+  {
+    id: 'group_2',
+    order: 2,
+    title: 'Bảng Điểm Thi Đua Tổ 2',
+    shortTitle: 'Tổ 2',
+    subtitle: 'Chi tiết điểm tuần của các thành viên Tổ 2',
+  },
+  {
+    id: 'group_3',
+    order: 3,
+    title: 'Bảng Điểm Thi Đua Tổ 3',
+    shortTitle: 'Tổ 3',
+    subtitle: 'Chi tiết điểm tuần của các thành viên Tổ 3',
+  },
+  {
+    id: 'group_4',
+    order: 4,
+    title: 'Bảng Điểm Thi Đua Tổ 4',
+    shortTitle: 'Tổ 4',
+    subtitle: 'Chi tiết điểm tuần của các thành viên Tổ 4',
+  },
+  {
+    id: 'group_ranking',
+    order: 5,
+    title: 'Thứ Hạng Các Tổ Trong Tuần',
+    shortTitle: 'Thứ hạng các tổ',
+    subtitle: 'Công bố xếp hạng 4 tổ tuần (hỗ trợ mở dần từng hạng 4 → 1)',
+  },
+  {
+    id: 'monthly_group_ranking',
+    order: 6,
+    title: 'Thứ Hạng Tháng Các Tổ',
+    shortTitle: 'Thứ hạng tháng',
+    subtitle: 'Tổng kết xếp hạng thi đua 4 tổ theo tháng học',
+  },
+  {
+    id: 'best_and_penalty',
+    order: 7,
+    title: 'Học Sinh Tốt Nhất & Cần Chép Phạt',
+    shortTitle: 'Tuyên dương & Chép phạt',
+    subtitle: 'Vinh danh các học sinh xuất sắc nhất và danh sách cần chép phạt',
+  },
+];
+
+const CHANNEL_NAME = 'quanlyndd_presentation_extend_v1';
+const STORAGE_KEY = 'quanlyndd_presentation_state_v1';
+const HEARTBEAT_STORAGE_KEY = 'quanlyndd_presentation_stage_heartbeat_v1';
+
+export type PresentationSyncMessage =
+  | { type: 'STATE_UPDATE'; payload: PresentationState; senderId: string }
+  | { type: 'STAGE_HELLO'; stageId: string; timestamp: number }
+  | { type: 'STAGE_BYE'; stageId: string }
+  | { type: 'CONTROL_PING'; senderId: string };
+
+const VALID_SLIDE_IDS = new Set<PresentationSlideId>(
+  PRESENTATION_SLIDES.map((s) => s.id)
+);
+
+export function createDefaultPresentationState(
+  classId = '8A1',
+  week = detectCurrentAcademicWeek()
+): PresentationState {
+  const month = detectAcademicMonthFromWeek(week).month;
+  return {
+    slide: 'group_1',
+    classId,
+    week,
+    month,
+    stageTheme: 'dark',
+    fontScale: 'large',
+    blackout: false,
+    blackoutMessage: 'Tạm dừng trình chiếu — Giáo viên đang trao đổi trực tiếp với lớp',
+    podiumRevealStep: 4,
+    topStudentsCount: 5,
+    maskPenaltyNames: false,
+    spotlightStudentId: null,
+    updatedAt: Date.now(),
+  };
+}
+
+export function readStoredPresentationState(
+  fallbackClassId = '8A1',
+  fallbackWeek = detectCurrentAcademicWeek()
+): PresentationState {
+  const defaults = createDefaultPresentationState(fallbackClassId, fallbackWeek);
+  if (typeof window === 'undefined') return defaults;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<PresentationState>;
+    const safeSlide =
+      parsed.slide && VALID_SLIDE_IDS.has(parsed.slide) ? parsed.slide : defaults.slide;
+    return {
+      ...defaults,
+      ...parsed,
+      slide: safeSlide,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+export function persistPresentationState(state: PresentationState): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function createPresentationChannel(): BroadcastChannel | null {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
+    return null;
+  }
+  try {
+    return new BroadcastChannel(CHANNEL_NAME);
+  } catch {
+    return null;
+  }
+}
+
+export function getPresentationStorageKey(): string {
+  return STORAGE_KEY;
+}
+
+export function getPresentationHeartbeatKey(): string {
+  return HEARTBEAT_STORAGE_KEY;
+}
+
+export function getProjectorStageUrl(): string {
+  if (typeof window === 'undefined') return TAB_PATHS.presentation_stage;
+  return `${window.location.origin}${TAB_PATHS.presentation_stage}`;
+}
+
+export function getPresenterControlUrl(): string {
+  if (typeof window === 'undefined') return TAB_PATHS.presentation_control;
+  return `${window.location.origin}${TAB_PATHS.presentation_control}`;
+}

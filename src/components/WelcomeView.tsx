@@ -78,7 +78,7 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
   const isGlobalHidden = isGlobalRankingHidden(systemConfig, isTeacherOrAdmin);
   const isWeekHidden = isWeekHiddenForUser(currentWeek, resolvedSchoolClass, isTeacherOrAdmin);
   const shouldHideScores = isGlobalHidden || isWeekHidden;
-  const weekInfo = getAcademicWeekInfo(currentWeek);
+  const weekInfo = getAcademicWeekInfo(currentWeek, systemConfig?.startDate);
   const weekLock = weekLocks[currentWeek];
   const isLocked = weekLock?.isLocked || false;
 

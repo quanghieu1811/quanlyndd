@@ -19,7 +19,9 @@ export type AppTab =
   | 'export_results'
   | 'mailbox'
   | 'parent_submissions'
-  | 'student_confessions';
+  | 'student_confessions'
+  | 'presentation_control'
+  | 'presentation_stage';
 
 export type AppModalRoute =
   | 'login'
@@ -51,6 +53,8 @@ export const TAB_PATHS: Record<AppTab, string> = {
   mailbox: '/hom-thu',
   parent_submissions: '/nop-ho-so',
   student_confessions: '/tam-tu-cua-em',
+  presentation_control: '/trinh-chieu',
+  presentation_stage: '/man-hinh-chieu',
 };
 
 // Canonical URL paths for modal overlays
@@ -195,6 +199,21 @@ export function parseRoute(pathname = window.location.pathname, hash = window.lo
     path === '/tam-tu'
   ) {
     return { tab: 'student_confessions', modal: null };
+  }
+  if (
+    path === '/trinh-chieu' ||
+    path === '/chieu-diem' ||
+    path === '/presentation' ||
+    path === '/extend'
+  ) {
+    return { tab: 'presentation_control', modal: null };
+  }
+  if (
+    path === '/man-hinh-chieu' ||
+    path === '/projector' ||
+    path === '/stage'
+  ) {
+    return { tab: 'presentation_stage', modal: null };
   }
 
   // Default fallback

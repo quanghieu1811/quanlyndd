@@ -58,6 +58,8 @@ import { CityScienceContestModal } from './components/CityScienceContestModal.ts
 import { SystemSettingsModal } from './components/SystemSettingsModal.tsx';
 import { AiAssistantModal } from './components/AiAssistantModal.tsx';
 import { AiAssistantFab } from './components/AiAssistantFab.tsx';
+import { PresentationControlView } from './components/PresentationControlView.tsx';
+import { PresentationStageView } from './components/PresentationStageView.tsx';
 import { PILOT_CLASSES } from './data/schoolClasses.ts';
 import { ALL_DEFAULT_RULES, ALL_DEFAULT_RULES_6A1 } from './data/rulesData.ts';
 
@@ -316,6 +318,8 @@ function MainContent() {
       mailbox: 'Hòm Thư Báo Cáo & Góp Ý',
       parent_submissions: 'Cổng Nộp Hồ Sơ PHHS',
       student_confessions: 'Tâm Tư Của Em',
+      presentation_control: 'Điều Khiển Trình Chiếu Sinh Hoạt Lớp',
+      presentation_stage: 'Màn Hình Máy Chiếu Sinh Hoạt Lớp',
     };
 
     let sectionName = titleMap[activeTab] || 'Quản lý Điểm số';
@@ -331,6 +335,8 @@ function MainContent() {
   }, [
     activeTab,
     selectedClassId,
+    selectedClass?.name,
+    systemConfig.schoolShortName,
     isLoginOpen,
     isRulesModalOpen,
     isNotifsCenterOpen,
@@ -657,9 +663,31 @@ function MainContent() {
     );
   }
 
+  if (activeTab === 'presentation_stage') {
+    return (
+      <PresentationStageView
+        students={currentClassStudents}
+        records={currentClassRecords}
+        systemConfig={systemConfig}
+        selectedClass={selectedClass}
+        weekLocks={weekLocks}
+        currentWeek={currentWeek}
+        selectedClassId={selectedClassId}
+        onSyncClassAndWeek={(syncedClassId, syncedWeek) => {
+          if (syncedClassId && syncedClassId !== selectedClassId) {
+            setSelectedClassId(syncedClassId);
+          }
+          if (syncedWeek && syncedWeek !== currentWeek) {
+            setCurrentWeek(syncedWeek);
+          }
+        }}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
-      {isMobileViewport ? (
+      {isMobileViewport && activeTab !== 'presentation_control' ? (
         <MobileScoreView
           activeTab={activeTab}
           onNavigateTab={handleNavigateTab}
@@ -960,9 +988,45 @@ function MainContent() {
             onViewStudentProgress={handleViewStudentProgress}
             systemConfig={systemConfig}
             onOpenSystemSettings={() => setIsSystemSettingsOpen(true)}
+            onOpenPresentation={() => handleNavigateTab('presentation_control')}
             selectedClassId={selectedClassId}
             selectedClass={selectedClass}
           />
+        )}
+
+        {activeTab === 'presentation_control' && (
+          isTeacherOrAdmin ? (
+            <PresentationControlView
+              currentWeek={currentWeek}
+              setCurrentWeek={setCurrentWeek}
+              selectedClassId={selectedClassId}
+              setSelectedClassId={setSelectedClassId}
+              students={currentClassStudents}
+              records={currentClassRecords}
+              rules={currentClassRules}
+              systemConfig={systemConfig}
+              selectedClass={selectedClass}
+              weekLocks={weekLocks}
+            />
+          ) : (
+            <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-200 dark:border-slate-800 text-center max-w-lg mx-auto my-12 space-y-4 shadow-xl">
+              <div className="w-16 h-16 rounded-3xl bg-rose-100 dark:bg-rose-950/80 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto shadow-inner">
+                <Lock className="w-8 h-8" />
+              </div>
+              <h2 className="text-xl font-black text-slate-900 dark:text-white">Quyền Truy Cập Bị Giới Hạn</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                Chế độ <b>Trình Chiếu Điểm Sinh Hoạt Lớp (Extend)</b> chỉ dành riêng cho <b>Ban Quản Trị (Admin) &amp; Giáo Viên Chủ Nhiệm (GVCN)</b>.
+              </p>
+              <div className="pt-2">
+                <button
+                  onClick={() => handleOpenLogin('Vui lòng đăng nhập bằng tài khoản Admin hoặc GVCN để sử dụng Chế độ Trình chiếu điểm.')}
+                  className="px-5 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs transition shadow-md cursor-pointer"
+                >
+                  Đăng nhập tài khoản GVCN / Admin
+                </button>
+              </div>
+            </div>
+          )
         )}
 
         {activeTab === 'export_results' && (

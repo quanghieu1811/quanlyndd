@@ -109,8 +109,8 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
 
   // Week info
   const weekInfo = useMemo(() => {
-    return getAcademicWeekInfo(selectedWeek);
-  }, [selectedWeek]);
+    return getAcademicWeekInfo(selectedWeek, systemConfig?.startDate);
+  }, [selectedWeek, systemConfig?.startDate]);
 
   // 1. MONTHLY INDIVIDUAL STUDENT RANKINGS (Top 5 & All)
   const monthlyRankings = useMemo(() => {

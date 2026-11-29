@@ -117,7 +117,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
 
   const currentWeekConfig = weekLocks[currentWeek];
   const isLocked = isWeekLocked(currentWeekConfig);
-  const currentWeekInfo = getAcademicWeekInfo(currentWeek);
+  const currentWeekInfo = getAcademicWeekInfo(currentWeek, systemConfig?.startDate);
 
   const leaderEntryStatus = getGroupLeaderEntryStatus(currentWeekConfig, currentWeek);
 

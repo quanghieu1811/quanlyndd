@@ -3,6 +3,7 @@ import {
   doc,
   getDocs,
   getDoc,
+  getDocFromServer,
   setDoc,
   addDoc,
   deleteDoc,
@@ -227,14 +228,16 @@ const OLD_DEFAULT_PASSWORDS = [
 // Initialize default accounts & students in Firestore
 export async function initializeDatabase(): Promise<void> {
   try {
-    // 0. Check and seed system settings if missing
-    try {
-      const configSnap = await getDoc(doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID));
-      if (!configSnap.exists()) {
-        await setDoc(doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID), DEFAULT_SYSTEM_CONFIG);
+    // 0. Only verified Firebase Admin may seed system settings if truly missing on server
+    if (isFirebaseAdminSignedIn()) {
+      try {
+        const configSnap = await getDocFromServer(doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID));
+        if (!configSnap.exists()) {
+          await setDoc(doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID), DEFAULT_SYSTEM_CONFIG);
+        }
+      } catch (cfgErr) {
+        console.warn('System settings init error:', cfgErr);
       }
-    } catch (cfgErr) {
-      console.warn('System settings init error:', cfgErr);
     }
 
     // 1. Check existing accounts in Firestore. Only verified Firebase Admin can write accounts.
@@ -2808,25 +2811,58 @@ export async function deleteStudentConfession(id: string): Promise<boolean> {
 
 const CACHE_CONFIG_KEY = 'cached_school_system_config';
 
-/**
- * Đọc cấu hình từ cache nội bộ nếu có
- */
-export function getCachedSystemConfig(): SchoolSystemConfig {
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const cleaned: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+      if (val !== undefined) {
+        cleaned[key] = stripUndefinedDeep(val);
+      }
+    }
+    return cleaned as T;
+  }
+  return value;
+}
+
+function normalizeSystemConfig(data?: Partial<SchoolSystemConfig> | null): SchoolSystemConfig {
+  if (!data) return DEFAULT_SYSTEM_CONFIG;
+  return {
+    ...DEFAULT_SYSTEM_CONFIG,
+    ...data,
+    classes:
+      Array.isArray(data.classes) && data.classes.length > 0
+        ? data.classes
+        : DEFAULT_SYSTEM_CONFIG.classes,
+    subjects:
+      Array.isArray(data.subjects) && data.subjects.length > 0
+        ? data.subjects
+        : DEFAULT_SYSTEM_CONFIG.subjects,
+  };
+}
+
+function readStoredSystemConfigCache(): SchoolSystemConfig | null {
   try {
     const raw = localStorage.getItem(CACHE_CONFIG_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        ...DEFAULT_SYSTEM_CONFIG,
-        ...parsed,
-        classes: parsed.classes?.length ? parsed.classes : DEFAULT_SYSTEM_CONFIG.classes,
-        subjects: parsed.subjects?.length ? parsed.subjects : DEFAULT_SYSTEM_CONFIG.subjects,
-      };
+      const parsed = JSON.parse(raw) as Partial<SchoolSystemConfig>;
+      return normalizeSystemConfig(parsed);
     }
   } catch (err) {
     console.warn('Failed to read cached config:', err);
   }
-  return DEFAULT_SYSTEM_CONFIG;
+  return null;
+}
+
+/**
+ * Đọc cấu hình từ cache nội bộ nếu có
+ */
+export function getCachedSystemConfig(): SchoolSystemConfig {
+  return readStoredSystemConfigCache() || DEFAULT_SYSTEM_CONFIG;
 }
 
 /**
@@ -2836,32 +2872,26 @@ export function subscribeSystemConfig(
   callback: (config: SchoolSystemConfig) => void
 ): () => void {
   const docRef = doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID);
-  
-  // Phát ngay giá trị cache trước khi mạng phản hồi
-  const initialCache = getCachedSystemConfig();
-  callback(initialCache);
+
+  // Chỉ phát ngay giá trị cache trước khi mạng phản hồi nếu đã có cache hợp lệ
+  const storedCache = readStoredSystemConfigCache();
+  if (storedCache) {
+    callback(storedCache);
+  }
 
   const unsubscribe = onSnapshot(
     docRef,
     (snapshot) => {
       if (snapshot.exists()) {
         const data = snapshot.data() as Partial<SchoolSystemConfig>;
-        const merged: SchoolSystemConfig = {
-          ...DEFAULT_SYSTEM_CONFIG,
-          ...data,
-          classes: data.classes && data.classes.length > 0 ? data.classes : DEFAULT_SYSTEM_CONFIG.classes,
-          subjects: data.subjects && data.subjects.length > 0 ? data.subjects : DEFAULT_SYSTEM_CONFIG.subjects,
-        };
+        const merged = normalizeSystemConfig(data);
         try {
           localStorage.setItem(CACHE_CONFIG_KEY, JSON.stringify(merged));
         } catch {}
         callback(merged);
-      } else {
-        // Tự động seed nếu document chưa tồn tại
-        setDoc(docRef, DEFAULT_SYSTEM_CONFIG).catch((e) =>
-          console.warn('Auto seed system config failed:', e)
-        );
-        callback(DEFAULT_SYSTEM_CONFIG);
+      } else if (!snapshot.metadata.fromCache) {
+        // Tuyệt đối không tự động ghi đè DEFAULT_SYSTEM_CONFIG lên Firestore khi thiếu snapshot
+        callback(readStoredSystemConfigCache() || DEFAULT_SYSTEM_CONFIG);
       }
     },
     (error) => {
@@ -2874,26 +2904,32 @@ export function subscribeSystemConfig(
 }
 
 /**
- * Lấy cấu hình hệ thống một lần
+ * Lấy cấu hình hệ thống một lần (ưu tiên đọc từ server, không tự ghi đè mặc định)
  */
 export async function getSystemConfig(): Promise<SchoolSystemConfig> {
+  const docRef = doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID);
   try {
-    const snap = await getDoc(doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID));
+    const snap = await getDocFromServer(docRef);
     if (snap.exists()) {
-      const data = snap.data() as Partial<SchoolSystemConfig>;
-      const merged: SchoolSystemConfig = {
-        ...DEFAULT_SYSTEM_CONFIG,
-        ...data,
-        classes: data.classes?.length ? data.classes : DEFAULT_SYSTEM_CONFIG.classes,
-        subjects: data.subjects?.length ? data.subjects : DEFAULT_SYSTEM_CONFIG.subjects,
-      };
-      localStorage.setItem(CACHE_CONFIG_KEY, JSON.stringify(merged));
+      const merged = normalizeSystemConfig(snap.data() as Partial<SchoolSystemConfig>);
+      try {
+        localStorage.setItem(CACHE_CONFIG_KEY, JSON.stringify(merged));
+      } catch {}
       return merged;
     }
-    await setDoc(doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID), DEFAULT_SYSTEM_CONFIG);
-    return DEFAULT_SYSTEM_CONFIG;
+    return readStoredSystemConfigCache() || DEFAULT_SYSTEM_CONFIG;
   } catch (error) {
-    console.error('Error getting system config:', error);
+    try {
+      const cachedSnap = await getDoc(docRef);
+      if (cachedSnap.exists()) {
+        const merged = normalizeSystemConfig(cachedSnap.data() as Partial<SchoolSystemConfig>);
+        try {
+          localStorage.setItem(CACHE_CONFIG_KEY, JSON.stringify(merged));
+        } catch {}
+        return merged;
+      }
+    } catch {}
+    console.warn('Error getting system config:', error);
     return getCachedSystemConfig();
   }
 }
@@ -2997,25 +3033,46 @@ export async function ensureClassCadreAccounts(cls: SchoolClass): Promise<void> 
 }
 
 /**
- * Cập nhật cấu hình hệ thống
+ * Cập nhật cấu hình hệ thống (atomic transaction, không bao giờ ghi đè trường đã tùy biến bằng mặc định)
  */
 export async function updateSystemConfig(
   updates: Partial<SchoolSystemConfig>
 ): Promise<void> {
   const now = new Date().toISOString();
-  const current = await getSystemConfig();
-  const nextConfig: SchoolSystemConfig = {
-    ...current,
+  const sanitizedUpdates = stripUndefinedDeep({
     ...updates,
+    id: SYSTEM_CONFIG_DOC_ID,
     updatedAt: now,
-  };
+  });
+
+  const docRef = doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID);
+  const nextConfig = await runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const existingData = snap.exists()
+      ? (snap.data() as Partial<SchoolSystemConfig>)
+      : null;
+
+    if (existingData) {
+      tx.set(docRef, sanitizedUpdates, { merge: true });
+      return normalizeSystemConfig({
+        ...existingData,
+        ...sanitizedUpdates,
+      });
+    }
+
+    const initialDoc = stripUndefinedDeep({
+      ...DEFAULT_SYSTEM_CONFIG,
+      ...sanitizedUpdates,
+      id: SYSTEM_CONFIG_DOC_ID,
+      updatedAt: now,
+    });
+    tx.set(docRef, initialDoc);
+    return normalizeSystemConfig(initialDoc);
+  });
 
   try {
     localStorage.setItem(CACHE_CONFIG_KEY, JSON.stringify(nextConfig));
   } catch {}
-
-  const docRef = doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID);
-  await setDoc(docRef, nextConfig, { merge: true });
 
   // Tự động tạo/đồng bộ tài khoản cán sự (GVCN, Lớp trưởng, Lớp phó, Tổ trưởng) cho tất cả các lớp trong cấu hình
   if (nextConfig.classes && nextConfig.classes.length > 0) {
@@ -3029,84 +3086,267 @@ export async function updateSystemConfig(
  * Khôi phục cấu hình hệ thống về mặc định ban đầu
  */
 export async function resetSystemConfig(): Promise<void> {
-  const resetConfig: SchoolSystemConfig = {
+  const resetConfig = stripUndefinedDeep({
     ...DEFAULT_SYSTEM_CONFIG,
     updatedAt: new Date().toISOString(),
-  };
+  }) as SchoolSystemConfig;
+
+  const docRef = doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID);
+  await setDoc(docRef, resetConfig);
 
   try {
     localStorage.setItem(CACHE_CONFIG_KEY, JSON.stringify(resetConfig));
   } catch {}
-
-  const docRef = doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID);
-  await setDoc(docRef, resetConfig);
 }
 
 /**
- * Thêm hoặc cập nhật một lớp học trong danh sách lớp
+ * Thêm hoặc cập nhật một lớp học trong danh sách lớp (atomic transaction chỉ cập nhật trường classes)
  */
 export async function saveSchoolClass(schoolClass: SchoolClass): Promise<void> {
-  const current = await getSystemConfig();
-  const existingIdx = current.classes.findIndex((c) => c.id === schoolClass.id);
-  let updatedClasses: SchoolClass[];
+  const now = new Date().toISOString();
+  const sanitizedClass = stripUndefinedDeep(schoolClass);
+  const docRef = doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID);
 
-  if (existingIdx >= 0) {
-    updatedClasses = [...current.classes];
-    updatedClasses[existingIdx] = { ...updatedClasses[existingIdx], ...schoolClass };
-  } else {
-    updatedClasses = [...current.classes, schoolClass];
-  }
+  const nextConfig = await runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const existingData = snap.exists()
+      ? (snap.data() as Partial<SchoolSystemConfig>)
+      : null;
 
-  await updateSystemConfig({ classes: updatedClasses });
+    const currentClasses =
+      Array.isArray(existingData?.classes) && existingData.classes.length > 0
+        ? existingData.classes
+        : DEFAULT_SYSTEM_CONFIG.classes;
+
+    const existingIdx = currentClasses.findIndex((c) => c.id === sanitizedClass.id);
+    let updatedClasses: SchoolClass[];
+
+    if (existingIdx >= 0) {
+      updatedClasses = [...currentClasses];
+      updatedClasses[existingIdx] = stripUndefinedDeep({
+        ...updatedClasses[existingIdx],
+        ...sanitizedClass,
+      });
+    } else {
+      updatedClasses = [...currentClasses, sanitizedClass];
+    }
+
+    if (existingData) {
+      tx.set(docRef, { classes: updatedClasses, updatedAt: now }, { merge: true });
+      return normalizeSystemConfig({
+        ...existingData,
+        classes: updatedClasses,
+        updatedAt: now,
+      });
+    }
+
+    const initialDoc = stripUndefinedDeep({
+      ...DEFAULT_SYSTEM_CONFIG,
+      classes: updatedClasses,
+      updatedAt: now,
+    });
+    tx.set(docRef, initialDoc);
+    return normalizeSystemConfig(initialDoc);
+  });
+
+  try {
+    localStorage.setItem(CACHE_CONFIG_KEY, JSON.stringify(nextConfig));
+  } catch {}
+
+  await ensureClassCadreAccounts(sanitizedClass).catch(() => {});
 }
 
 /**
- * Xóa một lớp học khỏi danh sách
+ * Xóa một lớp học khỏi danh sách (atomic transaction)
  */
 export async function deleteSchoolClass(classId: string): Promise<void> {
-  const current = await getSystemConfig();
-  const updatedClasses = current.classes.filter((c) => c.id !== classId);
-  await updateSystemConfig({ classes: updatedClasses });
+  const now = new Date().toISOString();
+  const docRef = doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID);
+
+  const nextConfig = await runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const existingData = snap.exists()
+      ? (snap.data() as Partial<SchoolSystemConfig>)
+      : null;
+
+    const currentClasses =
+      Array.isArray(existingData?.classes) && existingData.classes.length > 0
+        ? existingData.classes
+        : DEFAULT_SYSTEM_CONFIG.classes;
+
+    const updatedClasses = stripUndefinedDeep(currentClasses.filter((c) => c.id !== classId));
+
+    if (existingData) {
+      tx.set(docRef, { classes: updatedClasses, updatedAt: now }, { merge: true });
+      return normalizeSystemConfig({
+        ...existingData,
+        classes: updatedClasses,
+        updatedAt: now,
+      });
+    }
+
+    const initialDoc = stripUndefinedDeep({
+      ...DEFAULT_SYSTEM_CONFIG,
+      classes: updatedClasses,
+      updatedAt: now,
+    });
+    tx.set(docRef, initialDoc);
+    return normalizeSystemConfig(initialDoc);
+  });
+
+  try {
+    localStorage.setItem(CACHE_CONFIG_KEY, JSON.stringify(nextConfig));
+  } catch {}
 }
 
 /**
- * Thêm một môn học mới vào danh mục
+ * Thêm một môn học mới vào danh mục (atomic transaction)
  */
 export async function addCustomSubject(newSubject: string): Promise<void> {
   const trimmed = newSubject.trim();
   if (!trimmed) return;
-  const current = await getSystemConfig();
-  if (current.subjects.includes(trimmed)) return;
-  const updatedSubjects = [...current.subjects, trimmed];
-  await updateSystemConfig({ subjects: updatedSubjects });
+  const now = new Date().toISOString();
+  const docRef = doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID);
+
+  const nextConfig = await runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const existingData = snap.exists()
+      ? (snap.data() as Partial<SchoolSystemConfig>)
+      : null;
+
+    const currentSubjects =
+      Array.isArray(existingData?.subjects) && existingData.subjects.length > 0
+        ? existingData.subjects
+        : DEFAULT_SYSTEM_CONFIG.subjects;
+
+    if (currentSubjects.includes(trimmed)) {
+      return existingData ? normalizeSystemConfig(existingData) : null;
+    }
+
+    const updatedSubjects = [...currentSubjects, trimmed];
+    if (existingData) {
+      tx.set(docRef, { subjects: updatedSubjects, updatedAt: now }, { merge: true });
+      return normalizeSystemConfig({
+        ...existingData,
+        subjects: updatedSubjects,
+        updatedAt: now,
+      });
+    }
+
+    const initialDoc = stripUndefinedDeep({
+      ...DEFAULT_SYSTEM_CONFIG,
+      subjects: updatedSubjects,
+      updatedAt: now,
+    });
+    tx.set(docRef, initialDoc);
+    return normalizeSystemConfig(initialDoc);
+  });
+
+  if (nextConfig) {
+    try {
+      localStorage.setItem(CACHE_CONFIG_KEY, JSON.stringify(nextConfig));
+    } catch {}
+  }
 }
 
 /**
- * Sửa tên một môn học trong danh mục
+ * Sửa tên một môn học trong danh mục (atomic transaction)
  */
 export async function updateCustomSubject(oldSubject: string, newSubject: string): Promise<void> {
   const trimmed = newSubject.trim();
   if (!trimmed || oldSubject === trimmed) return;
-  const current = await getSystemConfig();
-  const updatedSubjects = current.subjects.map((s) => (s === oldSubject ? trimmed : s));
-  const updates: Partial<SchoolSystemConfig> = { subjects: updatedSubjects };
-  if (current.defaultSubject === oldSubject) {
-    updates.defaultSubject = trimmed;
-  }
-  await updateSystemConfig(updates);
+  const now = new Date().toISOString();
+  const docRef = doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID);
+
+  const nextConfig = await runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const existingData = snap.exists()
+      ? (snap.data() as Partial<SchoolSystemConfig>)
+      : null;
+
+    const currentSubjects =
+      Array.isArray(existingData?.subjects) && existingData.subjects.length > 0
+        ? existingData.subjects
+        : DEFAULT_SYSTEM_CONFIG.subjects;
+
+    const updatedSubjects = currentSubjects.map((s) => (s === oldSubject ? trimmed : s));
+    const updates: Partial<SchoolSystemConfig> = {
+      subjects: updatedSubjects,
+      updatedAt: now,
+    };
+    const currentDefault = existingData?.defaultSubject ?? DEFAULT_SYSTEM_CONFIG.defaultSubject;
+    if (currentDefault === oldSubject) {
+      updates.defaultSubject = trimmed;
+    }
+
+    if (existingData) {
+      tx.set(docRef, updates, { merge: true });
+      return normalizeSystemConfig({
+        ...existingData,
+        ...updates,
+      });
+    }
+
+    const initialDoc = stripUndefinedDeep({
+      ...DEFAULT_SYSTEM_CONFIG,
+      ...updates,
+    });
+    tx.set(docRef, initialDoc);
+    return normalizeSystemConfig(initialDoc);
+  });
+
+  try {
+    localStorage.setItem(CACHE_CONFIG_KEY, JSON.stringify(nextConfig));
+  } catch {}
 }
 
 /**
- * Xóa một môn học khỏi danh mục
+ * Xóa một môn học khỏi danh mục (atomic transaction)
  */
 export async function deleteCustomSubject(subjectToDelete: string): Promise<void> {
-  const current = await getSystemConfig();
-  const updatedSubjects = current.subjects.filter((s) => s !== subjectToDelete);
-  const updates: Partial<SchoolSystemConfig> = { subjects: updatedSubjects };
-  if (current.defaultSubject === subjectToDelete && updatedSubjects.length > 0) {
-    updates.defaultSubject = updatedSubjects[0];
-  }
-  await updateSystemConfig(updates);
+  const now = new Date().toISOString();
+  const docRef = doc(db, SYSTEM_CONFIG_COLL, SYSTEM_CONFIG_DOC_ID);
+
+  const nextConfig = await runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const existingData = snap.exists()
+      ? (snap.data() as Partial<SchoolSystemConfig>)
+      : null;
+
+    const currentSubjects =
+      Array.isArray(existingData?.subjects) && existingData.subjects.length > 0
+        ? existingData.subjects
+        : DEFAULT_SYSTEM_CONFIG.subjects;
+
+    const updatedSubjects = currentSubjects.filter((s) => s !== subjectToDelete);
+    const updates: Partial<SchoolSystemConfig> = {
+      subjects: updatedSubjects,
+      updatedAt: now,
+    };
+    const currentDefault = existingData?.defaultSubject ?? DEFAULT_SYSTEM_CONFIG.defaultSubject;
+    if (currentDefault === subjectToDelete && updatedSubjects.length > 0) {
+      updates.defaultSubject = updatedSubjects[0];
+    }
+
+    if (existingData) {
+      tx.set(docRef, updates, { merge: true });
+      return normalizeSystemConfig({
+        ...existingData,
+        ...updates,
+      });
+    }
+
+    const initialDoc = stripUndefinedDeep({
+      ...DEFAULT_SYSTEM_CONFIG,
+      ...updates,
+    });
+    tx.set(docRef, initialDoc);
+    return normalizeSystemConfig(initialDoc);
+  });
+
+  try {
+    localStorage.setItem(CACHE_CONFIG_KEY, JSON.stringify(nextConfig));
+  } catch {}
 }
 
 // =========================================================================

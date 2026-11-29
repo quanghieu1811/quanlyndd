@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { SchoolClass, SchoolSystemConfig } from '../types.ts';
-import { updateSystemConfig, resetSystemConfig } from '../services/db.ts';
+import { updateSystemConfig, resetSystemConfig, DEFAULT_SYSTEM_CONFIG } from '../services/db.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import {
   X,
@@ -76,10 +76,25 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
   const [editingSubjectIndex, setEditingSubjectIndex] = useState<number | null>(null);
   const [editingSubjectValue, setEditingSubjectValue] = useState('');
 
-  // Sync state whenever systemConfig or modal opens
+  const wasOpenRef = useRef(false);
+
+  const cloneConfig = (cfg: SchoolSystemConfig): SchoolSystemConfig => ({
+    ...cfg,
+    subjects: [...(cfg.subjects || [])],
+    classes: (cfg.classes || []).map((c) => ({
+      ...c,
+      hiddenWeeks2_1: c.hiddenWeeks2_1 ? [...c.hiddenWeeks2_1] : undefined,
+      hiddenMonths2_2: c.hiddenMonths2_2 ? [...c.hiddenMonths2_2] : undefined,
+      hiddenMonths2_3_2: c.hiddenMonths2_3_2 ? [...c.hiddenMonths2_3_2] : undefined,
+    })),
+  });
+
+  // Only sync formData when modal transitions from closed -> open so background snapshots don't discard unsaved edits
   useEffect(() => {
-    if (isOpen) {
-      setFormData(systemConfig);
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (isOpen && !wasOpen) {
+      setFormData(cloneConfig(systemConfig));
       setSaveSuccess(false);
       setShowResetConfirm(false);
       setIsAddingClass(false);
@@ -115,6 +130,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
     try {
       setIsSaving(true);
       await resetSystemConfig();
+      setFormData(cloneConfig(DEFAULT_SYSTEM_CONFIG));
       setShowResetConfirm(false);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2500);

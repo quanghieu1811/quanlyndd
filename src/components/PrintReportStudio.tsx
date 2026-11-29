@@ -96,10 +96,21 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
   const [showSignatures, setShowSignatures] = useState<boolean>(true);
   const [showTeacherNotes, setShowTeacherNotes] = useState<boolean>(true);
   const [paperOrientation, setPaperOrientation] = useState<'portrait' | 'landscape'>('portrait');
-  const [customComment, setCustomComment] = useState<string>(
+  const defaultNoteFallback =
     systemConfig?.teacherDefaultNote ||
-    'Đa số các em thực hiện tốt nội quy, tích cực xây dựng bài. Đề nghị các em bị trừ điểm nghiêm túc chép phạt và khắc phục khuyết điểm trong tuần tới!'
-  );
+    'Đa số các em thực hiện tốt nội quy, tích cực xây dựng bài. Đề nghị các em bị trừ điểm nghiêm túc chép phạt và khắc phục khuyết điểm trong tuần tới!';
+  const [customComment, setCustomComment] = useState<string>(defaultNoteFallback);
+  const lastDefaultNoteRef = React.useRef<string>(defaultNoteFallback);
+
+  React.useEffect(() => {
+    const nextDefault =
+      systemConfig?.teacherDefaultNote ||
+      'Đa số các em thực hiện tốt nội quy, tích cực xây dựng bài. Đề nghị các em bị trừ điểm nghiêm túc chép phạt và khắc phục khuyết điểm trong tuần tới!';
+    if (customComment === lastDefaultNoteRef.current && nextDefault !== lastDefaultNoteRef.current) {
+      setCustomComment(nextDefault);
+    }
+    lastDefaultNoteRef.current = nextDefault;
+  }, [systemConfig?.teacherDefaultNote, customComment]);
   const [isExportingDocx, setIsExportingDocx] = useState<boolean>(false);
   const [isCommentModalOpen, setIsCommentModalOpen] = useState<boolean>(false);
   const [commentModalTab, setCommentModalTab] = useState<'weekly' | 'monthly'>('weekly');

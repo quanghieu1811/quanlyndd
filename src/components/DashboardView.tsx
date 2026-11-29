@@ -54,6 +54,7 @@ import {
   Crown,
   BookOpen,
   Pencil,
+  MonitorPlay,
 } from 'lucide-react';
 
 
@@ -74,6 +75,7 @@ interface DashboardViewProps {
   onViewStudentProgress?: (student: Student) => void;
   systemConfig?: SchoolSystemConfig;
   onOpenSystemSettings?: () => void;
+  onOpenPresentation?: () => void;
   selectedClassId?: string;
   selectedClass?: SchoolClass;
 }
@@ -95,6 +97,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onViewStudentProgress,
   systemConfig,
   onOpenSystemSettings,
+  onOpenPresentation,
   selectedClassId = '8A1',
   selectedClass,
 }) => {
@@ -117,7 +120,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const currentWeekConfig = weekLocks[currentWeek];
   const isLocked = isWeekLocked(currentWeekConfig);
-  const currentWeekInfo = getAcademicWeekInfo(currentWeek);
+  const currentWeekInfo = getAcademicWeekInfo(currentWeek, systemConfig?.startDate);
 
   // Active records based on scope & user visibility
   const activeRecords = useMemo(() => {
@@ -576,6 +579,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span>Phát thông báo</span>
             </button>
 
+            {/* Classroom Extend Presentation Quick Button (Admin & GVCN only) */}
+            {onOpenPresentation && isTeacherOrAdmin && (
+              <button
+                onClick={onOpenPresentation}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold transition cursor-pointer whitespace-nowrap"
+                title="Mở trình chiếu điểm giờ sinh hoạt lớp (chế độ Extend 2 màn hình)"
+              >
+                <MonitorPlay className="w-3.5 h-3.5 text-sky-600" />
+                <span>Chiếu điểm (Extend)</span>
+              </button>
+            )}
+
             {/* Scoring Rules Studio Quick Button */}
             {onOpenRulesManagement && (
               <button
@@ -589,7 +604,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
 
             {/* System Settings & Customization Button */}
-            {onOpenSystemSettings && (
+            {onOpenSystemSettings && currentUser?.role === 'admin' && (
               <button
                 onClick={onOpenSystemSettings}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-xs font-bold transition cursor-pointer"

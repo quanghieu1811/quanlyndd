@@ -374,7 +374,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
 
   const currentWeekConfig = weekLocks[currentWeek];
   const isLocked = isWeekLocked(currentWeekConfig);
-  const weekInfo = getAcademicWeekInfo(currentWeek);
+  const weekInfo = getAcademicWeekInfo(currentWeek, systemConfig?.startDate);
   const leaderEntryStatus = getGroupLeaderEntryStatus(currentWeekConfig, currentWeek);
 
   const effectiveMatrixSortBy = shouldHideGlobal || isPhhs ? 'name' : matrixSortBy;
