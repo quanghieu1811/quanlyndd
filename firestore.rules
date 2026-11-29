@@ -88,6 +88,20 @@ service cloud.firestore {
         && data.linkedAt is string && data.linkedAt.size() <= 64;
     }
 
+    function isValidFcmToken(data) {
+      return data.keys().hasAll(['token', 'tokenHash', 'classId', 'role', 'platform', 'enabled', 'updatedAt'])
+        && data.keys().hasOnly(['token', 'tokenHash', 'classId', 'role', 'username', 'assignedGroup', 'platform', 'enabled', 'updatedAt'])
+        && data.token is string && data.token.size() > 10 && data.token.size() <= 512
+        && data.tokenHash is string && data.tokenHash.size() == 64 && data.tokenHash.matches('^[a-f0-9]+$')
+        && data.classId is string && data.classId.size() > 0 && data.classId.size() <= 30
+        && data.role is string && data.role in ['guest', 'admin', 'gvcn', 'loptruong', 'loppho', 'to1', 'to2', 'to3', 'to4', 'phhs']
+        && (!('username' in data) || (data.username is string && data.username.size() <= 128))
+        && (!('assignedGroup' in data) || (data.assignedGroup is number && data.assignedGroup >= 1 && data.assignedGroup <= 4))
+        && data.platform is string && data.platform.size() > 0 && data.platform.size() <= 64
+        && data.enabled is bool
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
     // 1. Account Credentials Collection (PBKDF2 Password Hashes & Salts)
     // Strictest security:
     // - Listing/scraping is strictly FORBIDDEN.
@@ -294,6 +308,16 @@ service cloud.firestore {
         && incoming().uid == request.auth.uid
       );
       allow delete: if isFirebaseAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+    }
+
+    // 17. FCM Device Push Tokens (No public listing; SHA-256 doc ID ownership)
+    match /fcm_tokens/{tokenId} {
+      allow list: if isFirebaseAdmin();
+      allow get: if isValidId(tokenId);
+      allow create, update: if isValidId(tokenId)
+        && isValidFcmToken(incoming())
+        && incoming().tokenHash == tokenId;
+      allow delete: if isValidId(tokenId);
     }
   }
 }

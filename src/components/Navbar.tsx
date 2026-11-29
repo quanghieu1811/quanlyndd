@@ -4,6 +4,7 @@ import { useTheme } from '../context/ThemeContext.tsx';
 import { WeekLockConfig } from '../types.ts';
 import { isWeekLocked } from '../services/db.ts';
 import { ACADEMIC_WEEKS, getAcademicWeekInfo } from '../utils/academicWeeks.ts';
+import { PWAInstallButton } from './PWAInstallButton.tsx';
 import {
   School,
   Calendar,
@@ -504,6 +505,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
           </div>
+
+          {/* PWA Install App Button */}
+          <PWAInstallButton compact />
 
           {/* Notifications Bell */}
           <button

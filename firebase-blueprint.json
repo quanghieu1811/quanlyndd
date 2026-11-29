@@ -308,6 +308,23 @@
         "linkedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["username", "uid", "linkedAt"]
+    },
+    "FcmDeviceToken": {
+      "title": "FcmDeviceToken",
+      "description": "Token thiết bị đăng ký nhận thông báo đẩy Firebase Cloud Messaging (FCM)",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "maxLength": 512 },
+        "tokenHash": { "type": "string", "maxLength": 128 },
+        "classId": { "type": "string", "maxLength": 30 },
+        "role": { "type": "string", "enum": ["guest", "admin", "gvcn", "loptruong", "loppho", "to1", "to2", "to3", "to4", "phhs"] },
+        "username": { "type": "string", "maxLength": 128 },
+        "assignedGroup": { "type": "number" },
+        "platform": { "type": "string", "maxLength": 64 },
+        "enabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["token", "tokenHash", "classId", "role", "platform", "enabled", "updatedAt"]
     }
   },
   "firestore": {
@@ -374,6 +391,10 @@
     "/username_google_links/{username}": {
       "schema": "UsernameGoogleLink",
       "description": "Ánh xạ ngược từ username sang Google UID để chống trùng lặp liên kết"
+    },
+    "/fcm_tokens/{tokenId}": {
+      "schema": "FcmDeviceToken",
+      "description": "Token thiết bị đăng ký nhận thông báo đẩy FCM (không cho phép truy vấn list công khai)"
     }
   }
 }

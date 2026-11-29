@@ -60,6 +60,12 @@ import { AiAssistantModal } from './components/AiAssistantModal.tsx';
 import { AiAssistantFab } from './components/AiAssistantFab.tsx';
 import { PresentationControlView } from './components/PresentationControlView.tsx';
 import { PresentationStageView } from './components/PresentationStageView.tsx';
+import { OfflineIndicator } from './components/OfflineIndicator.tsx';
+import {
+  isPushPreferenceEnabled,
+  showLocalServiceWorkerNotification,
+  subscribeForegroundFcmMessages,
+} from './services/fcm.ts';
 import { PILOT_CLASSES } from './data/schoolClasses.ts';
 import { ALL_DEFAULT_RULES, ALL_DEFAULT_RULES_6A1 } from './data/rulesData.ts';
 
@@ -472,6 +478,64 @@ function MainContent() {
       if (unsubReports) unsubReports();
       if (unsubSuggestions) unsubSuggestions();
       if (unsubAllLocks) unsubAllLocks();
+    };
+  }, []);
+
+  // Real-time Service Worker & FCM Foreground Push Notification Handler
+  const knownNotifIdsRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (knownNotifIdsRef.current === null) {
+      if (notifications.length > 0 || hasCompletedInitialLoadRef.current) {
+        knownNotifIdsRef.current = new Set(notifications.map((n) => n.id));
+      }
+      return;
+    }
+
+    const unseenNew = notifications.filter((n) => !knownNotifIdsRef.current!.has(n.id));
+    notifications.forEach((n) => knownNotifIdsRef.current!.add(n.id));
+
+    if (
+      unseenNew.length > 0 &&
+      isPushPreferenceEnabled() &&
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'granted'
+    ) {
+      const latest = unseenNew[0];
+      // Respect target class and private targetUsernames before popping OS notification
+      const matchesClass = !latest.classId || latest.classId === selectedClassId;
+      const matchesAudience =
+        !latest.targetUsernames ||
+        latest.targetUsernames.length === 0 ||
+        (currentUser &&
+          (latest.targetUsernames.includes(currentUser.username) ||
+            latest.targetUsernames.includes(currentUser.role)));
+      if (matchesClass && matchesAudience) {
+        showLocalServiceWorkerNotification({
+          title: latest.title || 'Thông báo mới từ hệ thống',
+          body: latest.message || 'Bạn có thông báo mới.',
+          url: '/thong-bao',
+          tag: latest.id,
+        }).catch(() => {});
+      }
+    }
+  }, [notifications, selectedClassId, currentUser]);
+
+  useEffect(() => {
+    let unsubFcm: (() => void) | undefined;
+    let active = true;
+    subscribeForegroundFcmMessages((payload) => {
+      if (!active) return;
+      const title = payload.notification?.title || payload.data?.title || 'Thông báo mới';
+      const body = payload.notification?.body || payload.data?.body || '';
+      const tag = payload.data?.notifId || `fcm-fg-${Date.now()}`;
+      showLocalServiceWorkerNotification({ title, body, url: '/thong-bao', tag }).catch(() => {});
+    }).then((fn) => {
+      if (active) unsubFcm = fn;
+      else fn();
+    });
+    return () => {
+      active = false;
+      unsubFcm?.();
     };
   }, []);
 
@@ -1142,6 +1206,7 @@ function MainContent() {
         isOpen={isNotifsCenterOpen}
         onClose={handleCloseNotifications}
         notifications={notifications}
+        selectedClassId={selectedClassId}
         onOpenCreate={() => setIsCreateNotifOpen(true)}
         onNavigateToGroup={(g) => handleNavigateTab(`group_${g}`)}
         onNavigateToMailbox={(subTab) => {
@@ -1150,6 +1215,7 @@ function MainContent() {
           handleCloseNotifications();
         }}
       />
+      <OfflineIndicator />
       <CreateNotificationModal
         isOpen={isCreateNotifOpen}
         onClose={() => setIsCreateNotifOpen(false)}

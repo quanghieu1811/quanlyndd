@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext.tsx';
 import { NotificationItem } from '../types.ts';
 import {
@@ -6,6 +6,16 @@ import {
   markAllNotificationsAsRead,
   deleteNotification,
 } from '../services/db.ts';
+import {
+  disablePushNotifications,
+  enablePushNotifications,
+  FcmBackendStatus,
+  fetchFcmBackendStatus,
+  getFcmVapidKey,
+  getNotificationPermissionState,
+  isPushPreferenceEnabled,
+  showLocalServiceWorkerNotification,
+} from '../services/fcm.ts';
 import {
   Bell,
   X,
@@ -25,6 +35,8 @@ import {
   Mail,
   HeartHandshake,
   FileEdit,
+  BellRing,
+  BellOff,
 } from 'lucide-react';
 
 interface NotificationCenterModalProps {
@@ -34,6 +46,7 @@ interface NotificationCenterModalProps {
   onOpenCreate: () => void;
   onNavigateToGroup: (groupNumber: number) => void;
   onNavigateToMailbox?: (subTab?: 'reports' | 'suggestions' | 'supplemental') => void;
+  selectedClassId?: string;
 }
 
 export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = ({
@@ -43,12 +56,69 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
   onOpenCreate,
   onNavigateToGroup,
   onNavigateToMailbox,
+  selectedClassId = '8A1',
 }) => {
   const { currentUser, isAllPermitted } = useAuth();
   const [filterTab, setFilterTab] = useState<'all' | 'phhs' | 'events' | 'my_group'>('all');
   const [onlyUnread, setOnlyUnread] = useState(false);
+  const [pushLoading, setPushLoading] = useState(false);
+  const [pushFeedback, setPushFeedback] = useState<string | null>(null);
+  const [pushEnabled, setPushEnabled] = useState<boolean>(() => isPushPreferenceEnabled());
+  const [permState, setPermState] = useState<NotificationPermission | 'unsupported'>(() =>
+    getNotificationPermissionState()
+  );
+  const [fcmStatus, setFcmStatus] = useState<FcmBackendStatus | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setPermState(getNotificationPermissionState());
+    setPushEnabled(isPushPreferenceEnabled());
+    fetchFcmBackendStatus().then((st) => {
+      if (st) setFcmStatus(st);
+    });
+  }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const isPushActive = permState === 'granted' && pushEnabled;
+
+  const handleTogglePush = async () => {
+    setPushLoading(true);
+    setPushFeedback(null);
+    try {
+      if (isPushActive) {
+        await disablePushNotifications();
+        setPushEnabled(false);
+        setPushFeedback('Đã tắt thông báo đẩy trên thiết bị này.');
+      } else {
+        const res = await enablePushNotifications({
+          classId: selectedClassId,
+          role: currentUser?.role || 'guest',
+          username: currentUser?.username,
+          assignedGroup: currentUser?.assignedGroup,
+        });
+        setPermState(res.permission);
+        setPushEnabled(res.ok);
+        setPushFeedback(res.message);
+      }
+    } finally {
+      setPushLoading(false);
+    }
+  };
+
+  const handleTestPush = async () => {
+    const ok = await showLocalServiceWorkerNotification({
+      title: `Thông báo thử nghiệm • Lớp ${selectedClassId}`,
+      body: 'Thiết bị của bạn đã sẵn sàng nhận thông báo thi đua & nhắc nhở học đường.',
+      url: '/thong-bao',
+      tag: `test-${Date.now()}`,
+    });
+    setPushFeedback(
+      ok
+        ? 'Đã gửi thông báo thử nghiệm lên hệ thống thông báo của thiết bị!'
+        : 'Không thể hiển thị thông báo trên trình duyệt này.'
+    );
+  };
 
   const currentUsername = currentUser?.username;
   const userGroup = currentUser?.assignedGroup;
@@ -199,6 +269,62 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
               <X className="w-5 h-5" />
             </button>
           </div>
+        </div>
+
+        {/* Web Push & FCM Subscription Bar */}
+        <div className="px-4 py-2.5 bg-blue-50/70 border-b border-blue-100 flex flex-col gap-1.5 text-xs shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              {isPushActive ? (
+                <BellRing className="w-4 h-4 text-emerald-600 shrink-0" />
+              ) : (
+                <BellOff className="w-4 h-4 text-slate-500 shrink-0" />
+              )}
+              <div className="min-w-0">
+                <div className="font-bold text-slate-800 truncate">
+                  {isPushActive
+                    ? 'Thông báo đẩy trên thiết bị: Đang bật'
+                    : permState === 'denied'
+                    ? 'Thông báo đẩy đã bị chặn trong trình duyệt'
+                    : 'Bật thông báo đẩy (PWA & FCM)'}
+                </div>
+                <div className="text-[11px] text-slate-500 truncate">
+                  {getFcmVapidKey() && fcmStatus?.senderConfigured
+                    ? 'FCM nền đã sẵn sàng nhận thông báo kể cả khi đóng tab'
+                    : 'Thông báo qua Service Worker khi có tin mới từ GVCN & Ban cán sự'}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {isPushActive && (
+                <button
+                  type="button"
+                  onClick={handleTestPush}
+                  className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold cursor-pointer transition"
+                >
+                  Thử thông báo
+                </button>
+              )}
+              {permState !== 'unsupported' && (
+                <button
+                  type="button"
+                  disabled={pushLoading}
+                  onClick={handleTogglePush}
+                  className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer disabled:opacity-60 ${
+                    isPushActive
+                      ? 'bg-slate-200 hover:bg-slate-300 text-slate-800'
+                      : 'bg-blue-600 hover:bg-blue-700 text-white'
+                  }`}
+                >
+                  {pushLoading ? 'Đang xử lý...' : isPushActive ? 'Tắt đẩy' : 'Bật thông báo đẩy'}
+                </button>
+              )}
+            </div>
+          </div>
+          {pushFeedback && (
+            <div className="text-[11px] font-semibold text-blue-700">{pushFeedback}</div>
+          )}
         </div>
 
         {/* Filter Navigation */}

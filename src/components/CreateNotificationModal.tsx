@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext.tsx';
 import { addNotification } from '../services/db.ts';
+import { dispatchRemoteFcmPush } from '../services/fcm.ts';
 import { NotificationType } from '../types.ts';
 import {
   Bell,
@@ -139,7 +140,16 @@ export const CreateNotificationModal: React.FC<CreateNotificationModalProps> = (
         payload.eventDate = eventDate.trim();
       }
 
-      await addNotification(payload);
+      const notifId = await addNotification(payload);
+      // Best-effort real FCM push dispatch to subscribed devices
+      await dispatchRemoteFcmPush({
+        title: cleanTitle,
+        message: cleanMessage,
+        classId: selectedClassId,
+        targetGroup,
+        targetAudience,
+        notifId,
+      }).catch(() => null);
 
       // Reset
       setTitle('');

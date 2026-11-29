@@ -45,6 +45,7 @@ import { ExportStudioView } from './ExportStudioView.tsx';
 import { MailboxView } from './MailboxView.tsx';
 import { ParentSubmissionDeskView } from './ParentSubmissionDeskView.tsx';
 import { StudentConfessionsView } from './StudentConfessionsView.tsx';
+import { PWAInstallButton } from './PWAInstallButton.tsx';
 import {
   MASK_SCORE,
   MASK_RANK,
@@ -3391,6 +3392,9 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
             </div>
 
             <div className="p-4 space-y-4 overflow-y-auto">
+              {/* Install PWA Button on Mobile */}
+              <PWAInstallButton fullWidth onActionDone={() => setIsAccountSheetOpen(false)} />
+
               {/* Theme Switcher */}
               <div className="space-y-1.5">
                 <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">

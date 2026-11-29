@@ -2889,6 +2889,337 @@ const handleAiStatusRequest = (req: Request, res: Response) => {
 app.get('/api/ai-assistant/status', handleAiStatusRequest);
 app.get('/api/ai-assistant/token-status', handleAiStatusRequest);
 
+// ==============================================================================
+// FIREBASE CLOUD MESSAGING (FCM HTTP v1) PUSH NOTIFICATIONS ENDPOINTS
+// ==============================================================================
+interface FcmServiceAccount {
+  client_email: string;
+  private_key: string;
+  project_id: string;
+}
+
+interface FcmRegisteredDevice {
+  token: string;
+  tokenHash: string;
+  classId: string;
+  role: string;
+  username?: string;
+  assignedGroup?: number;
+  updatedAt: number;
+}
+
+const fcmDeviceRegistry = new Map<string, FcmRegisteredDevice>();
+let cachedFcmOAuthToken: { accessToken: string; expiresAt: number } | null = null;
+
+function parseFcmServiceAccount(): FcmServiceAccount | null {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<FcmServiceAccount>;
+    if (
+      typeof parsed.client_email === 'string' &&
+      typeof parsed.private_key === 'string' &&
+      typeof parsed.project_id === 'string' &&
+      parsed.client_email &&
+      parsed.private_key &&
+      parsed.project_id
+    ) {
+      return {
+        client_email: parsed.client_email,
+        private_key: parsed.private_key.replace(/\\n/g, '\n'),
+        project_id: parsed.project_id,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function getFcmOAuthAccessToken(sa: FcmServiceAccount): Promise<string> {
+  if (cachedFcmOAuthToken && Date.now() < cachedFcmOAuthToken.expiresAt - 60_000) {
+    return cachedFcmOAuthToken.accessToken;
+  }
+  const nowSec = Math.floor(Date.now() / 1000);
+  const headerB64 = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+  const claimB64 = Buffer.from(
+    JSON.stringify({
+      iss: sa.client_email,
+      scope: 'https://www.googleapis.com/auth/firebase.messaging',
+      aud: 'https://oauth2.googleapis.com/token',
+      iat: nowSec,
+      exp: nowSec + 3600,
+    })
+  ).toString('base64url');
+
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(`${headerB64}.${claimB64}`);
+  signer.end();
+  const signatureB64 = signer.sign(sa.private_key).toString('base64url');
+  const jwtAssertion = `${headerB64}.${claimB64}.${signatureB64}`;
+
+  const tokenResp = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: jwtAssertion,
+    }).toString(),
+  });
+
+  if (!tokenResp.ok) {
+    const text = await tokenResp.text().catch(() => '');
+    throw new Error(`FCM OAuth token exchange failed (${tokenResp.status}): ${text}`);
+  }
+  const tokenData = (await tokenResp.json()) as { access_token: string; expires_in?: number };
+  cachedFcmOAuthToken = {
+    accessToken: tokenData.access_token,
+    expiresAt: Date.now() + (tokenData.expires_in || 3600) * 1000,
+  };
+  return tokenData.access_token;
+}
+
+function sanitizeFcmTopicSegment(input: string): string {
+  return String(input || '8A1').replace(/[^a-zA-Z0-9\-_.~%]/g, '_').slice(0, 64);
+}
+
+async function manageFcmTopicSubscription(
+  sa: FcmServiceAccount,
+  accessToken: string,
+  token: string,
+  topic: string,
+  subscribe: boolean
+): Promise<boolean> {
+  try {
+    const endpoint = subscribe
+      ? 'https://iid.googleapis.com/iid/v1:batchAdd'
+      : 'https://iid.googleapis.com/iid/v1:batchRemove';
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        access_token_auth: 'true',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        to: `/topics/${topic}`,
+        registration_tokens: [token],
+      }),
+    });
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
+app.get('/api/fcm/status', (_req: Request, res: Response) => {
+  const { firebaseConfig } = loadFirebaseConfigForServer();
+  const sa = parseFcmServiceAccount();
+  res.json({
+    senderConfigured: Boolean(sa),
+    registeredCount: fcmDeviceRegistry.size,
+    projectId: sa?.project_id || firebaseConfig.projectId || '',
+  });
+});
+
+app.post('/api/fcm/register', async (req: Request, res: Response) => {
+  try {
+    const { token, tokenHash, classId, role, username, assignedGroup } = req.body || {};
+    if (
+      typeof token !== 'string' ||
+      token.length < 10 ||
+      token.length > 512 ||
+      typeof tokenHash !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(tokenHash)
+    ) {
+      res.status(400).json({ error: 'FCM token hoặc tokenHash không hợp lệ.' });
+      return;
+    }
+
+    const safeClassId = typeof classId === 'string' && classId.trim() ? classId.trim().slice(0, 30) : '8A1';
+    const safeRole = typeof role === 'string' && role.trim() ? role.trim().slice(0, 30) : 'guest';
+
+    fcmDeviceRegistry.set(tokenHash, {
+      token,
+      tokenHash,
+      classId: safeClassId,
+      role: safeRole,
+      username: typeof username === 'string' ? username.slice(0, 128) : undefined,
+      assignedGroup: typeof assignedGroup === 'number' ? assignedGroup : undefined,
+      updatedAt: Date.now(),
+    });
+
+    let topicSubscribed = false;
+    const sa = parseFcmServiceAccount();
+    if (sa) {
+      try {
+        const accessToken = await getFcmOAuthAccessToken(sa);
+        const okAll = await manageFcmTopicSubscription(sa, accessToken, token, 'school_all', true);
+        const okClass = await manageFcmTopicSubscription(
+          sa,
+          accessToken,
+          token,
+          `class_${sanitizeFcmTopicSegment(safeClassId)}`,
+          true
+        );
+        topicSubscribed = okAll && okClass;
+      } catch {
+        topicSubscribed = false;
+      }
+    }
+
+    res.json({ ok: true, topicSubscribed });
+  } catch (err) {
+    console.error('Error in /api/fcm/register:', err);
+    res.status(500).json({ error: 'Không thể đăng ký thiết bị FCM.' });
+  }
+});
+
+app.post('/api/fcm/unregister', async (req: Request, res: Response) => {
+  try {
+    const { token, tokenHash } = req.body || {};
+    let existingToken = typeof token === 'string' ? token : '';
+    let existingClassId = '';
+    if (typeof tokenHash === 'string' && fcmDeviceRegistry.has(tokenHash)) {
+      const entry = fcmDeviceRegistry.get(tokenHash)!;
+      existingToken = existingToken || entry.token;
+      existingClassId = entry.classId;
+      fcmDeviceRegistry.delete(tokenHash);
+    }
+
+    const sa = parseFcmServiceAccount();
+    if (sa && existingToken) {
+      try {
+        const accessToken = await getFcmOAuthAccessToken(sa);
+        await manageFcmTopicSubscription(sa, accessToken, existingToken, 'school_all', false);
+        if (existingClassId) {
+          await manageFcmTopicSubscription(
+            sa,
+            accessToken,
+            existingToken,
+            `class_${sanitizeFcmTopicSegment(existingClassId)}`,
+            false
+          );
+        }
+      } catch {
+        // Ignore unsubscribe error
+      }
+    }
+
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: 'Không thể hủy đăng ký thiết bị FCM.' });
+  }
+});
+
+app.post('/api/fcm/send', async (req: Request, res: Response) => {
+  try {
+    const bearerToken = extractBearerToken(req);
+    const verifiedSession = verifyServerToken(bearerToken);
+    const firebaseAdmin = bearerToken ? await verifyFirebaseAdminIdToken(bearerToken) : null;
+
+    const allowedRoles = new Set(['admin', 'gvcn', 'loptruong', 'loppho', 'to1', 'to2', 'to3', 'to4']);
+    const isAuthorized = Boolean(
+      firebaseAdmin || (verifiedSession && allowedRoles.has(verifiedSession.role))
+    );
+    if (!isAuthorized) {
+      res.status(403).json({
+        error: 'Chỉ Ban quản trị, GVCN hoặc Cán bộ lớp mới có quyền phát thông báo đẩy FCM.',
+      });
+      return;
+    }
+
+    const { title, message, classId, notifId } = req.body || {};
+    if (typeof title !== 'string' || !title.trim() || typeof message !== 'string' || !message.trim()) {
+      res.status(400).json({ error: 'Thiếu tiêu đề hoặc nội dung thông báo.' });
+      return;
+    }
+
+    const sa = parseFcmServiceAccount();
+    if (!sa) {
+      res.json({
+        ok: true,
+        sent: 0,
+        skipped: true,
+        reason: 'Chưa cấu hình FIREBASE_SERVICE_ACCOUNT_JSON trên máy chủ để phát đẩy nền FCM HTTP v1.',
+      });
+      return;
+    }
+
+    const cleanTitle = title.trim().slice(0, 140);
+    const cleanBody = message.trim().slice(0, 300);
+    const safeClassId = typeof classId === 'string' && classId.trim() ? classId.trim().slice(0, 30) : '8A1';
+    const targetTopic =
+      safeClassId === 'all' ? 'school_all' : `class_${sanitizeFcmTopicSegment(safeClassId)}`;
+
+    const accessToken = await getFcmOAuthAccessToken(sa);
+    const fcmUrl = `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`;
+
+    const sendPayload = {
+      message: {
+        topic: targetTopic,
+        notification: {
+          title: cleanTitle,
+          body: cleanBody,
+        },
+        webpush: {
+          headers: {
+            Urgency: 'high',
+          },
+          notification: {
+            title: cleanTitle,
+            body: cleanBody,
+            icon: '/pwa-192x192.png',
+            badge: '/pwa-192x192.png',
+          },
+          fcm_options: {
+            link: '/thong-bao',
+          },
+        },
+        data: {
+          title: cleanTitle,
+          body: cleanBody,
+          classId: safeClassId,
+          notifId: typeof notifId === 'string' ? notifId.slice(0, 128) : '',
+          url: '/thong-bao',
+        },
+      },
+    };
+
+    const fcmResp = await fetch(fcmUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(sendPayload),
+    });
+
+    if (!fcmResp.ok) {
+      const errText = await fcmResp.text().catch(() => '');
+      res.status(502).json({
+        ok: false,
+        sent: 0,
+        error: `FCM HTTP v1 từ chối gửi thông báo (${fcmResp.status}): ${errText}`,
+      });
+      return;
+    }
+
+    const fcmResult = await fcmResp.json();
+    res.json({
+      ok: true,
+      sent: 1,
+      topic: targetTopic,
+      messageName: fcmResult?.name || '',
+    });
+  } catch (err: any) {
+    console.error('Error in /api/fcm/send:', err);
+    res.status(500).json({
+      error: err?.message || 'Lỗi khi gửi thông báo đẩy FCM.',
+    });
+  }
+});
+
 // Ensure /api/* Express middleware errors always return JSON errorDetail
 app.use('/api', (err: any, _req: Request, res: Response, _next: NextFunction) => {
   console.error('Unhandled /api middleware error:', err);
