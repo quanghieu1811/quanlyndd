@@ -14,6 +14,7 @@ import {
 } from '../services/aiAssistant.ts';
 import {
   Sparkles,
+  Zap,
   Send,
   X,
   Bot,
@@ -313,7 +314,10 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
                   Trợ lý AI Nền nếp
                 </h3>
                 <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 border border-emerald-400/30">
-                  Online (Streaming)
+                  Online
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/30 text-blue-100 border border-blue-400/30 flex items-center gap-1" title="Chuẩn giới hạn: 1 phút không quá 16,000 token">
+                  <Zap className="w-2.5 h-2.5 text-amber-300" /> ≤ 16k TPM
                 </span>
               </div>
               <p className="text-[11px] text-blue-100 flex items-center gap-1">

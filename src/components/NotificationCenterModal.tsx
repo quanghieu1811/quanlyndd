@@ -59,9 +59,10 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
 
     // Privacy filter: if notification is restricted to specific targetUsernames/roles (e.g. only admin for suggestions, or 5 roles for score reports)
     if (notif.targetUsernames && notif.targetUsernames.length > 0) {
+      const isPrivateGvcnConfession = Boolean(notif.title && notif.title.includes('[TÂM TƯ KÍN GỬI GVCN'));
       const matchesUser = Boolean(currentUsername && notif.targetUsernames.includes(currentUsername));
-      const matchesRole = Boolean(currentUser?.role && notif.targetUsernames.includes(currentUser.role));
-      const isTargetAdmin = currentUser?.role === 'admin';
+      const matchesRole = !isPrivateGvcnConfession && Boolean(currentUser?.role && notif.targetUsernames.includes(currentUser.role));
+      const isTargetAdmin = !isPrivateGvcnConfession && currentUser?.role === 'admin';
       if (!matchesUser && !matchesRole && !isTargetAdmin) {
         return false;
       }

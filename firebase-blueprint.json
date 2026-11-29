@@ -226,6 +226,7 @@
         "mood": { "type": "string" },
         "visibility": { "type": "string", "enum": ["public", "private_teacher"] },
         "likesCount": { "type": "number" },
+        "likedByIps": { "type": "array" },
         "createdAt": { "type": "string" },
         "teacherReply": { "type": "string" },
         "teacherRepliedAt": { "type": "string" },

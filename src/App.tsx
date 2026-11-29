@@ -1033,6 +1033,7 @@ function MainContent() {
             confessions={studentConfessions.filter((c) => (c.classId || '8A1') === selectedClassId)}
             selectedClassId={selectedClassId}
             selectedClass={selectedClass}
+            systemConfig={systemConfig}
           />
         )}
           </main>

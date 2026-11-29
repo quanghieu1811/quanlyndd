@@ -45,7 +45,9 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
   selectedClass,
   systemConfig,
 }) => {
-  const { currentUser, isTeacherOrAdmin, isGvcn } = useAuth();
+  const { currentUser, isTeacherOrAdmin, isGvcn, canManageClass } = useAuth();
+  const isClassGvcn = isGvcn && canManageClass(selectedClassId);
+  const isClassTeacherOrAdmin = currentUser?.role === 'admin' || isClassGvcn;
   const shouldHideScores = systemConfig?.hideRankingScores && !isTeacherOrAdmin;
   const [activeTab, setActiveTab] = useState<'public' | 'private' | 'my_notes'>('public');
   const [isWriteModalOpen, setIsWriteModalOpen] = useState(false);
@@ -63,10 +65,21 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Toast feedback (iFrame-safe replacement for window.alert)
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
   // Teacher Reply states
   const [replyingConfession, setReplyingConfession] = useState<StudentConfession | null>(null);
   const [replyText, setReplyText] = useState('');
   const [replySaving, setReplySaving] = useState(false);
+  const [replyError, setReplyError] = useState<string | null>(null);
+
+  // Delete confirmation modal states (iFrame-safe replacement for window.confirm)
+  const [deletingConfession, setDeletingConfession] = useState<StudentConfession | null>(null);
+  const [deleteSaving, setDeleteSaving] = useState(false);
+
+  // In-flight like IDs to prevent double-click race conditions
+  const [likingIds, setLikingIds] = useState<string[]>([]);
 
   // Local storage tracking for confessions written by this browser session
   const [myConfessionIds, setMyConfessionIds] = useState<string[]>(() => {
@@ -87,14 +100,48 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
     }
   });
 
+  // Sync localStorage state when selectedClassId changes
+  useEffect(() => {
+    try {
+      const savedMine = localStorage.getItem(`my_confessions_${selectedClassId}`);
+      setMyConfessionIds(savedMine ? JSON.parse(savedMine) : []);
+    } catch {
+      setMyConfessionIds([]);
+    }
+    try {
+      const savedLiked = localStorage.getItem(`liked_confessions_${selectedClassId}`);
+      setLikedConfessionIds(savedLiked ? JSON.parse(savedLiked) : []);
+    } catch {
+      setLikedConfessionIds([]);
+    }
+  }, [selectedClassId]);
+
+  // Reset private tab if user does not have GVCN permission for the selected class
+  useEffect(() => {
+    if (activeTab === 'private' && !isClassGvcn) {
+      setActiveTab('public');
+    }
+  }, [activeTab, isClassGvcn]);
+
+  // Auto-dismiss toast notification
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
   // Client key for likes
   const clientKey = useMemo(() => {
-    let key = localStorage.getItem('confession_client_key');
-    if (!key) {
-      key = 'client_' + Math.random().toString(36).substring(2, 9);
-      localStorage.setItem('confession_client_key', key);
+    try {
+      let key = localStorage.getItem('confession_client_key');
+      if (!key) {
+        key = 'client_' + Math.random().toString(36).substring(2, 9);
+        localStorage.setItem('confession_client_key', key);
+      }
+      return key;
+    } catch {
+      return 'client_' + Math.random().toString(36).substring(2, 9);
     }
-    return key;
   }, []);
 
   const moodList: { label: ConfessionMood; bg: string; border: string; text: string }[] = [
@@ -171,91 +218,164 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      const stu = students.find((s) => s.id === selectedStudentId);
+      const stu = authorType === 'named' ? students.find((s) => s.id === selectedStudentId) : undefined;
 
-      const newId = await addStudentConfession({
+      const payload: Omit<StudentConfession, 'id' | 'likesCount' | 'createdAt'> = {
         classId: selectedClassId,
         title: title.trim(),
         content: content.trim(),
         authorType,
-        authorName: authorType === 'named' ? authorName.trim() : undefined,
-        group: stu?.group,
         mood,
         visibility,
-      });
+      };
+
+      if (authorType === 'named') {
+        payload.authorName = authorName.trim();
+        if (typeof stu?.group === 'number') {
+          payload.group = stu.group;
+        }
+      }
+
+      const newId = await addStudentConfession(payload);
 
       // Save to local storage
       const updated = [newId, ...myConfessionIds];
       setMyConfessionIds(updated);
-      localStorage.setItem(`my_confessions_${selectedClassId}`, JSON.stringify(updated));
+      try {
+        localStorage.setItem(`my_confessions_${selectedClassId}`, JSON.stringify(updated));
+      } catch {}
 
       setIsWriteModalOpen(false);
 
       const className = selectedClass?.name || `Lớp ${selectedClassId}`;
       if (visibility === 'private_teacher') {
-        alert(`Đã gửi tâm sự riêng tới Cô chủ nhiệm ${className}! Tâm sự của em được bảo mật tuyệt đối.`);
+        setToast({
+          type: 'success',
+          text: `Đã gửi tâm sự riêng tới Cô chủ nhiệm ${className}! Tâm sự của em được bảo mật tuyệt đối.`,
+        });
         setActiveTab('my_notes');
       } else {
-        alert(`Tâm sự của em đã được đăng lên Bảng Tin ${className} thành công!`);
+        setToast({
+          type: 'success',
+          text: `Tâm sự của em đã được đăng lên Bảng Tin ${className} thành công!`,
+        });
         setActiveTab('public');
       }
     } catch (err: any) {
       console.error('Error posting confession:', err);
-      setErrorMsg(err.message || 'Lỗi khi gửi tâm sự.');
+      setErrorMsg(err?.message || 'Lỗi khi gửi tâm sự. Vui lòng thử lại.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleLike = async (confId: string) => {
-    const isCurrentlyLiked = likedConfessionIds.includes(confId);
-    const newLiked = isCurrentlyLiked
-      ? likedConfessionIds.filter((id) => id !== confId)
-      : [...likedConfessionIds, confId];
-    setLikedConfessionIds(newLiked);
-    localStorage.setItem(`liked_confessions_${selectedClassId}`, JSON.stringify(newLiked));
+  const handleLike = async (conf: StudentConfession) => {
+    if (likingIds.includes(conf.id)) return;
+    setLikingIds((prev) => [...prev, conf.id]);
 
-    await likeStudentConfession(confId, clientKey);
+    const prevLiked = likedConfessionIds;
+    const isCurrentlyLiked =
+      (Array.isArray(conf.likedByIps) && conf.likedByIps.includes(clientKey)) ||
+      likedConfessionIds.includes(conf.id);
+
+    const optimisticLiked = isCurrentlyLiked
+      ? likedConfessionIds.filter((id) => id !== conf.id)
+      : [...likedConfessionIds, conf.id];
+    setLikedConfessionIds(optimisticLiked);
+    try {
+      localStorage.setItem(`liked_confessions_${selectedClassId}`, JSON.stringify(optimisticLiked));
+    } catch {}
+
+    try {
+      const res = await likeStudentConfession(conf.id, clientKey);
+      if (!res.success) {
+        setLikedConfessionIds(prevLiked);
+        try {
+          localStorage.setItem(`liked_confessions_${selectedClassId}`, JSON.stringify(prevLiked));
+        } catch {}
+        setToast({ type: 'error', text: 'Không thể thả tim lúc này. Vui lòng thử lại.' });
+      } else {
+        setLikedConfessionIds((curr) => {
+          const synced = res.liked
+            ? Array.from(new Set([...curr, conf.id]))
+            : curr.filter((id) => id !== conf.id);
+          try {
+            localStorage.setItem(`liked_confessions_${selectedClassId}`, JSON.stringify(synced));
+          } catch {}
+          return synced;
+        });
+      }
+    } finally {
+      setLikingIds((prev) => prev.filter((id) => id !== conf.id));
+    }
   };
 
   const handleOpenReplyModal = (conf: StudentConfession) => {
-    // Nếu là tâm sự gửi riêng: CHỈ GVCN mới có quyền trả lời (loại trừ admin)
+    // Nếu là tâm sự gửi riêng: CHỈ GVCN lớp đó mới có quyền trả lời (loại trừ admin và GVCN lớp khác)
     if (conf.visibility === 'private_teacher') {
-      if (!isGvcn) return;
+      if (!isClassGvcn) return;
     } else {
-      if (!isTeacherOrAdmin) return;
+      if (!isClassTeacherOrAdmin) return;
     }
+    setReplyError(null);
     setReplyingConfession(conf);
     setReplyText(conf.teacherReply || '');
   };
 
   const handleSaveReply = async () => {
-    if (!replyingConfession || !replyText.trim()) return;
+    if (!replyingConfession) return;
+    if (!replyText.trim()) {
+      setReplyError('Vui lòng nhập nội dung lời động viên.');
+      return;
+    }
     setReplySaving(true);
+    setReplyError(null);
     try {
       const defaultTeacherName = selectedClass?.gvcn
         ? `${selectedClass.gvcn} (GVCN ${selectedClass.name})`
         : 'Cô Giáo Chủ Nhiệm';
-      await replyToStudentConfession(
+      const ok = await replyToStudentConfession(
         replyingConfession.id,
         replyText.trim(),
-        currentUser?.displayName || (isGvcn ? defaultTeacherName : 'Thầy/Cô Ban Quản Trị'),
+        currentUser?.displayName || (isClassGvcn ? defaultTeacherName : 'Thầy/Cô Ban Quản Trị'),
         currentUser?.username
       );
+      if (!ok) {
+        setReplyError('Không thể lưu lời động viên. Vui lòng thử lại.');
+        return;
+      }
       setReplyingConfession(null);
       setReplyText('');
+      setToast({ type: 'success', text: 'Đã gửi lời động viên tới học sinh!' });
     } catch (e) {
       console.error('Error replying to confession:', e);
+      setReplyError('Đã xảy ra lỗi khi lưu lời động viên.');
     } finally {
       setReplySaving(false);
     }
   };
 
-  const handleDelete = async (confId: string, confTitle: string, isPrivate?: boolean) => {
-    // Nếu là tâm sự gửi riêng: CHỈ GVCN mới có quyền xóa (loại trừ admin)
-    if (isPrivate ? !isGvcn : !isTeacherOrAdmin) return;
-    if (confirm(`Bạn có chắc chắn muốn xóa tâm sự "${confTitle}"?`)) {
-      await deleteStudentConfession(confId);
+  const handleRequestDelete = (conf: StudentConfession) => {
+    const isPrivate = conf.visibility === 'private_teacher';
+    if (isPrivate ? !isClassGvcn : !isClassTeacherOrAdmin) return;
+    setDeletingConfession(conf);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingConfession) return;
+    const isPrivate = deletingConfession.visibility === 'private_teacher';
+    if (isPrivate ? !isClassGvcn : !isClassTeacherOrAdmin) return;
+    setDeleteSaving(true);
+    try {
+      const ok = await deleteStudentConfession(deletingConfession.id);
+      if (ok) {
+        setToast({ type: 'success', text: `Đã xóa tâm sự "${deletingConfession.title}".` });
+        setDeletingConfession(null);
+      } else {
+        setToast({ type: 'error', text: 'Không thể xóa tâm sự. Vui lòng thử lại.' });
+      }
+    } finally {
+      setDeleteSaving(false);
     }
   };
 
@@ -266,8 +386,8 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
       if (activeTab === 'public') {
         if (c.visibility !== 'public') return false;
       } else if (activeTab === 'private') {
-        // Chỉ duy nhất GVCN mới xem được tab tâm sự kín (loại trừ admin)
-        if (!isGvcn) return false;
+        // Chỉ duy nhất GVCN lớp đó mới xem được tab tâm sự kín (loại trừ admin)
+        if (!isClassGvcn) return false;
         if (c.visibility !== 'private_teacher') return false;
       } else if (activeTab === 'my_notes') {
         // User's own confessions from this device
@@ -290,16 +410,38 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
 
       return true;
     });
-  }, [confessions, activeTab, isGvcn, myConfessionIds, selectedMoodFilter, searchTerm]);
+  }, [confessions, activeTab, isClassGvcn, myConfessionIds, selectedMoodFilter, searchTerm]);
 
   const publicCount = confessions.filter((c) => c.visibility === 'public').length;
-  const privateCount = isGvcn
+  const privateCount = isClassGvcn
     ? confessions.filter((c) => c.visibility === 'private_teacher').length
     : 0;
   const myCount = confessions.filter((c) => myConfessionIds.includes(c.id)).length;
 
   return (
     <div className="space-y-4">
+      {/* Inline Toast Feedback */}
+      {toast && (
+        <div
+          className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center justify-between gap-3 shadow-sm ${
+            toast.type === 'success'
+              ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+              : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{toast.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-pink-600 via-rose-600 to-amber-600 text-white p-5 sm:p-6 rounded-3xl shadow-md relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -365,7 +507,7 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
               <span>Bảng Tin Lớp {selectedClassId} ({publicCount})</span>
             </button>
 
-            {isGvcn && (
+            {isClassGvcn && (
               <button
                 onClick={() => setActiveTab('private')}
                 className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1.5 ${
@@ -446,7 +588,7 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
       </div>
 
       {/* Notice info banner for private confessions */}
-      {activeTab === 'private' && isGvcn && (
+      {activeTab === 'private' && isClassGvcn && (
         <div className="p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-xs text-purple-900 dark:text-purple-200 flex items-start gap-2.5">
           <Lock className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
           <div>
@@ -474,7 +616,7 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
             Hãy thoải mái chia sẻ những nỗi niềm, niềm vui của tuổi học trò Lớp {selectedClassId}. Mọi tâm sự đều được trân trọng và lắng nghe.
           </p>
           <button
-            onClick={() => handleOpenWriteModal()}
+            onClick={() => handleOpenWriteModal(activeTab === 'private' ? 'private_teacher' : 'public')}
             className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer inline-flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
@@ -484,7 +626,9 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {displayedConfessions.map((conf) => {
-            const isLiked = likedConfessionIds.includes(conf.id);
+            const isLiked =
+              (Array.isArray(conf.likedByIps) && conf.likedByIps.includes(clientKey)) ||
+              likedConfessionIds.includes(conf.id);
 
             // Card accent color based on mood
             const moodStyle =
@@ -520,10 +664,11 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
                         </span>
                       )}
 
-                      {(conf.visibility === 'private_teacher' ? isGvcn : isTeacherOrAdmin) && (
+                      {(conf.visibility === 'private_teacher' ? isClassGvcn : isClassTeacherOrAdmin) && (
                         <button
-                          onClick={() => handleDelete(conf.id, conf.title, conf.visibility === 'private_teacher')}
-                          className="p-1 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition"
+                          type="button"
+                          onClick={() => handleRequestDelete(conf)}
+                          className="p-1 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
                           title="Xóa tâm sự này"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -549,7 +694,7 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
                         <Heart className="w-3.5 h-3.5 text-rose-600 shrink-0 fill-rose-600" />
                         <span>Lời nhắn từ Cô chủ nhiệm ({conf.teacherRepliedBy || 'GVCN'}):</span>
                       </div>
-                      <p className="leading-relaxed text-[11px] italic">
+                      <p className="leading-relaxed text-[11px] italic whitespace-pre-line">
                         &ldquo;{conf.teacherReply}&rdquo;
                       </p>
                     </div>
@@ -561,20 +706,29 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
                   <div className="space-y-0.5">
                     <span className="block font-bold text-slate-700 dark:text-slate-300 text-[11px]">
                       {conf.authorType === 'named' ? (
-                        shouldHideScores ? 'Học sinh Bảo mật' : conf.authorName
+                        shouldHideScores ? 'Học sinh Bảo mật' : (conf.authorName || 'Bạn học sinh')
                       ) : (
                         <span className="text-slate-400 italic">Ẩn danh giấu tên 🤫</span>
                       )}
                     </span>
                     <span className="block text-[10px] text-slate-400">
-                      {new Date(conf.createdAt).toLocaleDateString('vi-VN')}
+                      {conf.createdAt && !Number.isNaN(new Date(conf.createdAt).getTime())
+                        ? new Date(conf.createdAt).toLocaleString('vi-VN', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                          })
+                        : 'Vừa xong'}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {/* Reply button for Teacher (chỉ GVCN khi là tâm sự kín) */}
-                    {(conf.visibility === 'private_teacher' ? isGvcn : isTeacherOrAdmin) && (
+                    {/* Reply button for Teacher (chỉ GVCN lớp đó khi là tâm sự kín) */}
+                    {(conf.visibility === 'private_teacher' ? isClassGvcn : isClassTeacherOrAdmin) && (
                       <button
+                        type="button"
                         onClick={() => handleOpenReplyModal(conf)}
                         className="px-2.5 py-1 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-[11px] font-bold border border-purple-200 hover:bg-purple-100 transition cursor-pointer"
                         title="Viết lời động viên ấm áp cho học sinh"
@@ -586,8 +740,10 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
                     {/* Heart Like button (for public confessions) */}
                     {conf.visibility === 'public' && (
                       <button
-                        onClick={() => handleLike(conf.id)}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer active:scale-90 ${
+                        type="button"
+                        disabled={likingIds.includes(conf.id)}
+                        onClick={() => handleLike(conf)}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer active:scale-90 disabled:opacity-70 ${
                           isLiked
                             ? 'bg-rose-500 text-white shadow-xs'
                             : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600'
@@ -728,6 +884,7 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
                 <input
                   type="text"
                   required
+                  maxLength={150}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="VD: Cảm ơn bạn cùng bàn, Một tuần học thật nhiều cảm xúc..."
@@ -743,6 +900,7 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
                 <textarea
                   required
                   rows={4}
+                  maxLength={3000}
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="Hãy viết ra những suy nghĩ chân thật nhất trong lòng em..."
@@ -782,19 +940,30 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
                 </div>
 
                 {authorType === 'named' && (
-                  <div className="pt-2">
-                    <select
-                      value={selectedStudentId}
-                      onChange={(e) => handleSelectNamedStudent(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs outline-none"
-                    >
-                      <option value="">-- Chọn tên em trong danh sách Lớp {selectedClassId} --</option>
-                      {students.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.stt ? `${s.stt}. ` : ''}{s.name} (Tổ {s.group})
-                        </option>
-                      ))}
-                    </select>
+                  <div className="pt-2 space-y-2">
+                    {students.length > 0 ? (
+                      <select
+                        value={selectedStudentId}
+                        onChange={(e) => handleSelectNamedStudent(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs outline-none"
+                      >
+                        <option value="">-- Chọn tên em trong danh sách Lớp {selectedClassId} --</option>
+                        {students.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.stt ? `${s.stt}. ` : ''}{s.name} (Tổ {s.group})
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={authorName}
+                        onChange={(e) => setAuthorName(e.target.value)}
+                        placeholder={`Nhập họ tên của em (Lớp ${selectedClassId})`}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs outline-none focus:border-rose-500"
+                      />
+                    )}
                   </div>
                 )}
               </div>
@@ -834,11 +1003,17 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setReplyingConfession(null)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {replyError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 border border-rose-200 dark:border-rose-800 text-xs font-semibold">
+                {replyError}
+              </div>
+            )}
 
             <div className="text-xs bg-slate-50 dark:bg-slate-800 p-3 rounded-2xl border border-slate-100 dark:border-slate-700 space-y-1">
               <span className="font-bold text-slate-800 dark:text-slate-100 block">
@@ -855,8 +1030,12 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
               </label>
               <textarea
                 rows={3}
+                maxLength={2000}
                 value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
+                onChange={(e) => {
+                  setReplyText(e.target.value);
+                  if (replyError) setReplyError(null);
+                }}
                 placeholder="Viết lời động viên, hướng dẫn hoặc chia sẻ ấm áp..."
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:border-rose-500 outline-none resize-none leading-relaxed"
               />
@@ -866,7 +1045,7 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setReplyingConfession(null)}
-                className="px-3.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-200 text-xs font-bold transition"
+                className="px-3.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 text-xs font-bold transition cursor-pointer"
               >
                 Hủy
               </button>
@@ -874,9 +1053,57 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
                 type="button"
                 onClick={handleSaveReply}
                 disabled={replySaving}
-                className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-xs disabled:opacity-50"
+                className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
               >
                 {replySaving ? 'Đang lưu...' : 'Gửi lời động viên'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE CONFIRMATION MODAL */}
+      {deletingConfession && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-sm shadow-2xl border border-slate-100 dark:border-slate-800 p-5 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+              <span className="font-black text-sm text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
+                <Trash2 className="w-4 h-4 text-rose-600" />
+                Xác nhận xóa tâm sự
+              </span>
+              <button
+                type="button"
+                onClick={() => setDeletingConfession(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Bạn có chắc chắn muốn xóa tâm sự{' '}
+              <span className="font-bold text-slate-800 dark:text-slate-100">
+                &ldquo;{deletingConfession.title}&rdquo;
+              </span>
+              ? Hành động này không thể hoàn tác.
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deleteSaving}
+                onClick={() => setDeletingConfession(null)}
+                className="px-3.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 text-xs font-bold transition cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={deleteSaving}
+                onClick={handleConfirmDelete}
+                className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
+              >
+                {deleteSaving ? 'Đang xóa...' : 'Xóa tâm sự'}
               </button>
             </div>
           </div>

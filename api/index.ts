@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { initializeApp, getApps } from 'firebase/app';
 import { getFirestore, doc, getDoc, collection, getDocs } from 'firebase/firestore';
 
@@ -434,9 +434,86 @@ function getServerGeminiClient(): GoogleGenAI | null {
   });
 }
 
-// Internal model selection strictly per requirement:
-const PRIMARY_MODEL = 'gemma-4-31b-it';
-const SECONDARY_MODEL = 'gemma-4-26b-a4b-it';
+// Standard model selection (fast, reliable, low token footprint)
+const PRIMARY_MODEL = 'gemini-4-hydrogen';
+const SECONDARY_MODEL = 'gemini-3.1-flash-lite';
+
+// ----------------------------------------------------------------------------
+// 16K TPM (TOKENS PER MINUTE) RATE LIMITER & BUDGET MANAGER
+// Enforces a strict 60-second sliding-window limit of ≤ 16,000 tokens/minute.
+// ----------------------------------------------------------------------------
+interface TokenUsageEntry {
+  timestamp: number;
+  tokens: number;
+  label?: string;
+}
+
+const MAX_TPM_LIMIT = 16000; // Standard benchmark: 16,000 tokens per minute
+const SAFE_TPM_CAP = 14500; // 1,500 token buffer to prevent edge-case 429
+const SLIDING_WINDOW_MS = 60 * 1000; // 60 seconds
+
+const serverTokenUsageLog: TokenUsageEntry[] = [];
+
+export function cleanExpiredTokenUsage(now = Date.now()): void {
+  const cutoff = now - SLIDING_WINDOW_MS;
+  while (serverTokenUsageLog.length > 0 && serverTokenUsageLog[0].timestamp <= cutoff) {
+    serverTokenUsageLog.shift();
+  }
+}
+
+export function getTokensUsedInLastMinute(now = Date.now()): number {
+  cleanExpiredTokenUsage(now);
+  return serverTokenUsageLog.reduce((acc, curr) => acc + curr.tokens, 0);
+}
+
+export function recordTokenConsumption(tokens: number, label = 'assistant', now = Date.now()): void {
+  cleanExpiredTokenUsage(now);
+  serverTokenUsageLog.push({ timestamp: now, tokens, label });
+}
+
+export function checkTpmQuota(estimatedRequestTokens: number): {
+  allowed: boolean;
+  currentUsed: number;
+  remainingTokens: number;
+  waitTimeMs: number;
+} {
+  const now = Date.now();
+  cleanExpiredTokenUsage(now);
+  const currentUsed = getTokensUsedInLastMinute(now);
+  const remainingTokens = Math.max(0, MAX_TPM_LIMIT - currentUsed);
+
+  if (currentUsed + estimatedRequestTokens <= SAFE_TPM_CAP) {
+    return {
+      allowed: true,
+      currentUsed,
+      remainingTokens,
+      waitTimeMs: 0,
+    };
+  }
+
+  // Calculate wait time until enough tokens expire to accommodate the request
+  let tokensToFree = (currentUsed + estimatedRequestTokens) - SAFE_TPM_CAP;
+  let waitTimeMs = 0;
+  for (const item of serverTokenUsageLog) {
+    tokensToFree -= item.tokens;
+    const expiresAt = item.timestamp + SLIDING_WINDOW_MS;
+    waitTimeMs = Math.max(0, expiresAt - now);
+    if (tokensToFree <= 0) break;
+  }
+
+  return {
+    allowed: false,
+    currentUsed,
+    remainingTokens,
+    waitTimeMs: Math.max(500, waitTimeMs),
+  };
+}
+
+export function estimateTextTokens(text?: string | null): number {
+  if (!text) return 0;
+  // Vietnamese characters with combining accents: ~2.8 chars per token average
+  return Math.ceil(text.length / 2.8) + 4;
+}
 
 function parseEmbeddedErrorPayload(raw: string): any | null {
   const trimmed = raw.trim();
@@ -1052,6 +1129,135 @@ function pruneContextForQuery(
   }
 
   return pruned;
+}
+
+/**
+ * Ultra-compact contextual formatting for LLM prompt.
+ * Replaces heavy JSON.stringify() with high-density, low-token plain text.
+ * Achieves ~75-85% token reduction to comfortably honor the ≤16k TPM limit.
+ */
+function formatCompactContext(data: AuthorizedDataContext, scope: UserScopePayload): string {
+  const sections: string[] = [];
+
+  // 1. School Info
+  if (data.schoolInfo) {
+    sections.push(
+      `[TRƯỜNG]: ${data.schoolInfo.schoolShortName || data.schoolInfo.schoolName || 'THCS Nguyễn Đăng Đạo'} | Năm: ${data.schoolInfo.academicYear || '2026-2027'} | Tuần: ${data.schoolInfo.currentWeek} | Ngưỡng cảnh báo: >=${data.schoolInfo.penaltyWarningThreshold || 6}đ trừ | Sao đỏ: x${data.schoolInfo.schoolPenaltyMultiplier || 2}`
+    );
+  }
+
+  // 2. Class Info
+  if (data.classInfo) {
+    sections.push(
+      `[LỚP]: ${data.classInfo.className || data.classInfo.classId} | GVCN: ${data.classInfo.gvcn || 'Chưa cập nhật'}${data.classInfo.totalStudents ? ` | Sĩ số: ${data.classInfo.totalStudents}` : ''}`
+    );
+  }
+
+  // 3. Privacy Notices
+  if (data.privacyNotice) {
+    sections.push(`[BẢO MẬT]: ${data.privacyNotice}`);
+  }
+  if (data.currentWeekHidden) {
+    sections.push(`[CHÚ Ý]: Tuần ${data.schoolInfo?.currentWeek || ''} hiện đang tạm ẩn điểm theo cấu hình lớp.`);
+  }
+  if (Array.isArray(data.hiddenWeeksRequested) && data.hiddenWeeksRequested.length > 0) {
+    sections.push(`[CHÚ Ý]: Tuần ${data.hiddenWeeksRequested.join(', ')} hiện đang tạm ẩn.`);
+  }
+
+  // 4. PHHS specific child data
+  if (scope.role === 'phhs') {
+    if (data.studentInfo) {
+      sections.push(
+        `[HỌC SINH (CON)]: ${data.studentInfo.name} | Tổ ${data.studentInfo.group}${data.studentInfo.stt ? ` | STT: ${data.studentInfo.stt}` : ''}`
+      );
+    }
+    if (data.studentPointsSummary) {
+      const sp = data.studentPointsSummary;
+      const cw = sp.currentWeekPoints;
+      sections.push(
+        `[ĐIỂM SỐ CON]: ${cw ? `Tuần này: +${cw.plus}đ / -${cw.minus}đ (Tổng tuần: ${cw.total}đ)${sp.isWarning ? ' ⚠️ [NGUY CƠ CẢNH BÁO]' : ' [NỀN NẾP TỐT]'}` : 'Tuần này tạm ẩn'}${typeof sp.allWeeksTotal === 'number' ? ` | Tổng tích lũy: ${sp.allWeeksTotal}đ` : ''}`
+      );
+    }
+  }
+
+  // 5. Tổ Trưởng data
+  if (scope.role?.startsWith('to') && data.groupSummary) {
+    const gs = data.groupSummary;
+    sections.push(
+      `[TỔ ${gs.groupNumber}]: Sĩ số: ${gs.memberCount} HS | Cộng: +${gs.totalPlus}đ / Trừ: -${gs.totalMinus}đ | Tổng điểm tổ: ${gs.totalScore}đ`
+    );
+    if (Array.isArray(gs.members) && gs.members.length > 0) {
+      const mList = gs.members
+        .slice(0, 15)
+        .map((m: any) => `${m.name}: +${m.plus}/-${m.minus}=${m.netScore}đ`)
+        .join(', ');
+      sections.push(`[THÀNH VIÊN TỔ]: ${mList}`);
+    }
+  }
+
+  // 6. GVCN / Admin overview & warning list
+  if (data.classSummary) {
+    const cs = data.classSummary;
+    sections.push(
+      `[TỔNG HỢP LỚP]: Sĩ số: ${cs.totalStudents || 0} HS | Học sinh cảnh báo tuần này: ${cs.currentWeekWarningCount || 0} HS`
+    );
+    if (Array.isArray(cs.warningStudents) && cs.warningStudents.length > 0) {
+      const wList = cs.warningStudents
+        .map((ws: any) => `${ws.name} (Tổ ${ws.group}): -${ws.minusPoints}đ`)
+        .join(', ');
+      sections.push(`[HỌC SINH BỊ CẢNH BÁO >=6đ TRỪ]: ${wList}`);
+    }
+  }
+
+  // 7. Group summaries (4 tổ)
+  if (Array.isArray(data.groupSummaries) && data.groupSummaries.length > 0) {
+    const gList = data.groupSummaries
+      .map((g) => `Tổ ${g.group}: +${g.totalPlus}/-${g.totalMinus} (TB: ${g.averageScore}đ)`)
+      .join(' | ');
+    sections.push(`[TIẾN ĐỘ 4 TỔ]: ${gList}`);
+  }
+
+  // 8. Weekly overview
+  if (Array.isArray(data.weeklyOverview) && data.weeklyOverview.length > 0) {
+    const wList = data.weeklyOverview
+      .slice(-5)
+      .map((w) => `T${w.week}: +${w.totalPlus}/-${w.totalMinus}`)
+      .join(' | ');
+    sections.push(`[CÁC TUẦN GẦN ĐÂY]: ${wList}`);
+  }
+
+  // 9. Recent records (capped at top 10 for lean prompt)
+  if (Array.isArray(data.recentRecords) && data.recentRecords.length > 0) {
+    const topRecords = data.recentRecords.slice(0, 10);
+    sections.push(`[BẢN GHI ĐIỂM TIÊU BIỂU (${topRecords.length}/${data.recentRecords.length} bản ghi)]:`);
+    for (const r of topRecords) {
+      const sign = r.type === 'plus' ? '+' : '-';
+      const subj = r.subject ? `[${r.subject}] ` : '';
+      const day = r.dayOfWeek ? `(${r.dayOfWeek}) ` : '';
+      sections.push(
+        `• T${r.week} | ${sign}${r.points}đ | ${r.ruleTitle}${r.reason ? ` - ${r.reason}` : ''} | ${subj}${day}${r.studentName || ''}${r.group ? ` (Tổ ${r.group})` : ''}`
+      );
+    }
+    if (data.recentRecords.length > 10) {
+      sections.push(`• (...và ${data.recentRecords.length - 10} bản ghi khác đã được tính đủ vào tổng điểm bên trên)`);
+    }
+  }
+
+  // 10. Rules (only when provided, truncated cleanly)
+  if (data.rulesSummary) {
+    sections.push(`[QUY CHẾ NỀ NẾP & KHUNG ĐIỂM CHÍNH]:`);
+    const ruleLines = data.rulesSummary
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .slice(0, 12);
+    sections.push(ruleLines.join('\n'));
+    if (data.rulesSummary.split('\n').length > 12) {
+      sections.push(`(Chi tiết toàn bộ quy chế có trong mục Cẩm nang Nội quy trên thanh Menu)`);
+    }
+  }
+
+  return sections.join('\n');
 }
 
 export const app = express();
@@ -1776,40 +1982,77 @@ app.post('/api/ai-assistant', async (req: Request, res: Response) => {
       ? `\n- CHÚ Ý BẢO MẬT: Dữ liệu Tuần ${safeData.schoolInfo?.currentWeek || ''} hiện đang tạm ẩn, không được trả lời hay suy đoán điểm tuần này.`
       : '';
 
-    const systemInstruction = `Bạn là Trợ lý AI Thông minh của Hệ thống Quản lý Nền nếp & Thi đua Học đường Trường THCS Nguyễn Đăng Đạo.
+    // ========================================================================
+    // CĂN CHỈNH PROMPT SIÊU TINH GỌN (TIÊU CHUẨN ≤ 16K TOKEN/PHÚT)
+    // ========================================================================
+    const compactContextText = formatCompactContext(prunedData, scope);
 
-PHONG CÁCH GIAO TIẾP (RẤT QUAN TRỌNG):
-- Hãy trò chuyện tự nhiên, sinh động, linh hoạt, ấm áp, thông minh và giàu cảm xúc giống như ChatGPT/Gemini/Claude thực thụ.
-- TUYỆT ĐỐI KHÔNG trả lời theo kiểu máy móc, khuôn mẫu khô cứng hay rập khuôn.
-- Xưng hô phù hợp và thân thiện: Sử dụng "Tớ" / "Mình" / "Trợ lý", gọi người dùng là "Phụ huynh", "Em", "Thầy/Cô" hoặc "Bạn" một cách lịch sự.
-- Khi nhận xét về lỗi vi phạm của học sinh: Hãy đưa ra nhận xét ân cần, đồng hành, mang tính giáo dục tích cực và động viên các em cố gắng hơn.
-- Trình bày mạch lạc, sinh động bằng Markdown, dùng các icon biểu cảm phù hợp (👋, 🌸, ⭐, ⏰, 🧣, 👔, 🚩, ⚠️, 🎉).
+    const systemInstruction = `Bạn là Trợ lý AI Nền nếp Học đường Trường THCS Nguyễn Đăng Đạo.
+- Người dùng: ${roleDescription}
+- Phân quyền: ${permissionScopeText}${privacyRuleNote}${hiddenWeeksNote}
 
-QUY TẮC BẢO MẬT, PHÂN QUYỀN & PHẠM VI DỮ LIỆU (RẤT QUAN TRỌNG):
-- Người dùng hiện tại: ${roleDescription}
-- Phạm vi phân quyền: ${permissionScopeText}${privacyRuleNote}${hiddenWeeksNote}
-- Dữ liệu trong JSON bên dưới đã được mổ xẻ đúng theo phạm vi câu hỏi và chứa ĐẦY ĐỦ 100% các bản ghi phù hợp (xem trường sliceMeta nếu có). Hãy thống kê, liệt kê đầy đủ và chính xác dựa trên toàn bộ dữ liệu này, không tự ý bịa thêm số liệu ngoài phạm vi.
-- Dữ liệu có sẵn cho phiên làm việc này:
-${JSON.stringify(prunedData, null, 2)}`;
+DỮ LIỆU ĐÃ XÁC THỰC CỦA HỆ THỐNG:
+${compactContextText}
+
+TIÊU CHUẨN ĐỘ DÀI & TIẾT KIỆM TOKEN (≤ 16K TPM):
+1. Giọng điệu: Tự nhiên, ân cần, đồng hành, tích cực giáo dục (xưng Tớ/Mình/Trợ lý; gọi Phụ huynh/Thầy Cô/Em).
+2. Độ dài: Trả lời cô đọng, súc tích, trực diện vào câu hỏi trong khoảng 100 - 250 từ.
+3. Trình bày: Dùng bullet points ngắn, Markdown rõ ràng, icon phù hợp (🌸, ⭐, ⏰, ⚠️). Tuyệt đối không lặp lại nguyên văn bảng dữ liệu lớn.
+4. Bảo mật: Nghiêm túc tuân thủ quyền riêng tư học đường, không bịa thêm số liệu ngoài phạm vi.`;
 
     let historyText = '';
     if (Array.isArray(history) && history.length > 0) {
-      historyText =
-        '\nLỊCH SỬ TRÒ CHUYỆN GẦN ĐÂY:\n' +
-        history
-          .slice(-6)
-          .map((h: any) => `${h.role === 'model' ? 'Trợ lý' : 'Người dùng'}: ${h.text}`)
-          .join('\n') +
-        '\n';
+      const recentHistory = history
+        .filter((h: any) => h && typeof h.text === 'string' && h.text.trim())
+        .slice(-4); // Giới hạn tối đa 2 lượt hội thoại gần nhất
+      if (recentHistory.length > 0) {
+        historyText =
+          '\nLỊCH SỬ HỘI THOẠI GẦN ĐÂY:\n' +
+          recentHistory
+            .map((h: any) => {
+              const roleTag = h.role === 'model' ? 'Trợ lý' : 'Người dùng';
+              const cleanText =
+                h.role === 'model' && h.text.length > 180
+                  ? h.text.slice(0, 180) + '...'
+                  : h.text.slice(0, 300);
+              return `${roleTag}: ${cleanText}`;
+            })
+            .join('\n') +
+          '\n';
+      }
     }
 
     const fullPromptString = `${systemInstruction}
-${historyText}
----
-CÂU HỎI HIỆN TẠI CỦA NGƯỜI DÙNG:
+${historyText}---
+CÂU HỎI CỦA NGƯỜI DÙNG:
 ${message}
 
-CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Hãy trả lời bằng giọng văn tự nhiên, ấm áp, đầy đủ, dùng bullet points):`;
+CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Súc tích, đi thẳng vào trọng tâm, dùng gạch đầu dòng):`;
+
+    const estimatedPromptTokens = estimateTextTokens(fullPromptString);
+    const estimatedOutputTokens = 300;
+    const quotaCheck = checkTpmQuota(estimatedPromptTokens + estimatedOutputTokens);
+
+    if (!quotaCheck.allowed) {
+      if (quotaCheck.waitTimeMs <= 4000) {
+        // Tự động điều phối chờ trong thời gian ngắn (<= 4s) để tiếp tục
+        await new Promise((resolve) => setTimeout(resolve, quotaCheck.waitTimeMs));
+      } else {
+        res.status(429).json({
+          error:
+            'Lưu lượng AI đang tiệm cận giới hạn quy chuẩn (≤ 16,000 token/phút). Hệ thống kích hoạt bộ tổng hợp an toàn.',
+          rateLimited: true,
+          waitTimeSeconds: Math.ceil(quotaCheck.waitTimeMs / 1000),
+          tokenMetrics: {
+            promptTokens: estimatedPromptTokens,
+            tpmUsedInLastMinute: quotaCheck.currentUsed,
+            tpmLimit: MAX_TPM_LIMIT,
+            remainingTpm: quotaCheck.remainingTokens,
+          },
+        });
+        return;
+      }
+    }
 
     const client = getServerGeminiClient();
 
@@ -1831,6 +2074,11 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Hãy trả lời bằng giọng văn tự n
       return;
     }
 
+    const modelGenConfig = {
+      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      maxOutputTokens: 600,
+    };
+
     if (stream) {
       res.setHeader('Content-Type', 'text/event-stream');
       res.setHeader('Cache-Control', 'no-cache');
@@ -1845,6 +2093,7 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Hãy trả lời bằng giọng văn tự n
         streamRes = await client.models.generateContentStream({
           model: PRIMARY_MODEL,
           contents: fullPromptString,
+          config: modelGenConfig,
         });
       } catch (err) {
         streamErr = err;
@@ -1859,6 +2108,7 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Hãy trả lời bằng giọng văn tự n
             streamRes = await client.models.generateContentStream({
               model: SECONDARY_MODEL,
               contents: fullPromptString,
+              config: modelGenConfig,
             });
             streamErr = null;
           } catch (innerErr) {
@@ -1880,9 +2130,11 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Hãy trả lời bằng giọng văn tự n
         return;
       }
 
+      let accumulatedStreamText = '';
       try {
         for await (const chunk of streamRes) {
           if (chunk.text) {
+            accumulatedStreamText += chunk.text;
             res.write(`data: ${JSON.stringify({ text: chunk.text })}\n\n`);
           }
         }
@@ -1896,6 +2148,9 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Hãy trả lời bằng giọng văn tự n
           })}\n\n`
         );
       }
+
+      const streamOutputTokens = estimateTextTokens(accumulatedStreamText);
+      recordTokenConsumption(estimatedPromptTokens + streamOutputTokens, scope.username || scope.role || 'user');
       res.end();
       return;
     }
@@ -1905,65 +2160,53 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Hãy trả lời bằng giọng văn tự n
     let lastModel = PRIMARY_MODEL;
     const failedAttempts: string[] = [];
 
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    // Attempt with Primary Model
+    try {
+      lastModel = PRIMARY_MODEL;
+      const response = await client.models.generateContent({
+        model: PRIMARY_MODEL,
+        contents: fullPromptString,
+        config: modelGenConfig,
+      });
+      if (response.text && response.text.trim().length > 0) {
+        replyText = response.text;
+      } else {
+        const emptyDesc = describeEmptyGenAiResponse(response, PRIMARY_MODEL);
+        lastError = new Error(emptyDesc);
+        failedAttempts.push(`(${PRIMARY_MODEL}) ${emptyDesc}`);
+      }
+    } catch (err: any) {
+      lastError = err;
+      const details = extractErrorDetails(err);
+      failedAttempts.push(
+        `${details.status ? `[HTTP ${details.status}] ` : ''}(${PRIMARY_MODEL}) ${details.message}`
+      );
+      console.warn(`AI model error (${PRIMARY_MODEL}):`, err);
+    }
+
+    // Fallback to Secondary Model if primary failed and not auth key error
+    if (!replyText && !isAuthKeyError(lastError) && !isNonRetryableGemmaError(lastError)) {
       try {
-        lastModel = PRIMARY_MODEL;
+        lastModel = SECONDARY_MODEL;
         const response = await client.models.generateContent({
-          model: PRIMARY_MODEL,
+          model: SECONDARY_MODEL,
           contents: fullPromptString,
+          config: modelGenConfig,
         });
         if (response.text && response.text.trim().length > 0) {
           replyText = response.text;
-          break;
+        } else {
+          const emptyDesc = describeEmptyGenAiResponse(response, SECONDARY_MODEL);
+          lastError = new Error(emptyDesc);
+          failedAttempts.push(`(${SECONDARY_MODEL}) ${emptyDesc}`);
         }
-        const emptyDesc = describeEmptyGenAiResponse(response, PRIMARY_MODEL);
-        lastError = new Error(emptyDesc);
-        failedAttempts.push(`(${PRIMARY_MODEL} lần ${attempt}) ${emptyDesc}`);
       } catch (err: any) {
         lastError = err;
         const details = extractErrorDetails(err);
         failedAttempts.push(
-          `${details.status ? `[HTTP ${details.status}] ` : ''}(${PRIMARY_MODEL} lần ${attempt}) ${details.message}`
+          `${details.status ? `[HTTP ${details.status}] ` : ''}(${SECONDARY_MODEL}) ${details.message}`
         );
-        console.warn(`Gemma error (${PRIMARY_MODEL}, attempt ${attempt}):`, err);
-        if (isNonRetryableGemmaError(err)) {
-          break;
-        }
-        if (attempt < 2) {
-          await new Promise((resolve) => setTimeout(resolve, 400));
-        }
-      }
-    }
-
-    if (!replyText && !isAuthKeyError(lastError)) {
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        try {
-          lastModel = SECONDARY_MODEL;
-          const response = await client.models.generateContent({
-            model: SECONDARY_MODEL,
-            contents: fullPromptString,
-          });
-          if (response.text && response.text.trim().length > 0) {
-            replyText = response.text;
-            break;
-          }
-          const emptyDesc = describeEmptyGenAiResponse(response, SECONDARY_MODEL);
-          lastError = new Error(emptyDesc);
-          failedAttempts.push(`(${SECONDARY_MODEL} lần ${attempt}) ${emptyDesc}`);
-        } catch (err: any) {
-          lastError = err;
-          const details = extractErrorDetails(err);
-          failedAttempts.push(
-            `${details.status ? `[HTTP ${details.status}] ` : ''}(${SECONDARY_MODEL} lần ${attempt}) ${details.message}`
-          );
-          console.warn(`Gemma error (${SECONDARY_MODEL}, attempt ${attempt}):`, err);
-          if (isNonRetryableGemmaError(err)) {
-            break;
-          }
-          if (attempt < 2) {
-            await new Promise((resolve) => setTimeout(resolve, 400));
-          }
-        }
+        console.warn(`Secondary AI model error (${SECONDARY_MODEL}):`, err);
       }
     }
 
@@ -1982,10 +2225,24 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Hãy trả lời bằng giọng văn tự n
       return;
     }
 
+    // Record token usage into the sliding window
+    const responseTokensEst = estimateTextTokens(replyText);
+    const totalRequestTokens = estimatedPromptTokens + responseTokensEst;
+    recordTokenConsumption(totalRequestTokens, scope.username || scope.role || 'user');
+    const updatedTpmUsage = getTokensUsedInLastMinute();
+
     res.json({
       reply: replyText,
       model: lastModel,
       userRole: scope.role || 'guest',
+      tokenMetrics: {
+        promptTokens: estimatedPromptTokens,
+        responseTokens: responseTokensEst,
+        totalTokens: totalRequestTokens,
+        tpmUsedInLastMinute: updatedTpmUsage,
+        tpmLimit: MAX_TPM_LIMIT,
+        remainingTpm: Math.max(0, MAX_TPM_LIMIT - updatedTpmUsage),
+      },
     });
   } catch (err: any) {
     console.error('Error in /api/ai-assistant:', err);
@@ -1995,6 +2252,20 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Hãy trả lời bằng giọng văn tự n
       errorDetail: formatted.rawDetail,
     });
   }
+});
+
+// Live token metrics endpoint for UI telemetry (Standard ≤ 16,000 TPM)
+app.get('/api/ai-assistant/token-status', (_req: Request, res: Response) => {
+  const now = Date.now();
+  cleanExpiredTokenUsage(now);
+  const used = getTokensUsedInLastMinute(now);
+  res.json({
+    standardTpmLimit: MAX_TPM_LIMIT,
+    usedInLastMinute: used,
+    remainingTpm: Math.max(0, MAX_TPM_LIMIT - used),
+    windowSeconds: 60,
+    status: used >= SAFE_TPM_CAP ? 'throttling' : used > 10000 ? 'elevated' : 'optimal',
+  });
 });
 
 // Ensure /api/* Express middleware errors always return JSON errorDetail

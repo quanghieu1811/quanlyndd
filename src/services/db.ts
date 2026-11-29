@@ -13,6 +13,7 @@ import {
   orderBy,
   onSnapshot,
   writeBatch,
+  runTransaction,
 } from 'firebase/firestore';
 import { db, auth, ADMIN_EMAIL, ADMIN_EMAILS } from '../firebase/config.ts';
 import {
@@ -2643,7 +2644,11 @@ export function subscribeStudentConfessions(
           id: d.id,
         });
       });
-      list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      list.sort((a, b) => {
+        const tb = new Date(b.createdAt).getTime() || 0;
+        const ta = new Date(a.createdAt).getTime() || 0;
+        return tb - ta;
+      });
       callback(list);
     },
     (err) => {
@@ -2661,29 +2666,51 @@ export async function addStudentConfession(
   data: Omit<StudentConfession, 'id' | 'likesCount' | 'createdAt'>
 ): Promise<string> {
   const now = new Date().toISOString();
-  const classId = data.classId || '8A1';
+  const classId = (data.classId || '8A1').trim();
+  const cleanTitle = (data.title || '').trim().slice(0, 150);
+  const cleanContent = (data.content || '').trim().slice(0, 3000);
+
+  if (!cleanTitle || !cleanContent) {
+    throw new Error('Vui lòng nhập đầy đủ tiêu đề và nội dung tâm sự.');
+  }
+
+  // Firestore does not allow `undefined` property values in addDoc payloads
   const payload: Omit<StudentConfession, 'id'> = {
-    ...data,
     classId,
+    title: cleanTitle,
+    content: cleanContent,
+    authorType: data.authorType === 'named' ? 'named' : 'anonymous',
+    mood: data.mood || '💖 Biết ơn & Yêu thương',
+    visibility: data.visibility === 'private_teacher' ? 'private_teacher' : 'public',
     likesCount: 0,
     likedByIps: [],
     createdAt: now,
   };
+
+  if (payload.authorType === 'named' && data.authorName && data.authorName.trim()) {
+    payload.authorName = data.authorName.trim().slice(0, 120);
+    if (typeof data.group === 'number' && !Number.isNaN(data.group)) {
+      payload.group = data.group;
+    }
+  }
+
   const docRef = await addDoc(collection(db, STUDENT_CONFESSIONS_COLL), payload);
 
-  // Nếu là tâm sự gửi riêng Cô chủ nhiệm, chỉ thông báo duy nhất cho GVCN của lớp đó (loại trừ Admin)
-  if (data.visibility === 'private_teacher') {
+  // Nếu là tâm sự gửi riêng Cô chủ nhiệm, chỉ thông báo duy nhất cho GVCN của lớp đó (loại trừ Admin và GVCN lớp khác)
+  if (payload.visibility === 'private_teacher') {
     try {
-      const gvcnUsernames = ['gvcn'];
-      if (classId !== '8A1') {
-        gvcnUsernames.push(`GVCN${classId}`);
-      }
+      const gvcnUsernames = classId === '8A1' ? ['gvcn'] : [`GVCN${classId}`];
+      const rawNotifTitle = `💌 [TÂM TƯ KÍN GỬI GVCN - LỚP ${classId}] ${cleanTitle}`;
+      const notifTitle = rawNotifTitle.length > 280 ? `${rawNotifTitle.slice(0, 277)}...` : rawNotifTitle;
+
       await addDoc(collection(db, NOTIFICATIONS_COLL), {
         type: 'system',
         classId,
-        targetUsernames: gvcnUsernames, // CHỈ DUY NHẤT GVCN NHẬN ĐƯỢC
-        title: `💌 [TÂM TƯ KÍN GỬI GVCN - LỚP ${classId}] ${data.title}`,
-        message: `Học sinh (${data.authorType === 'named' ? data.authorName : 'Ẩn danh giấu tên'}) vừa gửi tâm sự riêng tới Cô chủ nhiệm lớp ${classId}. Cảm xúc: ${data.mood}.`,
+        targetUsernames: gvcnUsernames, // CHỈ DUY NHẤT GVCN LỚP ĐÓ NHẬN ĐƯỢC
+        title: notifTitle,
+        message: `Học sinh (${
+          payload.authorType === 'named' && payload.authorName ? payload.authorName : 'Ẩn danh giấu tên'
+        }) vừa gửi tâm sự riêng tới Cô chủ nhiệm lớp ${classId}. Cảm xúc: ${payload.mood}.`,
         createdAt: now,
         creatorUsername: 'anonymous_student',
         creatorName: `Học sinh ${classId}`,
@@ -2699,41 +2726,41 @@ export async function addStudentConfession(
 }
 
 /**
- * Thả tim / like tâm sự (công khai)
+ * Thả tim / like tâm sự (công khai) - dùng transaction để tránh ghi đè đồng thời
  */
 export async function likeStudentConfession(
   id: string,
   userKey: string
-): Promise<{ success: boolean; newLikes: number }> {
+): Promise<{ success: boolean; newLikes: number; liked: boolean }> {
   try {
     const docRef = doc(db, STUDENT_CONFESSIONS_COLL, id);
-    const snap = await getDoc(docRef);
-    if (!snap.exists()) {
-      return { success: false, newLikes: 0 };
-    }
-    const data = snap.data() as StudentConfession;
-    const likedBy = data.likedByIps || [];
-    const hasLiked = likedBy.includes(userKey);
+    const result = await runTransaction(db, async (transaction) => {
+      const snap = await transaction.get(docRef);
+      if (!snap.exists()) {
+        return { success: false, newLikes: 0, liked: false };
+      }
+      const data = snap.data() as StudentConfession;
+      const likedBy = Array.isArray(data.likedByIps) ? data.likedByIps : [];
+      const hasLiked = likedBy.includes(userKey);
 
-    let newLikedBy: string[];
-    let newLikes: number;
+      const newLikedBy = hasLiked
+        ? likedBy.filter((k) => k !== userKey)
+        : [...likedBy, userKey];
+      const currentCount = typeof data.likesCount === 'number' ? data.likesCount : likedBy.length;
+      const newLikes = hasLiked ? Math.max(0, currentCount - 1) : currentCount + 1;
 
-    if (hasLiked) {
-      newLikedBy = likedBy.filter((k) => k !== userKey);
-      newLikes = Math.max(0, (data.likesCount || 1) - 1);
-    } else {
-      newLikedBy = [...likedBy, userKey];
-      newLikes = (data.likesCount || 0) + 1;
-    }
+      transaction.update(docRef, {
+        likesCount: newLikes,
+        likedByIps: newLikedBy,
+      });
 
-    await updateDoc(docRef, {
-      likesCount: newLikes,
-      likedByIps: newLikedBy,
+      return { success: true, newLikes, liked: !hasLiked };
     });
-    return { success: true, newLikes };
+
+    return result;
   } catch (error) {
     console.error('Error liking confession:', error);
-    return { success: false, newLikes: 0 };
+    return { success: false, newLikes: 0, liked: false };
   }
 }
 
@@ -2744,14 +2771,16 @@ export async function replyToStudentConfession(
   id: string,
   replyText: string,
   teacherName: string,
-  teacherUsername?: string
+  _teacherUsername?: string
 ): Promise<boolean> {
+  const cleanReply = replyText.trim().slice(0, 2000);
+  if (!cleanReply) return false;
   try {
     const now = new Date().toISOString();
     await updateDoc(doc(db, STUDENT_CONFESSIONS_COLL, id), {
-      teacherReply: replyText.trim(),
+      teacherReply: cleanReply,
       teacherRepliedAt: now,
-      teacherRepliedBy: teacherName,
+      teacherRepliedBy: (teacherName || 'GVCN').trim().slice(0, 120),
     });
     return true;
   } catch (error) {
@@ -2761,7 +2790,7 @@ export async function replyToStudentConfession(
 }
 
 /**
- * Xóa một tâm sự (Admin & GVCN)
+ * Xóa một tâm sự (Admin cho bài công khai, GVCN lớp cho bài của lớp)
  */
 export async function deleteStudentConfession(id: string): Promise<boolean> {
   try {
