@@ -714,19 +714,6 @@ function MainContent() {
     return important || null;
   }, [notifications, dismissedBannerId, currentUser]);
 
-  if (authLoading || dataLoading) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4">
-        <div className="text-center space-y-3">
-          <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto" />
-          <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-            Đang tải toàn bộ dữ liệu hệ thống từ Firebase Firestore...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   if (activeTab === 'presentation_stage') {
     return (
       <PresentationStageView
@@ -1218,6 +1205,16 @@ function MainContent() {
           handleCloseNotifications();
         }}
       />
+      {(authLoading || dataLoading) && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none flex items-center gap-2 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md text-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs font-semibold shadow-md border border-slate-200/80 dark:border-slate-700/80"
+        >
+          <Loader2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
+          <span>Đang tải dữ liệu song song từ hệ thống...</span>
+        </div>
+      )}
       <OfflineIndicator />
       <CreateNotificationModal
         isOpen={isCreateNotifOpen}

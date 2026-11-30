@@ -100,9 +100,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.removeItem('auth_username');
       } catch {}
 
-      await initializeDatabase();
-      const accList = await getAccounts();
-      setAccounts(accList);
+      const [, accountsResult] = await Promise.allSettled([
+        initializeDatabase(),
+        getAccounts(),
+      ]);
+      if (accountsResult.status === 'fulfilled' && Array.isArray(accountsResult.value)) {
+        setAccounts(accountsResult.value);
+      }
     } catch (e) {
       console.error('Error in AuthProvider loadData:', e);
     } finally {

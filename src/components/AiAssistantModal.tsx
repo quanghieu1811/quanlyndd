@@ -268,7 +268,8 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
               msg.id === botMessageId ? { ...msg, text: streamedText } : msg
             )
           );
-        }
+        },
+        students
       );
 
       // Ensure full response is committed

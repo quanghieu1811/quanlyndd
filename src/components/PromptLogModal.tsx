@@ -161,7 +161,9 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
           role: 'gvcn',
           classId: selectedClassId,
         },
-        selectedClassId
+        selectedClassId,
+        undefined,
+        students
       );
       setGvcnResponse(reply);
       setTokenMetrics(getLastTokenMetrics());
@@ -199,7 +201,9 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
           studentName: activeStudentName,
           studentId: activeStudentId,
         },
-        selectedClassId
+        selectedClassId,
+        undefined,
+        students
       );
       setPhhsResponse(reply);
       setTokenMetrics(getLastTokenMetrics());

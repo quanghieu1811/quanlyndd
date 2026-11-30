@@ -10,6 +10,10 @@ import {
   getHiddenWeeksSet,
   isGlobalRankingHidden,
   MASK_STUDENT_NAME,
+  createStudentMaskingMap,
+  maskTextWithStudentAliases,
+  maskPayloadWithStudentAliases,
+  unmaskTextWithStudentAliases,
 } from '../utils/privacyMasking.ts';
 import { ACADEMIC_MONTHS } from '../utils/academicWeeks.ts';
 import { getInMemoryBearerToken } from '../utils/sessionTokenStore.ts';
@@ -1484,9 +1488,83 @@ export async function fetchAiLiveStatus(options?: {
   }
 }
 
+function collectMaskingSeedsFromContext(
+  students: Student[] | undefined,
+  contextData: any,
+  currentUser: UserAccount | null
+): {
+  seedStudents: Array<Pick<Student, 'id' | 'name' | 'stt'>>;
+  extraNames: Array<string | null | undefined>;
+} {
+  const seedStudents: Array<Pick<Student, 'id' | 'name' | 'stt'>> = [];
+  const extraNames: Array<string | null | undefined> = [];
+
+  if (Array.isArray(students)) {
+    for (const s of students) {
+      if (s?.name) {
+        seedStudents.push({ id: s.id, name: s.name, stt: s.stt });
+      }
+    }
+  }
+
+  if (currentUser?.studentName) {
+    extraNames.push(currentUser.studentName);
+  }
+
+  if (contextData && typeof contextData === 'object') {
+    if (contextData.studentInfo?.name) {
+      seedStudents.push({
+        id: contextData.studentInfo.id || 'student_info',
+        name: contextData.studentInfo.name,
+        stt: contextData.studentInfo.stt,
+      });
+    }
+    if (Array.isArray(contextData.studentSummaries)) {
+      for (const s of contextData.studentSummaries) {
+        if (s?.name) {
+          seedStudents.push({ id: s.id || s.name, name: s.name, stt: s.stt });
+        }
+      }
+    }
+    if (Array.isArray(contextData.groupSummary?.members)) {
+      for (const m of contextData.groupSummary.members) {
+        if (m?.name) {
+          seedStudents.push({ id: m.id || m.name, name: m.name, stt: m.stt });
+        }
+      }
+    }
+    if (Array.isArray(contextData.recentRecords)) {
+      for (const r of contextData.recentRecords) {
+        if (r?.studentName) {
+          seedStudents.push({ id: r.studentId || r.studentName, name: r.studentName });
+        }
+      }
+    }
+    if (Array.isArray(contextData.classSummary?.warningStudents)) {
+      for (const w of contextData.classSummary.warningStudents) {
+        if (w?.name) extraNames.push(w.name);
+      }
+    }
+    if (Array.isArray(contextData.classRankingSummary)) {
+      for (const item of contextData.classRankingSummary) {
+        if (item?.name) extraNames.push(item.name);
+      }
+    }
+    if (contextData.classInfo?.loptruong) {
+      extraNames.push(contextData.classInfo.loptruong);
+    }
+    if (contextData.classInfo?.loppho) {
+      extraNames.push(contextData.classInfo.loppho);
+    }
+  }
+
+  return { seedStudents, extraNames };
+}
+
 /**
  * Sends a query to the server-side AI assistant (/api/ai-assistant).
- * Uses multi-key failover without artificial token caps and captures live overload telemetry.
+ * Applies reversible Data Masking (tên thật -> mã giả HS01, HS02...) before calling the API
+ * and unmasks pseudonyms back to real names when the response arrives.
  */
 export async function sendAiAssistantMessage(
   message: string,
@@ -1494,7 +1572,8 @@ export async function sendAiAssistantMessage(
   contextData: any,
   currentUser: UserAccount | null,
   selectedClassId: string,
-  onChunk?: (streamedText: string) => void
+  onChunk?: (streamedText: string) => void,
+  students?: Student[]
 ): Promise<string> {
   const userScope: UserScopePayload = currentUser
     ? {
@@ -1517,6 +1596,17 @@ export async function sendAiAssistantMessage(
       text: h.text,
     }));
 
+  const { seedStudents, extraNames } = collectMaskingSeedsFromContext(
+    students,
+    contextData,
+    currentUser
+  );
+  const maskingMap = createStudentMaskingMap(seedStudents, extraNames);
+  const maskedMessage = maskTextWithStudentAliases(message, maskingMap);
+  const maskedHistory = maskPayloadWithStudentAliases(formattedHistory, maskingMap);
+  const maskedUserScope = maskPayloadWithStudentAliases(userScope, maskingMap);
+  const maskedContextData = maskPayloadWithStudentAliases(contextData, maskingMap);
+
   let response: Response;
   try {
     const bearerToken = getInMemoryBearerToken();
@@ -1531,10 +1621,11 @@ export async function sendAiAssistantMessage(
       method: 'POST',
       headers,
       body: JSON.stringify({
-        message,
-        history: formattedHistory,
-        userScope,
-        authorizedData: contextData,
+        message: maskedMessage,
+        history: maskedHistory,
+        userScope: maskedUserScope,
+        authorizedData: maskedContextData,
+        clientMasked: maskingMap.entries.length > 0,
       }),
     });
   } catch (networkErr: any) {
@@ -1599,7 +1690,8 @@ export async function sendAiAssistantMessage(
     if (result.liveStatus) {
       lastRecordedLiveStatus = result.liveStatus;
     }
-    return await streamTextInChunks(result.reply, onChunk);
+    const unmaskedReply = unmaskTextWithStudentAliases(result.reply, maskingMap);
+    return await streamTextInChunks(unmaskedReply, onChunk);
   }
 
   throw new Error(

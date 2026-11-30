@@ -2437,6 +2437,274 @@ Hãy phản hồi DUY NHẤT dưới dạng JSON thuần (không thêm markdown 
   }
 });
 
+interface ServerMaskEntry {
+  alias: string;
+  realName: string;
+  normalizedRealName: string;
+}
+
+function normalizeServerMaskText(input: string): string {
+  return input
+    .normalize('NFC')
+    .split('')
+    .map((ch) =>
+      ch
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'd')
+        .toLowerCase()
+    )
+    .join('');
+}
+
+function isServerMaskWordChar(ch: string | undefined): boolean {
+  if (!ch) return false;
+  return /[\p{L}\p{N}]/u.test(ch);
+}
+
+const SERVER_IGNORED_MASK_NAMES = new Set([
+  '',
+  'hoc sinh',
+  'con',
+  'an danh',
+  'khach',
+  'nha minh',
+  'phu huynh',
+  'phu huynh hoc sinh',
+]);
+
+const SERVER_SKIP_MASK_KEYS = new Set(['id', 'studentId', 'classId', 'role', 'type', 'category']);
+
+function formatServerStudentAlias(index: number): string {
+  const num = index + 1;
+  return `HS${num < 10 ? `0${num}` : String(num)}`;
+}
+
+function collectUsedAliasesFromValue(value: unknown, out: Set<string>): void {
+  if (typeof value === 'string') {
+    const matches = value.match(/(?<![\p{L}\p{N}])HS\d{2,}(?![\p{L}\p{N}])/giu);
+    if (matches) {
+      for (const m of matches) out.add(m.toUpperCase());
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectUsedAliasesFromValue(item, out);
+    return;
+  }
+  if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (!SERVER_SKIP_MASK_KEYS.has(k)) {
+        collectUsedAliasesFromValue(v, out);
+      }
+    }
+  }
+}
+
+function buildServerStudentMasking(
+  scope: UserScopePayload,
+  prunedData: AuthorizedDataContext,
+  clientMasked: boolean
+): {
+  promptEntries: ServerMaskEntry[];
+  realToAlias: Map<string, string>;
+  serverUnmaskMap: Map<string, string>;
+} {
+  const realToAlias = new Map<string, string>();
+  const aliasToRealForPrompt = new Map<string, string>();
+  const serverUnmaskMap = new Map<string, string>();
+  const usedAliases = new Set<string>();
+
+  collectUsedAliasesFromValue(prunedData, usedAliases);
+
+  const isAliasFormat = (val?: string | null) => Boolean(val && /^HS\d{2,}$/i.test(val.trim()));
+
+  // If client already masked studentInfo or recentRecords with HSxx, reuse that exact alias for scope.studentName
+  if (scope.studentName && !isAliasFormat(scope.studentName)) {
+    const cleanScopeName = scope.studentName.trim().replace(/\s+/g, ' ');
+    let matchedClientAlias: string | undefined;
+
+    if (isAliasFormat(prunedData.studentInfo?.name)) {
+      matchedClientAlias = prunedData.studentInfo!.name.trim().toUpperCase();
+    } else if (Array.isArray(prunedData.recentRecords)) {
+      const recMatch = prunedData.recentRecords.find(
+        (r) =>
+          (scope.studentId && r?.studentId === scope.studentId && isAliasFormat(r?.studentName)) ||
+          isAliasFormat(r?.studentName)
+      );
+      if (recMatch?.studentName) {
+        matchedClientAlias = recMatch.studentName.trim().toUpperCase();
+      }
+    }
+
+    if (matchedClientAlias && cleanScopeName) {
+      realToAlias.set(cleanScopeName.toLowerCase(), matchedClientAlias);
+      aliasToRealForPrompt.set(matchedClientAlias, cleanScopeName);
+      usedAliases.add(matchedClientAlias);
+      if (!clientMasked) {
+        serverUnmaskMap.set(matchedClientAlias, cleanScopeName);
+      }
+    }
+  }
+
+  const candidates: string[] = [];
+  const seenLower = new Set<string>();
+  const pushName = (raw?: string | null) => {
+    const clean = (raw || '').trim().replace(/\s+/g, ' ');
+    if (!clean || clean.length < 2 || isAliasFormat(clean)) return;
+    const norm = normalizeServerMaskText(clean).trim();
+    if (SERVER_IGNORED_MASK_NAMES.has(norm)) return;
+    const lower = clean.toLowerCase();
+    if (!seenLower.has(lower)) {
+      seenLower.add(lower);
+      candidates.push(clean);
+    }
+  };
+
+  pushName(scope.studentName);
+  pushName(prunedData.studentInfo?.name);
+  if (Array.isArray(prunedData.studentSummaries)) {
+    for (const s of prunedData.studentSummaries) pushName(s?.name);
+  }
+  if (Array.isArray(prunedData.groupSummary?.members)) {
+    for (const m of prunedData.groupSummary.members) pushName(m?.name);
+  }
+  if (Array.isArray(prunedData.recentRecords)) {
+    for (const r of prunedData.recentRecords) pushName(r?.studentName);
+  }
+  if (Array.isArray(prunedData.classSummary?.warningStudents)) {
+    for (const w of prunedData.classSummary.warningStudents) pushName(w?.name);
+  }
+  if (Array.isArray(prunedData.classRankingSummary)) {
+    for (const item of prunedData.classRankingSummary) pushName(item?.name);
+  }
+  pushName((prunedData.classInfo as any)?.loptruong);
+  pushName((prunedData.classInfo as any)?.loppho);
+
+  let nextIdx = 0;
+  const allocateAlias = (): string => {
+    while (true) {
+      const candidate = formatServerStudentAlias(nextIdx);
+      nextIdx += 1;
+      if (!usedAliases.has(candidate)) {
+        usedAliases.add(candidate);
+        return candidate;
+      }
+    }
+  };
+
+  for (const realName of candidates) {
+    const lower = realName.toLowerCase();
+    if (realToAlias.has(lower)) continue;
+    const alias = allocateAlias();
+    realToAlias.set(lower, alias);
+    aliasToRealForPrompt.set(alias, realName);
+    serverUnmaskMap.set(alias, realName);
+  }
+
+  const promptEntries: ServerMaskEntry[] = Array.from(aliasToRealForPrompt.entries())
+    .map(([alias, realName]) => ({
+      alias,
+      realName,
+      normalizedRealName: normalizeServerMaskText(realName),
+    }))
+    .sort((a, b) => b.realName.length - a.realName.length);
+
+  return { promptEntries, realToAlias, serverUnmaskMap };
+}
+
+function maskServerText(text: string, entries: ServerMaskEntry[]): string {
+  if (!text || entries.length === 0) return text;
+  let result = text.normalize('NFC');
+
+  for (const entry of entries) {
+    const targetNorm = entry.normalizedRealName;
+    if (!targetNorm) continue;
+
+    const chars = Array.from(result);
+    const fullNorm = chars.map((ch) => normalizeServerMaskText(ch)).join('');
+
+    if (fullNorm.length === chars.length) {
+      let searchFrom = 0;
+      const reps: Array<{ start: number; end: number }> = [];
+      while (searchFrom <= fullNorm.length - targetNorm.length) {
+        const idx = fullNorm.indexOf(targetNorm, searchFrom);
+        if (idx === -1) break;
+        const endIdx = idx + targetNorm.length;
+        const prevCh = idx > 0 ? chars[idx - 1] : undefined;
+        const nextCh = endIdx < chars.length ? chars[endIdx] : undefined;
+        if (!isServerMaskWordChar(prevCh) && !isServerMaskWordChar(nextCh)) {
+          reps.push({ start: idx, end: endIdx });
+          searchFrom = endIdx;
+        } else {
+          searchFrom = idx + 1;
+        }
+      }
+      if (reps.length > 0) {
+        let rebuilt = '';
+        let cursor = 0;
+        for (const r of reps) {
+          rebuilt += chars.slice(cursor, r.start).join('') + entry.alias;
+          cursor = r.end;
+        }
+        rebuilt += chars.slice(cursor).join('');
+        result = rebuilt;
+      }
+    } else {
+      const escaped = entry.realName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const rx = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu');
+      result = result.replace(rx, entry.alias);
+    }
+  }
+
+  return result;
+}
+
+function maskServerPayload<T>(
+  payload: T,
+  entries: ServerMaskEntry[],
+  realToAlias: Map<string, string>
+): T {
+  if (payload === null || payload === undefined || entries.length === 0) {
+    return payload;
+  }
+  if (typeof payload === 'string') {
+    return maskServerText(payload, entries) as unknown as T;
+  }
+  if (Array.isArray(payload)) {
+    return payload.map((item) => maskServerPayload(item, entries, realToAlias)) as unknown as T;
+  }
+  if (typeof payload === 'object') {
+    const out: Record<string, any> = {};
+    for (const [key, value] of Object.entries(payload as Record<string, any>)) {
+      if (SERVER_SKIP_MASK_KEYS.has(key)) {
+        out[key] = value;
+      } else if (key === 'username' && typeof value === 'string') {
+        const rawRole = (payload as Record<string, any>).role;
+        const linkedName = (payload as Record<string, any>).studentName;
+        if (rawRole === 'phhs' && typeof linkedName === 'string') {
+          const alias = realToAlias.get(linkedName.trim().toLowerCase());
+          out[key] = alias ? `PHHS_${alias}` : value;
+        } else {
+          out[key] = value;
+        }
+      } else {
+        out[key] = maskServerPayload(value, entries, realToAlias);
+      }
+    }
+    return out as T;
+  }
+  return payload;
+}
+
+function unmaskServerText(text: string, serverUnmaskMap: Map<string, string>): string {
+  if (!text || serverUnmaskMap.size === 0) return text;
+  return text.replace(/(?<![\p{L}\p{N}])(HS\d{2,})(?![\p{L}\p{N}])/giu, (match) => {
+    return serverUnmaskMap.get(match.toUpperCase()) || match;
+  });
+}
+
 // AI Assistant endpoint registered at module level so Vercel serverless function can access it
 app.post('/api/ai-assistant', async (req: Request, res: Response) => {
   const startedAt = Date.now();
@@ -2444,7 +2712,7 @@ app.post('/api/ai-assistant', async (req: Request, res: Response) => {
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
-    const { message, history, authorizedData, stream = false } = body;
+    const { message, history, authorizedData, stream = false, clientMasked = false } = body;
 
     if (!message || typeof message !== 'string') {
       res.status(400).json({ error: 'Nội dung câu hỏi không hợp lệ.' });
@@ -2474,26 +2742,39 @@ app.post('/api/ai-assistant', async (req: Request, res: Response) => {
     const safeData = enforceDataIsolation(scope, authorizedData);
     const prunedData = pruneContextForQuery(message, scope, safeData);
 
+    // Server-side Data Masking: ẩn danh mọi tên thật còn lại (kể cả trong verifiedSession) thành HS01, HS02... trước khi gọi Gemini
+    const { promptEntries, realToAlias, serverUnmaskMap } = buildServerStudentMasking(
+      scope,
+      prunedData,
+      Boolean(clientMasked)
+    );
+    const maskedScope = maskServerPayload(scope, promptEntries, realToAlias);
+    const maskedPrunedData = maskServerPayload(prunedData, promptEntries, realToAlias);
+    const maskedPromptMessage = maskServerText(message, promptEntries);
+    const maskedPromptHistory = Array.isArray(history)
+      ? maskServerPayload(history, promptEntries, realToAlias)
+      : history;
+
     let roleDescription = 'Khách tham quan (Chưa đăng nhập)';
     let permissionScopeText =
       'Người dùng chưa đăng nhập. Chỉ được cung cấp thông tin nội quy chung, cẩm nang nề nếp, cơ chế tính điểm thưởng/phạt, và hướng dẫn sử dụng web. TUYỆT ĐỐI KHÔNG cung cấp điểm số hay thông tin cá nhân của bất kỳ học sinh nào; nếu được hỏi hãy nhắc người dùng đăng nhập tài khoản.';
 
-    if (scope.role === 'admin') {
-      roleDescription = `Quản trị viên & Phụ trách CNTT (${scope.displayName || scope.username})`;
+    if (maskedScope.role === 'admin') {
+      roleDescription = `Quản trị viên & Phụ trách CNTT (${maskedScope.displayName || maskedScope.username})`;
       permissionScopeText =
         'Quản trị viên có toàn quyền quản lý toàn trường, tất cả các lớp, tất cả học sinh, quy chế và báo cáo vi phạm/khen thưởng.';
-    } else if (scope.role === 'gvcn') {
-      roleDescription = `Giáo viên chủ nhiệm (${scope.displayName || scope.username}) - ${scope.classId || 'Lớp'}`;
-      permissionScopeText = `Giáo viên chủ nhiệm phụ trách lớp ${scope.classId || ''}. Có quyền tra cứu toàn bộ danh sách học sinh, 4 tổ, các bản ghi điểm cộng/trừ, bảng xếp hạng và các đơn từ của lớp mình.`;
-    } else if (scope.role === 'loptruong' || scope.role === 'loppho') {
-      roleDescription = `Ban cán sự lớp (${scope.displayName || scope.username}) - ${scope.classId || 'Lớp'}`;
-      permissionScopeText = `Ban cán sự lớp ${scope.classId || ''}. Có quyền xem tình hình thi đua, điểm số các tổ, các bạn trong lớp và nội quy lớp học.`;
-    } else if (scope.role?.startsWith('to')) {
-      roleDescription = `Tổ trưởng Tổ ${scope.assignedGroup || ''} (${scope.displayName || scope.username})`;
-      permissionScopeText = `Tổ trưởng phụ trách Tổ ${scope.assignedGroup || ''} lớp ${scope.classId || ''}. Có quyền xem chi tiết điểm cộng/trừ của các thành viên trong tổ mình và bảng xếp hạng chung của lớp.`;
-    } else if (scope.role === 'phhs') {
-      roleDescription = `Phụ huynh học sinh (${scope.displayName || scope.username}) - Con: ${scope.studentName || 'Học sinh'} (Lớp ${scope.classId || ''})`;
-      permissionScopeText = `QUYỀN RIÊNG TƯ TUYỆT ĐỐI: Đây là Phụ huynh của em "${scope.studentName || ''}" (ID: ${scope.studentId || ''}). PHỤ HUYNH CHỈ ĐƯỢC XEM DỮ LIỆU ĐIỂM, LỖI VI PHẠM, THƯỞNG VÀ XẾP HẠNG CỦA CON MÌNH (${scope.studentName}). TUYỆT ĐỐI KHÔNG tiết lộ điểm số hay lỗi vi phạm của bất kỳ học sinh nào khác. Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì lý do bảo mật và bảo vệ quyền riêng tư học đường.`;
+    } else if (maskedScope.role === 'gvcn') {
+      roleDescription = `Giáo viên chủ nhiệm (${maskedScope.displayName || maskedScope.username}) - ${maskedScope.classId || 'Lớp'}`;
+      permissionScopeText = `Giáo viên chủ nhiệm phụ trách lớp ${maskedScope.classId || ''}. Có quyền tra cứu toàn bộ danh sách học sinh, 4 tổ, các bản ghi điểm cộng/trừ, bảng xếp hạng và các đơn từ của lớp mình.`;
+    } else if (maskedScope.role === 'loptruong' || maskedScope.role === 'loppho') {
+      roleDescription = `Ban cán sự lớp (${maskedScope.displayName || maskedScope.username}) - ${maskedScope.classId || 'Lớp'}`;
+      permissionScopeText = `Ban cán sự lớp ${maskedScope.classId || ''}. Có quyền xem tình hình thi đua, điểm số các tổ, các bạn trong lớp và nội quy lớp học.`;
+    } else if (maskedScope.role?.startsWith('to')) {
+      roleDescription = `Tổ trưởng Tổ ${maskedScope.assignedGroup || ''} (${maskedScope.displayName || maskedScope.username})`;
+      permissionScopeText = `Tổ trưởng phụ trách Tổ ${maskedScope.assignedGroup || ''} lớp ${maskedScope.classId || ''}. Có quyền xem chi tiết điểm cộng/trừ của các thành viên trong tổ mình và bảng xếp hạng chung của lớp.`;
+    } else if (maskedScope.role === 'phhs') {
+      roleDescription = `Phụ huynh học sinh (${maskedScope.displayName || maskedScope.username}) - Con: ${maskedScope.studentName || 'Học sinh'} (Lớp ${maskedScope.classId || ''})`;
+      permissionScopeText = `QUYỀN RIÊNG TƯ TUYỆT ĐỐI: Đây là Phụ huynh của em "${maskedScope.studentName || ''}" (ID: ${maskedScope.studentId || ''}). PHỤ HUYNH CHỈ ĐƯỢC XEM DỮ LIỆU ĐIỂM, LỖI VI PHẠM, THƯỞNG VÀ XẾP HẠNG CỦA CON MÌNH (${maskedScope.studentName}). TUYỆT ĐỐI KHÔNG tiết lộ điểm số hay lỗi vi phạm của bất kỳ học sinh nào khác. Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì lý do bảo mật và bảo vệ quyền riêng tư học đường.`;
     }
 
     const hiddenWeeksNote =
@@ -2507,7 +2788,7 @@ app.post('/api/ai-assistant', async (req: Request, res: Response) => {
       ? `\n- CHÚ Ý BẢO MẬT: Dữ liệu Tuần ${safeData.schoolInfo?.currentWeek || ''} hiện đang tạm ẩn, không được trả lời hay suy đoán điểm tuần này.`
       : '';
 
-    const compactContextText = formatCompactContext(prunedData, scope);
+    const compactContextText = formatCompactContext(maskedPrunedData, maskedScope);
 
     const systemInstruction = `Bạn là Trợ lý AI Nền nếp Học đường Trường THCS Nguyễn Đăng Đạo.
 - Người dùng: ${roleDescription}
@@ -2520,11 +2801,12 @@ NGUYÊN TẮC TRẢ LỜI:
 1. Giọng điệu: Tự nhiên, ân cần, đồng hành, tích cực giáo dục (xưng Tớ/Mình/Trợ lý; gọi Phụ huynh/Thầy Cô/Em).
 2. Độ dài: Trả lời rõ ràng, súc tích, trực diện vào câu hỏi (khoảng 100 - 300 từ, có thể chi tiết hơn nếu người dùng yêu cầu liệt kê đầy đủ).
 3. Trình bày: Dùng bullet points ngắn, Markdown rõ ràng, icon phù hợp (🌸, ⭐, ⏰, ⚠️).
-4. Bảo mật: Nghiêm túc tuân thủ quyền riêng tư học đường, không bịa thêm số liệu ngoài phạm vi.`;
+4. Bảo mật: Nghiêm túc tuân thủ quyền riêng tư học đường, không bịa thêm số liệu ngoài phạm vi.
+5. Ẩn danh dữ liệu (Data Masking): Giữ nguyên chính xác các mã định danh học sinh dạng HS01, HS02... xuất hiện trong dữ liệu và câu hỏi (không tự ý đổi định dạng mã).`;
 
     let historyText = '';
-    if (Array.isArray(history) && history.length > 0) {
-      const recentHistory = history
+    if (Array.isArray(maskedPromptHistory) && maskedPromptHistory.length > 0) {
+      const recentHistory = maskedPromptHistory
         .filter((h: any) => h && typeof h.text === 'string' && h.text.trim())
         .slice(-6);
       if (recentHistory.length > 0) {
@@ -2547,7 +2829,7 @@ NGUYÊN TẮC TRẢ LỜI:
     const fullPromptString = `${systemInstruction}
 ${historyText}---
 CÂU HỎI CỦA NGƯỜI DÙNG:
-${message}
+${maskedPromptMessage}
 
 CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Rõ ràng, trọng tâm, dùng gạch đầu dòng):`;
 
@@ -2670,17 +2952,42 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Rõ ràng, trọng tâm, dùng gạch đầ
       }
 
       let accumulatedStreamText = '';
+      let streamPendingBuffer = '';
       let streamUsageTokens = 0;
       try {
         for await (const chunk of streamRes) {
           if (chunk.text) {
             accumulatedStreamText += chunk.text;
-            res.write(`data: ${JSON.stringify({ text: chunk.text })}\n\n`);
+            if (serverUnmaskMap.size > 0) {
+              streamPendingBuffer += chunk.text;
+              const trailingAliasMatch = streamPendingBuffer.match(/(?:H|HS\d*)$/i);
+              const safeCut = trailingAliasMatch
+                ? streamPendingBuffer.length - trailingAliasMatch[0].length
+                : streamPendingBuffer.length;
+              if (safeCut > 0) {
+                const readyText = unmaskServerText(
+                  streamPendingBuffer.slice(0, safeCut),
+                  serverUnmaskMap
+                );
+                streamPendingBuffer = streamPendingBuffer.slice(safeCut);
+                res.write(`data: ${JSON.stringify({ text: readyText })}\n\n`);
+              }
+            } else {
+              res.write(`data: ${JSON.stringify({ text: chunk.text })}\n\n`);
+            }
           }
           const chunkMetaTokens = (chunk as any)?.usageMetadata?.totalTokenCount;
           if (typeof chunkMetaTokens === 'number' && chunkMetaTokens > 0) {
             streamUsageTokens = chunkMetaTokens;
           }
+        }
+        if (streamPendingBuffer) {
+          res.write(
+            `data: ${JSON.stringify({
+              text: unmaskServerText(streamPendingBuffer, serverUnmaskMap),
+            })}\n\n`
+          );
+          streamPendingBuffer = '';
         }
         markKeySuccess(activeKeyEntry.key);
       } catch (chunkErr) {
@@ -2820,7 +3127,8 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Rõ ràng, trọng tâm, dùng gạch đầ
       return;
     }
 
-    const responseTokensEst = estimateTextTokens(replyText);
+    const finalReplyText = unmaskServerText(replyText, serverUnmaskMap);
+    const responseTokensEst = estimateTextTokens(finalReplyText);
     const totalRequestTokens =
       totalTokensFromMeta > 0 ? totalTokensFromMeta : estimatedPromptTokens + responseTokensEst;
 
@@ -2836,7 +3144,7 @@ CÂU TRẢ LỜI CỦA TRỢ LÝ AI (Rõ ràng, trọng tâm, dùng gạch đầ
     const liveStatus = getAiLiveStatusSnapshot();
 
     res.json({
-      reply: replyText,
+      reply: finalReplyText,
       model: lastModel,
       userRole: scope.role || 'guest',
       failoverUsed,
