@@ -154,6 +154,30 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
 
   if (!isOpen || !student) return null;
 
+  if (!currentUser) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-100 dark:border-slate-800 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Vui Lòng Đăng Nhập Để Xem Chi Tiết</h3>
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            Chế độ Khách chỉ xem được bảng điểm tổng hợp theo tổ và lớp, không được phép xem chi tiết từng học sinh. Vui lòng đăng nhập tài khoản Phụ huynh hoặc Quản lý để tiếp tục.
+          </p>
+          <div className="pt-2">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (isRestrictedPhhs) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
@@ -185,7 +209,7 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/60">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-blue-600 text-white font-black flex items-center justify-center text-base shadow-md shadow-blue-500/20">
-              {effectiveHideScores ? '??' : student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
+              {effectiveHideScores ? 'HS' : student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">

@@ -63,6 +63,7 @@ import {
 } from 'lucide-react';
 
 import { SchoolClass } from '../types.ts';
+import { MASK_STUDENT_NAME } from '../utils/privacyMasking.ts';
 
 interface MailboxViewProps {
   currentWeek: number;
@@ -99,6 +100,7 @@ export const MailboxView: React.FC<MailboxViewProps> = ({
   const shouldHideScores = Boolean(systemConfig?.hideRankingScores && !isTeacherOrAdmin);
   const isPhhs = currentUser?.role === 'phhs';
   const isReportHiddenForUser = (report: ScoreReport) => {
+    if (!currentUser) return true;
     if (isTeacherOrAdmin) return false;
     if (shouldHideScores) return true;
     if (selectedClass?.hiddenWeeks2_1?.includes(report.week)) return true;
@@ -753,7 +755,7 @@ export const MailboxView: React.FC<MailboxViewProps> = ({
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-black text-sm text-slate-800 dark:text-slate-100">
-                          {hideThisReport ? 'Học sinh Bảo mật' : report.studentName}
+                          {hideThisReport ? MASK_STUDENT_NAME : report.studentName}
                         </span>
                         <span className="px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 font-black text-[11px] border border-blue-200 dark:border-blue-900">
                           Tổ {report.group}

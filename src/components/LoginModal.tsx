@@ -722,7 +722,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               className="text-xs text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
             >
               <Eye className="w-3.5 h-3.5" />
-              Tiếp tục xem ở Chế độ Khách (Chỉ xem dữ liệu)
+              Tiếp tục xem ở Chế độ Khách (Bảng điểm Tổ &amp; Lớp)
             </button>
           </div>
         )}

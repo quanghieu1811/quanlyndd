@@ -48,6 +48,7 @@ interface MonthlyRankingViewProps {
   onOpenRules: () => void;
   onNavigateToWeekRanking: () => void;
   onViewStudentProgress?: (student: Student) => void;
+  onOpenLogin?: (message?: string) => void;
   selectedClass?: SchoolClass;
   systemConfig?: SchoolSystemConfig;
 }
@@ -60,6 +61,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
   onOpenRules,
   onNavigateToWeekRanking,
   onViewStudentProgress,
+  onOpenLogin,
   selectedClass,
   systemConfig,
 }) => {
@@ -369,7 +371,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
               Xem Xếp loại Tuần {currentWeek}
             </button>
 
-            {onViewStudentProgress && (
+            {Boolean(currentUser) && onViewStudentProgress && (
               <button
                 onClick={() =>
                   onViewStudentProgress(
@@ -386,7 +388,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
               </button>
             )}
 
-            {!effectiveHideData && !isPhhs && (
+            {Boolean(currentUser) && !effectiveHideData && !isPhhs && (
               <button
                 onClick={handlePrint}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
@@ -807,7 +809,26 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
           </span>
         </div>
 
-        {effectiveHideData ? (
+        {!currentUser ? (
+          <div className="p-8 text-center bg-blue-50/40 rounded-2xl border border-dashed border-blue-200 space-y-3">
+            <Lock className="w-8 h-8 text-blue-600 mx-auto" />
+            <h4 className="text-sm font-bold text-slate-800">
+              Bảng Vinh Danh Top Học Sinh {activeMonthInfo.shortLabel} Yêu Cầu Đăng Nhập
+            </h4>
+            <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+              Chế độ Khách chỉ xem được xếp hạng 4 Tổ và tổng hợp toàn lớp. Vui lòng đăng nhập tài khoản Phụ huynh để xem chi tiết điểm số của con em mình.
+            </p>
+            {onOpenLogin && (
+              <button
+                type="button"
+                onClick={() => onOpenLogin('Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) để xem chi tiết từng học sinh.')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer shadow-xs"
+              >
+                Đăng nhập Phụ huynh / Quản lý
+              </button>
+            )}
+          </div>
+        ) : effectiveHideData ? (
           <div className="p-8 text-center bg-amber-50/40 rounded-2xl border border-dashed border-amber-300 space-y-2">
             <Lock className="w-8 h-8 text-amber-500 mx-auto" />
             <h4 className="text-sm font-bold text-slate-700">
@@ -872,7 +893,9 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                         )}
                       </h4>
                       <span className="text-[11px] text-slate-500">
-                        Tổ {item.student.group} {!hideForOtherPhhs && (item.student.roleInGroup ? `• ${item.student.roleInGroup}` : `• ${item.student.gender}`)}
+                        {hideForOtherPhhs
+                          ? 'Tổ ?'
+                          : `Tổ ${item.student.group} ${item.student.roleInGroup ? `• ${item.student.roleInGroup}` : `• ${item.student.gender}`}`}
                       </span>
                     </div>
                   </div>

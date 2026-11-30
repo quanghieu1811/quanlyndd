@@ -50,6 +50,7 @@ import {
   Eye,
   EyeOff,
   Lock,
+  LogIn,
 } from 'lucide-react';
 
 import { MonthlyStudentRankingSection } from './MonthlyStudentRankingSection.tsx';
@@ -77,6 +78,7 @@ interface StudentWeeklyProgressViewProps {
   onNavigateToMonthlyRanking?: () => void;
   selectedClass?: SchoolClass;
   systemConfig?: SchoolSystemConfig;
+  onOpenLogin?: (message?: string) => void;
 }
 
 export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps> = ({
@@ -91,6 +93,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
   onNavigateToMonthlyRanking,
   selectedClass,
   systemConfig,
+  onOpenLogin,
 }) => {
   const { isDark } = useTheme();
   const { currentUser, isTeacherOrAdmin } = useAuth();
@@ -730,6 +733,60 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
   const hideCurrentStudentDetail = shouldHideScores || (isPhhs && !isMyChild(currentStudent));
 
+  if (!currentUser) {
+    return (
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-8 sm:p-10 text-center space-y-5 shadow-xs">
+        <div className="w-16 h-16 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto border border-amber-200 dark:border-amber-800">
+          <Lock className="w-8 h-8" />
+        </div>
+        <div className="max-w-xl mx-auto space-y-2">
+          <h2 className="text-lg sm:text-xl font-black text-slate-800 dark:text-slate-100">
+            Chi Tiết Điểm &amp; Xếp Hạng Cá Nhân Yêu Cầu Đăng Nhập
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            Ở <strong>Chế độ Khách</strong>, bạn chỉ được phép xem bảng điểm tổng hợp theo <strong>Tổ</strong> và <strong>Lớp</strong> (Mục 2.1, 2.2 và tổng hợp các Tổ). Vui lòng đăng nhập tài khoản <strong>Phụ huynh (PHHS)</strong> hoặc <strong>Quản lý</strong> để xem chi tiết điểm từng học sinh.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          {onOpenLogin && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenLogin(
+                  'Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) để xem chi tiết điểm con em mình qua các tuần.'
+                )
+              }
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition cursor-pointer active:scale-95"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>Đăng Nhập Tài Khoản Phụ Huynh / Quản Lý</span>
+            </button>
+          )}
+          {onNavigateToWeekRanking && (
+            <button
+              type="button"
+              onClick={onNavigateToWeekRanking}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition cursor-pointer"
+            >
+              <Trophy className="w-4 h-4 text-amber-500" />
+              <span>Xem Xếp loại Tuần (4 Tổ)</span>
+            </button>
+          )}
+          {onNavigateToMonthlyRanking && (
+            <button
+              type="button"
+              onClick={onNavigateToMonthlyRanking}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition cursor-pointer"
+            >
+              <CalendarDays className="w-4 h-4 text-indigo-500" />
+              <span>Xem Xếp hạng Tháng (4 Tổ)</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* SECTION 2.3 TOP SUB-NAVIGATION BAR (TUẦN & THÁNG) */}
@@ -1285,7 +1342,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                                 ? 'bg-amber-500 text-white shadow-xs'
                                 : 'bg-blue-100 text-blue-700'
                             }`}>
-                              {hideRowSensitive ? 'BM' : stu.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
+                              {hideRowSensitive ? 'HS' : stu.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
                             </div>
                             <div>
                               <div className="flex items-center gap-1.5 flex-wrap">
@@ -1466,6 +1523,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
             onSelectGroup={onSelectGroup}
             selectedClass={selectedClass}
             systemConfig={systemConfig}
+            onOpenLogin={onOpenLogin}
           />
         </div>
       )}

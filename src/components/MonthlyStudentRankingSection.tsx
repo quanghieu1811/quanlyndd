@@ -27,6 +27,7 @@ import {
   Zap,
   EyeOff,
   Lock,
+  LogIn,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
 import {
@@ -47,6 +48,7 @@ interface MonthlyStudentRankingSectionProps {
   onSelectGroup?: (groupNumber: number) => void;
   selectedClass?: SchoolClass;
   systemConfig?: SchoolSystemConfig;
+  onOpenLogin?: (message?: string) => void;
 }
 
 export interface StudentMonthStat {
@@ -75,6 +77,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
   onSelectGroup,
   selectedClass,
   systemConfig,
+  onOpenLogin,
 }) => {
   const { isDark } = useTheme();
   const { currentUser, isTeacherOrAdmin } = useAuth();
@@ -386,6 +389,40 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
     }
   };
 
+  if (!currentUser) {
+    return (
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-8 text-center space-y-4 shadow-xs">
+        <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto border border-amber-200 dark:border-amber-800">
+          <Lock className="w-7 h-7" />
+        </div>
+        <div className="max-w-lg mx-auto space-y-1.5">
+          <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
+            Bảng Xếp Hạng Cá Nhân Theo Tháng Yêu Cầu Đăng Nhập
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            Ở <strong>Chế độ Khách</strong>, bạn chỉ có thể xem bảng điểm tổng hợp theo <strong>Tổ</strong> và <strong>Lớp</strong>. Vui lòng đăng nhập tài khoản <strong>Phụ huynh (PHHS)</strong> hoặc <strong>Quản lý</strong> để xem chi tiết từng học sinh.
+          </p>
+        </div>
+        {onOpenLogin && (
+          <div>
+            <button
+              type="button"
+              onClick={() =>
+                onOpenLogin(
+                  'Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) hoặc Quản lý để xem bảng xếp hạng học sinh theo tháng.'
+                )
+              }
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition cursor-pointer active:scale-95"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>Đăng Nhập Tài Khoản Phụ Huynh / Quản Lý</span>
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Privacy Notice for Students/Guests/PHHS */}
@@ -629,7 +666,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                 >
                   <div className="relative mb-2">
                     <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-slate-400 to-slate-200 text-slate-900 font-black text-base sm:text-lg flex items-center justify-center shadow-lg">
-                      {hideScore ? 'BM' : top2.student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
+                      {hideScore ? 'HS' : top2.student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
                     </div>
                     <span className="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-full bg-slate-300 text-slate-900 font-black text-xs flex items-center justify-center shadow-sm">
                       🥈
@@ -667,7 +704,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                   </div>
                   <div className="relative mb-2 mt-1">
                     <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-amber-400 to-yellow-300 text-amber-950 font-black text-lg sm:text-xl flex items-center justify-center shadow-xl shadow-amber-500/30">
-                      {hideScore ? 'BM' : top1.student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
+                      {hideScore ? 'HS' : top1.student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
                     </div>
                     <span className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-amber-400 text-amber-950 font-black text-sm flex items-center justify-center shadow-md">
                       🥇
@@ -701,7 +738,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                 >
                   <div className="relative mb-2">
                     <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-amber-700 to-amber-600 text-white font-black text-base sm:text-lg flex items-center justify-center shadow-lg">
-                      {hideScore ? 'BM' : top3.student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
+                      {hideScore ? 'HS' : top3.student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
                     </div>
                     <span className="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-full bg-amber-700 text-white font-black text-xs flex items-center justify-center shadow-sm">
                       🥉
@@ -880,7 +917,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                             ? 'bg-slate-100 dark:bg-slate-800 text-slate-400'
                             : 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300'
                         }`}>
-                          {effectiveRowHide ? 'BM' : stu.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
+                          {effectiveRowHide ? 'HS' : stu.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
                         </div>
                         <div>
                           <div className="flex items-center gap-1.5 flex-wrap">
@@ -910,7 +947,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                     {/* Tổ */}
                     <td className="py-3 px-2 text-center">
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                        T{stu.group}
+                        {effectiveRowHide ? 'T?' : `T${stu.group}`}
                       </span>
                     </td>
 

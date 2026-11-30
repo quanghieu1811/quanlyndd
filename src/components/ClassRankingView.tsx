@@ -41,6 +41,7 @@ interface ClassRankingViewProps {
   onOpenRules: () => void;
   onNavigateToMonthlyRanking?: () => void;
   onViewStudentProgress?: (student: Student) => void;
+  onOpenLogin?: (message?: string) => void;
   systemConfig?: SchoolSystemConfig;
   selectedClassId?: string;
   selectedClass?: SchoolClass;
@@ -54,6 +55,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
   onOpenRules,
   onNavigateToMonthlyRanking,
   onViewStudentProgress,
+  onOpenLogin,
   systemConfig,
   selectedClassId = '8A1',
   selectedClass: selectedClassProp,
@@ -380,7 +382,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
               </button>
             )}
 
-            {onViewStudentProgress && (
+            {Boolean(currentUser) && onViewStudentProgress && (
               <button
                 onClick={() =>
                   onViewStudentProgress(
@@ -397,7 +399,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
               </button>
             )}
 
-            {!effectiveHideData && !isPhhs && (
+            {Boolean(currentUser) && !effectiveHideData && !isPhhs && (
               <button
                 onClick={handlePrint}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
@@ -648,7 +650,24 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
           </div>
 
           <div className="space-y-2">
-            {effectiveHideData ? (
+            {!currentUser ? (
+              <div className="p-7 text-center text-xs text-slate-600 border border-dashed border-blue-200 bg-blue-50/40 rounded-xl space-y-2.5">
+                <Lock className="w-7 h-7 text-blue-600 mx-auto" />
+                <div className="font-bold text-slate-800">Chi Tiết Top 5 Học Sinh Yêu Cầu Đăng Nhập</div>
+                <p className="text-[11px] text-slate-500 max-w-sm mx-auto leading-relaxed">
+                  Chế độ Khách chỉ xem được bảng điểm theo Tổ và Lớp. Vui lòng đăng nhập tài khoản Phụ huynh để xem chi tiết từng học sinh.
+                </p>
+                {onOpenLogin && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenLogin('Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) để xem chi tiết điểm từng học sinh.')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer shadow-xs"
+                  >
+                    Đăng nhập Phụ huynh / Quản lý
+                  </button>
+                )}
+              </div>
+            ) : effectiveHideData ? (
               <div className="p-8 text-center text-xs text-slate-500 border border-dashed border-amber-300 bg-amber-50/30 rounded-xl space-y-2">
                 <Lock className="w-7 h-7 text-amber-500 mx-auto" />
                 <div className="font-bold text-slate-700">Bảng Vinh Danh Top 5 Đang Được Bảo Mật</div>
@@ -708,7 +727,9 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                           )}
                         </div>
                         <span className="text-[11px] text-slate-500">
-                          Tổ {item.student.group} {!hideForOtherPhhs && item.student.roleInGroup ? `• ${item.student.roleInGroup}` : ''}
+                          {hideForOtherPhhs
+                            ? 'Tổ ?'
+                            : `Tổ ${item.student.group}${item.student.roleInGroup ? ` • ${item.student.roleInGroup}` : ''}`}
                         </span>
                       </div>
                     </div>
@@ -744,14 +765,31 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                 </span>
               </div>
             </div>
-            {!isPhhs && !effectiveHideData && (
+            {Boolean(currentUser) && !isPhhs && !effectiveHideData && (
               <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">
                 {penalizedStudents.length} học sinh
               </span>
             )}
           </div>
 
-          {effectiveHideData ? (
+          {!currentUser ? (
+            <div className="p-7 text-center text-xs text-slate-600 border border-dashed border-blue-200 bg-blue-50/40 rounded-xl space-y-2.5">
+              <Lock className="w-7 h-7 text-blue-600 mx-auto" />
+              <div className="font-bold text-slate-800">Danh Sách Chi Tiết Học Sinh Cần Đăng Nhập</div>
+              <p className="text-[11px] text-slate-500 max-w-sm mx-auto leading-relaxed">
+                Chế độ Khách không hiển thị vi phạm cá nhân của từng học sinh. Vui lòng đăng nhập tài khoản Phụ huynh để theo dõi tình hình nề nếp của con em mình.
+              </p>
+              {onOpenLogin && (
+                <button
+                  type="button"
+                  onClick={() => onOpenLogin('Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) để theo dõi tình hình nề nếp của con.')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer shadow-xs"
+                >
+                  Đăng nhập Phụ huynh / Quản lý
+                </button>
+              )}
+            </div>
+          ) : effectiveHideData ? (
             <div className="p-8 text-center text-xs text-slate-500 border border-dashed border-amber-300 bg-amber-50/30 rounded-xl space-y-2">
               <Lock className="w-7 h-7 text-amber-500 mx-auto" />
               <div className="font-bold text-slate-700">Thông Tin Vi Phạm &amp; Chép Phạt Đang Được Bảo Mật</div>

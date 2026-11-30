@@ -25,6 +25,7 @@ import { RequestSupplementalScoreModal } from './RequestSupplementalScoreModal.t
 import {
   MASK_SCORE,
   MASK_RANK,
+  MASK_STT,
   MASK_STUDENT_NAME,
   isGlobalRankingHidden,
   isWeekHiddenForUser,
@@ -388,7 +389,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
               Xem Khung điểm PDF
             </button>
 
-            {!shouldHideScores && !isPhhs && (
+            {Boolean(currentUser) && !shouldHideScores && !isPhhs && (
               <>
                 <button
                   onClick={() => handleOpenHistory(null)}
@@ -672,24 +673,23 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
           </div>
         )}
 
-        {/* Guest Mode Notification (Public Read-Only) */}
+        {/* Guest Mode Notification (Group & Class Aggregate Only) */}
         {!currentUser && (
           <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-blue-50/90 dark:bg-blue-950/40 p-3.5 text-xs text-blue-900 dark:text-blue-200 border border-blue-200 dark:border-blue-800">
             <div className="flex items-start sm:items-center gap-2.5">
-              <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5 sm:mt-0" />
+              <Lock className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5 sm:mt-0" />
               <div>
                 <span className="font-bold text-blue-950 dark:text-blue-100">
-                  Chế độ Khách (Xem điểm công khai):
+                  Chế độ Khách (Xem tổng hợp theo Tổ &amp; Lớp):
                 </span>{' '}
-                Phụ huynh, học sinh và thầy cô có thể theo dõi đầy đủ bảng điểm thi đua, xếp hạng và lịch sử điểm của Tổ {groupNumber} mà không cần đăng nhập.
-                Để nhập hoặc xóa điểm, vui lòng đăng nhập tài khoản Tổ trưởng hoặc Ban Quản lý.
+                Bạn đang xem bảng điểm tổng hợp của Tổ {groupNumber}. Để bảo vệ quyền riêng tư học đường, chế độ Khách không hiển thị chi tiết từng học sinh — vui lòng đăng nhập tài khoản <b>Phụ huynh (PHHS)</b> để xem điểm chi tiết của con em mình.
               </div>
             </div>
             {onOpenLogin && (
               <button
                 onClick={() =>
                   onOpenLogin(
-                    `Vui lòng đăng nhập với tài khoản Tổ trưởng (to${groupNumber}) hoặc Ban Quản lý để chỉnh sửa điểm cho Tổ ${groupNumber}.`
+                    `Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) hoặc Cán bộ quản lý để xem chi tiết học sinh Tổ ${groupNumber}.`
                   )
                 }
                 className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition cursor-pointer self-start sm:self-auto"
@@ -783,7 +783,38 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
         </div>
       </div>
 
-      {/* Main Score Table */}
+      {/* Main Score Table (Authenticated Users Only) */}
+      {!currentUser ? (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs p-8 sm:p-10 text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto border border-blue-100 dark:border-blue-800">
+            <Lock className="w-7 h-7" />
+          </div>
+          <div className="max-w-md mx-auto space-y-1.5">
+            <h2 className="text-base font-black text-slate-800 dark:text-white">
+              Bảng Điểm Chi Tiết Từng Học Sinh Tổ {groupNumber} Cần Đăng Nhập
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Ở <b>Chế độ Khách</b>, hệ thống chỉ hiển thị các chỉ số tổng hợp của Tổ và Lớp (bảng phía trên). Vui lòng đăng nhập tài khoản <b>Phụ huynh (PHHS)</b> để xem chi tiết điểm số của con em mình, hoặc đăng nhập tài khoản Quản lý.
+            </p>
+          </div>
+          {onOpenLogin && (
+            <div>
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenLogin(
+                    `Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) để xem chi tiết điểm con em mình tại Tổ ${groupNumber}.`
+                  )
+                }
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition cursor-pointer active:scale-95"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Đăng Nhập Tài Khoản Phụ Huynh / Quản Lý</span>
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
@@ -871,7 +902,9 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                     {/* Cột 1: STT */}
                     <td className="py-3.5 px-4 text-center font-bold text-slate-500">
                       <div className="flex flex-col items-center">
-                        <span className="font-black text-slate-800">{index + 1}</span>
+                        <span className={`font-black ${hideRowSensitive ? 'text-slate-400' : 'text-slate-800'}`}>
+                          {hideRowSensitive ? MASK_STT : index + 1}
+                        </span>
                         {!hideRowSensitive && (
                           <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1 rounded mt-0.5" title={`STT toàn lớp: #${getStudentCanonicalSTT(row.student)}`}>
                             #{getStudentCanonicalSTT(row.student)}
@@ -1168,6 +1201,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
           </span>
         </div>
       </div>
+      )}
 
       {/* Add Point Modal */}
       <AddPointModal

@@ -2,8 +2,9 @@ import { PointRecord, SchoolClass, SchoolSystemConfig, Student, UserAccount } fr
 
 export const MASK_SCORE = '***';
 export const MASK_RANK = '?';
-export const MASK_STUDENT_NAME = 'Học sinh Bảo mật';
-export const MASK_ROLE = 'Thành viên (Bảo mật)';
+export const MASK_STT = '—';
+export const MASK_STUDENT_NAME = 'Học sinh';
+export const MASK_ROLE = '';
 
 export function isGlobalRankingHidden(
   systemConfig?: SchoolSystemConfig | null,

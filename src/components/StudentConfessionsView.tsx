@@ -29,6 +29,7 @@ import {
   EyeOff,
   Feather,
 } from 'lucide-react';
+import { MASK_STUDENT_NAME } from '../utils/privacyMasking.ts';
 
 interface StudentConfessionsViewProps {
   students: Student[];
@@ -706,7 +707,7 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
                   <div className="space-y-0.5">
                     <span className="block font-bold text-slate-700 dark:text-slate-300 text-[11px]">
                       {conf.authorType === 'named' ? (
-                        shouldHideScores ? 'Học sinh Bảo mật' : (conf.authorName || 'Bạn học sinh')
+                        shouldHideScores ? MASK_STUDENT_NAME : (conf.authorName || 'Bạn học sinh')
                       ) : (
                         <span className="text-slate-400 italic">Ẩn danh giấu tên 🤫</span>
                       )}

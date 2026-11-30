@@ -11,6 +11,7 @@ import {
   isMyChildStudent,
   MASK_SCORE,
   MASK_RANK,
+  MASK_STUDENT_NAME,
 } from '../utils/privacyMasking.ts';
 import {
   ResponsiveContainer,
@@ -1229,7 +1230,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <div>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-bold text-slate-800 dark:text-slate-100 hover:text-blue-600 transition block text-xs">
-                            {hideScore ? 'Học sinh Bảo mật' : item.student.name}
+                            {hideScore ? MASK_STUDENT_NAME : item.student.name}
                           </span>
                           {isChild && (
                             <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-500 text-white shrink-0">
@@ -1238,7 +1239,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           )}
                         </div>
                         <span className="text-[11px] text-slate-400">
-                          Tổ {item.student.group} {!hideScore && item.student.roleInGroup ? `(${item.student.roleInGroup})` : ''}
+                          {hideScore ? 'Tổ ?' : `Tổ ${item.student.group}${item.student.roleInGroup ? ` (${item.student.roleInGroup})` : ''}`}
                         </span>
                       </div>
                     </div>

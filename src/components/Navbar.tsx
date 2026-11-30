@@ -698,7 +698,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="flex items-center gap-1.5 sm:gap-2">
               <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700">
                 <Eye className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span>Chế độ Khách (Xem điểm)</span>
+                <span>Chế độ Khách (Xem tổ &amp; lớp)</span>
               </div>
               <button
                 onClick={onOpenLogin}

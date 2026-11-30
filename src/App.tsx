@@ -995,6 +995,7 @@ function MainContent() {
             systemConfig={systemConfig}
             selectedClassId={selectedClassId}
             selectedClass={selectedClass}
+            onOpenLogin={handleOpenLogin}
           />
         )}
 
@@ -1009,6 +1010,7 @@ function MainContent() {
             onViewStudentProgress={handleViewStudentProgress}
             selectedClass={selectedClass}
             systemConfig={systemConfig}
+            onOpenLogin={handleOpenLogin}
           />
         )}
 
@@ -1025,6 +1027,7 @@ function MainContent() {
             onNavigateToMonthlyRanking={() => handleNavigateTab('monthly_ranking')}
             selectedClass={selectedClass}
             systemConfig={systemConfig}
+            onOpenLogin={handleOpenLogin}
           />
         )}
 

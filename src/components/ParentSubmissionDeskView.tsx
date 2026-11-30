@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 
 import { SchoolClass } from '../types.ts';
+import { MASK_STUDENT_NAME } from '../utils/privacyMasking.ts';
 
 interface ParentSubmissionDeskViewProps {
   students: Student[];
@@ -916,7 +917,11 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
                           </span>
 
                           <h3 className="font-bold text-sm text-slate-800 dark:text-slate-100">
-                            {shouldHideScores ? (sub.studentId === currentUser?.studentId ? sub.studentName : 'Học sinh Bảo mật') : sub.studentName}
+                            {!currentUser || shouldHideScores
+                              ? sub.studentId === currentUser?.studentId
+                                ? sub.studentName
+                                : MASK_STUDENT_NAME
+                              : sub.studentName}
                           </h3>
 
                           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 border border-purple-200">
@@ -935,7 +940,12 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600 dark:text-slate-300 pt-1">
                           <div className="flex items-center gap-1.5">
                             <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span>Phụ huynh: <strong>{sub.parentName}</strong></span>
+                            <span>
+                              Phụ huynh:{' '}
+                              <strong>
+                                {!currentUser ? 'Phụ huynh (Ẩn danh)' : sub.parentName}
+                              </strong>
+                            </span>
                             {sub.parentUsername && sub.parentUsername !== 'anonymous_parent' && (
                               <code className="text-[10px] bg-slate-100 dark:bg-slate-700 px-1 rounded font-mono">
                                 ({sub.parentUsername})

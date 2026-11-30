@@ -873,7 +873,7 @@ export const PresentationStageView: React.FC<PresentationStageViewProps> = ({
                       <div className="min-w-0">
                         <div className={`${scaleConfig.body} font-bold truncate`}>
                           {state.maskPenaltyNames
-                            ? `Học sinh #${idx + 1} (Tổ ${row.student.group})`
+                            ? 'Học sinh'
                             : `${row.student.name} (Tổ ${row.student.group})`}
                         </div>
                         <div className={`${scaleConfig.small} opacity-85 truncate`}>

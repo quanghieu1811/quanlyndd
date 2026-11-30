@@ -65,6 +65,30 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
 
   if (!isOpen) return null;
 
+  if (!currentUser) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-xs">
+        <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-bold text-slate-800">Vui Lòng Đăng Nhập Để Xem Chi Tiết</h3>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Chế độ Khách chỉ xem được bảng điểm tổng hợp theo tổ và lớp, không được phép xem chi tiết từng học sinh. Vui lòng đăng nhập tài khoản Phụ huynh hoặc Quản lý để tiếp tục.
+          </p>
+          <div className="pt-2">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (isRestrictedPhhs) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-xs">
@@ -160,7 +184,7 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
               </span>
               <h3 className="text-base font-bold text-slate-800">
                 {targetStudent 
-                  ? (effectiveHideScores ? `Chi tiết điểm: Học sinh ${targetStudent.stt || ''}` : `Chi tiết điểm: ${targetStudent.name}`) 
+                  ? (effectiveHideScores ? 'Chi tiết điểm: Học sinh' : `Chi tiết điểm: ${targetStudent.name}`) 
                   : `Nhật ký điểm Tổ ${currentGroup}`}
               </h3>
             </div>
