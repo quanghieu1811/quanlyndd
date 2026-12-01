@@ -113,7 +113,6 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
   const [targetStudentForReport, setTargetStudentForReport] = useState<Student | null>(null);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isRequestSupplementalOpen, setIsRequestSupplementalOpen] = useState(false);
-  const [tableSortMode, setTableSortMode] = useState<'abc' | 'rank'>('abc');
   const [lockNoticeToast, setLockNoticeToast] = useState<string | null>(null);
 
   const currentWeekConfig = weekLocks[currentWeek];
@@ -249,7 +248,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase();
       list = list.filter((r) => {
-        if (shouldHideScores || (isPhhs && !isMyChild(r.student))) {
+        if (!currentUser || shouldHideScores || (isPhhs && !isMyChild(r.student))) {
           return false;
         }
         return (
@@ -258,13 +257,12 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
         );
       });
     }
-    if (tableSortMode === 'rank' && !shouldHideScores && !isPhhs) {
-      return [...list].sort((a, b) => b.totalScore - a.totalScore);
+    if (shouldHideScores) {
+      return [...list].sort((a, b) => (a.student?.id || '').localeCompare(b.student?.id || ''));
     }
-    // Mặc định: Sắp xếp chuẩn theo thứ tự ABC danh sách lớp
-    const sortedStudents = sortStudentsByABC(list.map((r) => r.student).filter(Boolean));
-    return sortedStudents.map((s) => list.find((r) => r.student?.id === s.id)).filter(Boolean) as typeof list;
-  }, [studentRows, searchTerm, tableSortMode, shouldHideScores, isPhhs, currentUser]);
+    // Tự động sắp xếp theo thứ hạng điểm trong tổ
+    return [...list].sort((a, b) => a.rankInGroup - b.rankInGroup || b.totalPlus - a.totalPlus);
+  }, [studentRows, searchTerm, shouldHideScores, isPhhs, currentUser]);
 
   const handleOpenAddPoint = (student: Student) => {
     setTargetStudentForAdd(student);
@@ -272,14 +270,14 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
   };
 
   const handleOpenHistory = (student: Student | null) => {
-    if (shouldHideScores) return;
+    if (!currentUser || shouldHideScores) return;
     if (isPhhs && (!student || !isMyChild(student))) return;
     setTargetStudentForHistory(student);
     setIsHistoryModalOpen(true);
   };
 
   const handleOpenProgress = (student: Student) => {
-    if (shouldHideScores) return;
+    if (!currentUser || shouldHideScores) return;
     if (isPhhs && !isMyChild(student)) return;
     setTargetStudentForProgress(student);
     setIsProgressModalOpen(true);
@@ -309,9 +307,9 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
           </p>
           <div className="mt-2 text-xs font-semibold text-slate-800 flex justify-center gap-6">
             <span>Sĩ số tổ: <b>{groupStudents.length} HS</b></span>
-            <span>Tổng điểm thưởng (+): <b>{shouldHideScores || isPhhs ? MASK_SCORE : `+${studentRows.reduce((s, r) => s + r.totalPlus, 0)}`}</b></span>
-            <span>Tổng điểm phạt (-): <b>{shouldHideScores || isPhhs ? MASK_SCORE : `-${studentRows.reduce((s, r) => s + r.totalMinus, 0)}`}</b></span>
-            <span>ĐTB Tổ: <b>{shouldHideScores || isPhhs ? MASK_SCORE : `${(studentRows.reduce((s, r) => s + r.totalScore, 0) / (groupStudents.length || 1)).toFixed(2)} đ`}</b></span>
+            <span>Tổng điểm thưởng (+): <b>{shouldHideScores ? MASK_SCORE : `+${studentRows.reduce((s, r) => s + r.totalPlus, 0)}`}</b></span>
+            <span>Tổng điểm phạt (-): <b>{shouldHideScores ? MASK_SCORE : `-${studentRows.reduce((s, r) => s + r.totalMinus, 0)}`}</b></span>
+            <span>ĐTB Tổ: <b>{shouldHideScores ? MASK_SCORE : `${(studentRows.reduce((s, r) => s + r.totalScore, 0) / (groupStudents.length || 1)).toFixed(2)} đ`}</b></span>
           </div>
         </div>
       </div>
@@ -673,23 +671,23 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
           </div>
         )}
 
-        {/* Guest Mode Notification (Group & Class Aggregate Only) */}
+        {/* Guest Mode Notification (Anonymized Names, Visible Scores & Rankings) */}
         {!currentUser && (
           <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-blue-50/90 dark:bg-blue-950/40 p-3.5 text-xs text-blue-900 dark:text-blue-200 border border-blue-200 dark:border-blue-800">
             <div className="flex items-start sm:items-center gap-2.5">
-              <Lock className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5 sm:mt-0" />
+              <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5 sm:mt-0" />
               <div>
                 <span className="font-bold text-blue-950 dark:text-blue-100">
-                  Chế độ Khách (Xem tổng hợp theo Tổ &amp; Lớp):
+                  Chế độ Khách (Ẩn danh tên học sinh):
                 </span>{' '}
-                Bạn đang xem bảng điểm tổng hợp của Tổ {groupNumber}. Để bảo vệ quyền riêng tư học đường, chế độ Khách không hiển thị chi tiết từng học sinh — vui lòng đăng nhập tài khoản <b>Phụ huynh (PHHS)</b> để xem điểm chi tiết của con em mình.
+                Điểm số và thứ hạng của Tổ {groupNumber} được hiển thị công khai. Tên từng học sinh được ẩn danh để bảo vệ quyền riêng tư — đăng nhập tài khoản <b>Phụ huynh (PHHS)</b> để xem tên con em mình.
               </div>
             </div>
             {onOpenLogin && (
               <button
                 onClick={() =>
                   onOpenLogin(
-                    `Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) hoặc Cán bộ quản lý để xem chi tiết học sinh Tổ ${groupNumber}.`
+                    `Đăng nhập tài khoản Phụ huynh (PHHS) để hiển thị tên con em mình tại Tổ ${groupNumber}.`
                   )
                 }
                 className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition cursor-pointer self-start sm:self-auto"
@@ -707,14 +705,14 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
             <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
             <div className="space-y-1">
               <span className="font-bold block text-emerald-900 dark:text-emerald-100">
-                🔒 Quyền riêng tư Phụ huynh học sinh (PHHS em {currentUser?.studentName || 'học sinh'}):
+                🔒 Chế độ Phụ huynh học sinh (PHHS em {currentUser?.studentName || 'học sinh'}):
               </span>
               <p className="text-emerald-800 dark:text-emerald-200">
-                Theo quy định bảo vệ quyền riêng tư học đường, Quý phụ huynh <b>chỉ xem được chi tiết điểm số của con em mình</b>. Điểm số của các bạn học sinh khác được ẩn và bảo mật.
+                Quý phụ huynh xem được đầy đủ tên và chi tiết của con em mình. Các học sinh khác trong tổ chỉ hiển thị điểm số và thứ hạng, tên được ẩn danh để bảo vệ quyền riêng tư.
               </p>
               {currentUser?.assignedGroup && currentUser.assignedGroup !== groupNumber && (
                 <p className="font-bold text-amber-800 dark:text-amber-300">
-                  ⚠️ Em <b>{currentUser.studentName}</b> thuộc <b>Tổ {currentUser.assignedGroup}</b>. Bạn đang xem Tổ {groupNumber}. Vui lòng chuyển sang mục <b>Sổ Điểm Tổ {currentUser.assignedGroup}</b> để theo dõi điểm của con.
+                  ⚠️ Em <b>{currentUser.studentName}</b> thuộc <b>Tổ {currentUser.assignedGroup}</b>. Bạn đang xem Tổ {groupNumber}. Vui lòng chuyển sang mục <b>Sổ Điểm Tổ {currentUser.assignedGroup}</b> để theo dõi con.
                 </p>
               )}
             </div>
@@ -783,38 +781,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
         </div>
       </div>
 
-      {/* Main Score Table (Authenticated Users Only) */}
-      {!currentUser ? (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs p-8 sm:p-10 text-center space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto border border-blue-100 dark:border-blue-800">
-            <Lock className="w-7 h-7" />
-          </div>
-          <div className="max-w-md mx-auto space-y-1.5">
-            <h2 className="text-base font-black text-slate-800 dark:text-white">
-              Bảng Điểm Chi Tiết Từng Học Sinh Tổ {groupNumber} Cần Đăng Nhập
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Ở <b>Chế độ Khách</b>, hệ thống chỉ hiển thị các chỉ số tổng hợp của Tổ và Lớp (bảng phía trên). Vui lòng đăng nhập tài khoản <b>Phụ huynh (PHHS)</b> để xem chi tiết điểm số của con em mình, hoặc đăng nhập tài khoản Quản lý.
-            </p>
-          </div>
-          {onOpenLogin && (
-            <div>
-              <button
-                type="button"
-                onClick={() =>
-                  onOpenLogin(
-                    `Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) để xem chi tiết điểm con em mình tại Tổ ${groupNumber}.`
-                  )
-                }
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition cursor-pointer active:scale-95"
-              >
-                <LogIn className="w-4 h-4" />
-                <span>Đăng Nhập Tài Khoản Phụ Huynh / Quản Lý</span>
-              </button>
-            </div>
-          )}
-        </div>
-      ) : (
+      {/* Main Score Table */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
@@ -822,36 +789,9 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
               Bảng điểm thi đua Tổ {groupNumber} (Tuần {currentWeek})
             </h2>
             <span className="text-xs text-slate-400">({filteredStudentRows.length} học sinh)</span>
-
-            {/* Sắp xếp ABC / Hạng điểm */}
-            <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-bold sm:ml-2">
-              <button
-                type="button"
-                onClick={() => setTableSortMode('abc')}
-                className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
-                  tableSortMode === 'abc' || shouldHideScores || isPhhs
-                    ? 'bg-white text-blue-700 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-                title="Sắp xếp theo thứ tự ABC danh sách lớp (Mặc định)"
-              >
-                Xếp ABC (Mặc định)
-              </button>
-              {!shouldHideScores && !isPhhs && (
-                <button
-                  type="button"
-                  onClick={() => setTableSortMode('rank')}
-                  className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
-                    tableSortMode === 'rank'
-                      ? 'bg-white text-blue-700 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                  title="Sắp xếp theo Xếp hạng điểm thi đua trong tổ"
-                >
-                  Theo Hạng điểm
-                </button>
-              )}
-            </div>
+            <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold">
+              Tự động xếp theo hạng
+            </span>
           </div>
 
           <div className="relative w-full sm:w-64">
@@ -860,14 +800,14 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm theo tên học sinh..."
-              className="w-full rounded-xl border border-slate-200 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              disabled={!currentUser || shouldHideScores}
+              placeholder={!currentUser ? 'Ẩn danh chế độ Khách...' : 'Tìm theo tên học sinh...'}
+              className="w-full rounded-xl border border-slate-200 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:bg-slate-50 disabled:text-slate-400"
             />
           </div>
         </div>
 
-        {/* Table representation strictly conforming to user requirements:
-            Gồm các cột: STT, Họ và tên, Điểm cộng, Điểm trừ, Tổng điểm, Xếp hạng tổ */}
+        {/* Table representation: STT, Họ và tên, Điểm gốc, Điểm cộng, Điểm trừ, Tổng điểm, Xếp hạng tổ */}
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -884,9 +824,9 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
               {filteredStudentRows.map((row, index) => {
-                const myChild = isMyChild(row.student);
-                const hideForOtherPhhs = isPhhs && !myChild;
-                const hideRowSensitive = shouldHideScores || hideForOtherPhhs;
+                const myChild = Boolean(currentUser) && isMyChild(row.student);
+                const hideScores = shouldHideScores;
+                const maskIdentity = shouldHideScores || !currentUser || (isPhhs && !myChild);
 
                 return (
                   <tr
@@ -894,7 +834,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                     className={`transition ${
                       myChild
                         ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-l-4 border-l-emerald-500 hover:bg-emerald-100/60'
-                        : row.isPenaltyWarning && !hideRowSensitive
+                        : row.isPenaltyWarning && !hideScores
                         ? 'bg-rose-50/30 hover:bg-slate-50/70'
                         : 'hover:bg-slate-50/70'
                     }`}
@@ -902,10 +842,10 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                     {/* Cột 1: STT */}
                     <td className="py-3.5 px-4 text-center font-bold text-slate-500">
                       <div className="flex flex-col items-center">
-                        <span className={`font-black ${hideRowSensitive ? 'text-slate-400' : 'text-slate-800'}`}>
-                          {hideRowSensitive ? MASK_STT : index + 1}
+                        <span className={`font-black ${maskIdentity ? 'text-slate-400' : 'text-slate-800'}`}>
+                          {maskIdentity ? MASK_STT : index + 1}
                         </span>
-                        {!hideRowSensitive && (
+                        {!maskIdentity && (
                           <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1 rounded mt-0.5" title={`STT toàn lớp: #${getStudentCanonicalSTT(row.student)}`}>
                             #{getStudentCanonicalSTT(row.student)}
                           </span>
@@ -918,8 +858,8 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                       <div className="flex items-center gap-2">
                         <div>
                           <div className="font-bold text-slate-800 flex items-center gap-1.5 flex-wrap">
-                            {hideRowSensitive ? (
-                              <span className="text-left font-bold text-slate-400">
+                            {maskIdentity ? (
+                              <span className="text-left font-bold text-slate-500 italic">
                                 {MASK_STUDENT_NAME}
                               </span>
                             ) : (
@@ -938,7 +878,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                               </span>
                             )}
 
-                            {!hideRowSensitive && row.student.roleInGroup && row.student.roleInGroup !== 'Thành viên' && (
+                            {!maskIdentity && row.student.roleInGroup && row.student.roleInGroup !== 'Thành viên' && (
                               <span
                                 className={`text-[10px] font-bold px-1.5 py-0.2 rounded border ${
                                   row.student.roleInGroup.includes('Lớp trưởng')
@@ -957,7 +897,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                                 {row.student.roleInGroup}
                               </span>
                             )}
-                            {!hideRowSensitive && row.schoolPenalties && row.schoolPenalties.length > 0 && (
+                            {!maskIdentity && row.schoolPenalties && row.schoolPenalties.length > 0 && (
                               <div className="mt-1 flex flex-wrap gap-1">
                                 {row.schoolPenalties.map((sp) => (
                                   <span
@@ -978,8 +918,8 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
 
                     {/* Cột: Điểm gốc */}
                     <td className="py-3.5 px-4 text-center">
-                      {hideRowSensitive ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 font-bold text-xs" title="Bảo mật thông tin cá nhân">
+                      {hideScores ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 font-bold text-xs" title="Điểm đang được bảo mật">
                           <Lock className="w-3 h-3 text-slate-400" /> {MASK_SCORE}
                         </span>
                       ) : (
@@ -993,22 +933,32 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
 
                     {/* Cột 3: Điểm cộng */}
                     <td className="py-3.5 px-4 text-center">
-                      {hideRowSensitive ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 font-bold text-xs" title="Bảo mật thông tin cá nhân">
+                      {hideScores ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 font-bold text-xs" title="Điểm đang được bảo mật">
                           <Lock className="w-3 h-3 text-slate-400" /> {MASK_SCORE}
                         </span>
                       ) : row.totalPlus > 0 ? (
-                        <button
-                          onClick={() => handleOpenHistory(row.student)}
-                          title="Bấm xem chi tiết các lần cộng điểm"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-bold transition cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>{`+${row.totalPlus}`}</span>
-                          <span className="text-[10px] font-normal text-emerald-600">
-                            ({row.plusCount} lần)
+                        maskIdentity ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                            <Plus className="w-3 h-3" />
+                            <span>{`+${row.totalPlus}`}</span>
+                            <span className="text-[10px] font-normal text-emerald-600">
+                              ({row.plusCount} lần)
+                            </span>
                           </span>
-                        </button>
+                        ) : (
+                          <button
+                            onClick={() => handleOpenHistory(row.student)}
+                            title="Bấm xem chi tiết các lần cộng điểm"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-bold transition cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>{`+${row.totalPlus}`}</span>
+                            <span className="text-[10px] font-normal text-emerald-600">
+                              ({row.plusCount} lần)
+                            </span>
+                          </button>
+                        )
                       ) : (
                         <span className="text-slate-300 font-medium">—</span>
                       )}
@@ -1016,24 +966,34 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
 
                     {/* Cột 4: Điểm trừ */}
                     <td className="py-3.5 px-4 text-center">
-                      {hideRowSensitive ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 font-bold text-xs" title="Bảo mật thông tin cá nhân">
+                      {hideScores ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 font-bold text-xs" title="Điểm đang được bảo mật">
                           <Lock className="w-3 h-3 text-slate-400" /> {MASK_SCORE}
                         </span>
                       ) : row.totalMinus > 0 ? (
                         <div className="inline-flex flex-col items-center">
-                          <button
-                            onClick={() => handleOpenHistory(row.student)}
-                            title="Bấm xem chi tiết các lần trừ điểm"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-bold transition cursor-pointer"
-                          >
-                            <Minus className="w-3 h-3" />
-                            <span>{`-${row.totalMinus}`}</span>
-                            <span className="text-[10px] font-normal text-rose-600">
-                              ({row.minusCount} lần)
+                          {maskIdentity ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-bold">
+                              <Minus className="w-3 h-3" />
+                              <span>{`-${row.totalMinus}`}</span>
+                              <span className="text-[10px] font-normal text-rose-600">
+                                ({row.minusCount} lần)
+                              </span>
                             </span>
-                          </button>
-                          {row.schoolPenalties && row.schoolPenalties.length > 0 && (
+                          ) : (
+                            <button
+                              onClick={() => handleOpenHistory(row.student)}
+                              title="Bấm xem chi tiết các lần trừ điểm"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-bold transition cursor-pointer"
+                            >
+                              <Minus className="w-3 h-3" />
+                              <span>{`-${row.totalMinus}`}</span>
+                              <span className="text-[10px] font-normal text-rose-600">
+                                ({row.minusCount} lần)
+                              </span>
+                            </button>
+                          )}
+                          {!maskIdentity && row.schoolPenalties && row.schoolPenalties.length > 0 && (
                             <span
                               className="text-[10px] font-bold text-purple-800 bg-purple-100 dark:bg-purple-950/60 px-1.5 py-0.5 rounded mt-1 border border-purple-200 block text-center max-w-[140px] truncate"
                               title={row.schoolPenalties.map((p) => p.faultOrReward || p.ruleTitle).join(' • ')}
@@ -1054,8 +1014,8 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
 
                     {/* Cột 5: Tổng điểm */}
                     <td className="py-3.5 px-4 text-center">
-                      {hideRowSensitive ? (
-                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 font-bold text-xs" title="Bảo mật thông tin cá nhân">
+                      {hideScores ? (
+                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 font-bold text-xs" title="Điểm đang được bảo mật">
                           <Lock className="w-3 h-3 text-slate-400" /> {MASK_SCORE}
                         </span>
                       ) : (
@@ -1083,7 +1043,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
 
                     {/* Cột 6: Xếp hạng tổ */}
                     <td className="py-3.5 px-4 text-center">
-                      {hideRowSensitive ? (
+                      {hideScores ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 font-bold text-xs">
                           <Lock className="w-3 h-3 text-slate-400" /> Bảo mật
                         </span>
@@ -1113,13 +1073,17 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
 
                     {/* Thao tác */}
                     <td className="py-3.5 px-4 text-right">
-                      {hideRowSensitive ? (
+                      {hideScores ? (
                         <span className="text-[11px] text-slate-400 font-medium italic inline-flex items-center gap-1">
                           <Lock className="w-3 h-3 text-slate-400" /> Bảo mật
                         </span>
+                      ) : maskIdentity ? (
+                        <span className="text-[11px] text-slate-400 font-medium italic inline-flex items-center gap-1">
+                          <Eye className="w-3 h-3 text-slate-400" /> Ẩn danh
+                        </span>
                       ) : (
                         <div className="flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
-                          {canEdit ? (
+                          {canEdit && (
                             <button
                               onClick={() => handleOpenAddPoint(row.student)}
                               className="px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 font-semibold text-xs transition cursor-pointer flex items-center gap-1 shrink-0 active:scale-95"
@@ -1127,20 +1091,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                               <Plus className="w-3.5 h-3.5" />
                               Nhập điểm
                             </button>
-                          ) : !currentUser ? (
-                            <button
-                              onClick={() =>
-                                onOpenLogin?.(
-                                  `Vui lòng đăng nhập với tài khoản Tổ trưởng (to${groupNumber}) hoặc Ban Quản lý để nhập điểm cho học sinh ${row.student.name}.`
-                                )
-                              }
-                              className="px-2.5 py-1.5 rounded-lg bg-blue-50/80 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 font-semibold text-xs transition cursor-pointer flex items-center gap-1 shrink-0 active:scale-95"
-                              title="Đăng nhập để nhập điểm"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              Nhập điểm
-                            </button>
-                          ) : null}
+                          )}
 
                           {/* Nút Xóa / Xem điểm trực tiếp tại cột Thao tác */}
                           {row.recordsCount > 0 ? (
@@ -1201,7 +1152,6 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
           </span>
         </div>
       </div>
-      )}
 
       {/* Add Point Modal */}
       <AddPointModal

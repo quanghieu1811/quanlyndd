@@ -397,27 +397,17 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
                   )}
 
                   {onOpenReportError && targetStudent && (
-                    isLocked ? (
-                      <span
-                        title="Tuần này đã khóa sổ điểm — chỉ có thể báo cáo cho tuần đang mở sổ điểm"
-                        className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold text-slate-400 bg-slate-100 border border-slate-200 cursor-not-allowed"
-                      >
-                        <Lock className="w-2.5 h-2.5 text-slate-400" />
-                        <span>Sổ đã khóa</span>
-                      </span>
-                    ) : (
-                      <button
-                        onClick={() => {
-                          onOpenReportError(targetStudent, r);
-                          onClose();
-                        }}
-                        title="Báo cáo trường hợp nhập sai điểm này tới Ban quản trị & Tổ trưởng"
-                        className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition cursor-pointer"
-                      >
-                        <AlertTriangle className="w-3 h-3" />
-                        <span>Báo cáo sai</span>
-                      </button>
-                    )
+                    <button
+                      onClick={() => {
+                        onOpenReportError(targetStudent, r);
+                        onClose();
+                      }}
+                      title="Báo cáo trường hợp nhập sai điểm này tới Ban quản trị & Tổ trưởng"
+                      className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition cursor-pointer"
+                    >
+                      <AlertTriangle className="w-3 h-3" />
+                      <span>Báo cáo sai</span>
+                    </button>
                   )}
                 </div>
               </div>

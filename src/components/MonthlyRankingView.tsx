@@ -809,26 +809,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
           </span>
         </div>
 
-        {!currentUser ? (
-          <div className="p-8 text-center bg-blue-50/40 rounded-2xl border border-dashed border-blue-200 space-y-3">
-            <Lock className="w-8 h-8 text-blue-600 mx-auto" />
-            <h4 className="text-sm font-bold text-slate-800">
-              Bảng Vinh Danh Top Học Sinh {activeMonthInfo.shortLabel} Yêu Cầu Đăng Nhập
-            </h4>
-            <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-              Chế độ Khách chỉ xem được xếp hạng 4 Tổ và tổng hợp toàn lớp. Vui lòng đăng nhập tài khoản Phụ huynh để xem chi tiết điểm số của con em mình.
-            </p>
-            {onOpenLogin && (
-              <button
-                type="button"
-                onClick={() => onOpenLogin('Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) để xem chi tiết từng học sinh.')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer shadow-xs"
-              >
-                Đăng nhập Phụ huynh / Quản lý
-              </button>
-            )}
-          </div>
-        ) : effectiveHideData ? (
+        {effectiveHideData ? (
           <div className="p-8 text-center bg-amber-50/40 rounded-2xl border border-dashed border-amber-300 space-y-2">
             <Lock className="w-8 h-8 text-amber-500 mx-auto" />
             <h4 className="text-sm font-bold text-slate-700">
@@ -845,14 +826,14 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {topStudentsMonth.map((item) => {
-              const myChild = isMyChild(item.student);
-              const hideForOtherPhhs = isPhhs && !myChild;
+              const myChild = Boolean(currentUser) && isMyChild(item.student);
+              const maskIdentity = !currentUser || (isPhhs && !myChild);
 
               return (
                 <div
                   key={item.student.id}
                   onClick={() => {
-                    if (!hideForOtherPhhs) {
+                    if (!maskIdentity) {
                       setSelectedStudentForProgress(item.student);
                       setIsProgressModalOpen(true);
                     }
@@ -861,8 +842,8 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                     myChild
                       ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 ring-1 ring-emerald-400'
                       : 'bg-slate-50 hover:bg-slate-100/80 border-slate-100'
-                  } ${!hideForOtherPhhs ? 'cursor-pointer hover:border-blue-200' : ''}`}
-                  title={hideForOtherPhhs ? 'Điểm của học sinh khác được bảo mật' : 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần'}
+                  } ${!maskIdentity ? 'cursor-pointer hover:border-blue-200' : ''}`}
+                  title={maskIdentity ? 'Tên học sinh được ẩn danh' : 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần'}
                 >
                   <div className="flex items-center gap-3">
                     <span
@@ -879,22 +860,22 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                       {item.rank}
                     </span>
                     <div>
-                      <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 hover:text-blue-600 transition flex items-center gap-1.5 flex-wrap">
-                        {hideForOtherPhhs ? MASK_STUDENT_NAME : item.student.name}
+                      <h4 className={`text-xs font-bold transition flex items-center gap-1.5 flex-wrap ${maskIdentity ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200 hover:text-blue-600'}`}>
+                        {maskIdentity ? MASK_STUDENT_NAME : item.student.name}
                         {myChild && (
                           <span className="text-[10px] font-black bg-emerald-600 text-white px-2 py-0.2 rounded-full">
                             👨‍👩‍👧 Con của bạn
                           </span>
                         )}
-                        {!hideForOtherPhhs && item.rank === 1 && (
+                        {item.rank === 1 && (
                           <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-extrabold border border-amber-300 dark:border-amber-700/60">
                             Ngôi sao Tháng
                           </span>
                         )}
                       </h4>
                       <span className="text-[11px] text-slate-500">
-                        {hideForOtherPhhs
-                          ? 'Tổ ?'
+                        {maskIdentity
+                          ? `Tổ ${item.student.group}`
                           : `Tổ ${item.student.group} ${item.student.roleInGroup ? `• ${item.student.roleInGroup}` : `• ${item.student.gender}`}`}
                       </span>
                     </div>
@@ -903,17 +884,17 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                   <div className="text-right">
                     <span
                       className={`font-black text-sm block ${
-                        hideForOtherPhhs ? 'text-slate-400' : (item.score > 0
+                        item.score > 0
                           ? 'text-emerald-600'
                           : item.score < 0
                           ? 'text-rose-600'
-                          : 'text-slate-700')
+                          : 'text-slate-700'
                       }`}
                     >
-                      {hideForOtherPhhs ? MASK_SCORE : (item.score > 0 ? `+${item.score} đ` : `${item.score} đ`)}
+                      {item.score > 0 ? `+${item.score} đ` : `${item.score} đ`}
                     </span>
                     <span className="text-[10px] text-slate-400 font-medium">
-                      {hideForOtherPhhs ? '(Bảo mật)' : `+${item.plus} / -${item.minus}`}
+                      +{item.plus} / -{item.minus}
                     </span>
                   </div>
                 </div>

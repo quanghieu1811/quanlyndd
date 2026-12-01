@@ -55,7 +55,7 @@ import {
 
 import { MonthlyStudentRankingSection } from './MonthlyStudentRankingSection.tsx';
 import { StudentMonthlyProgressCard } from './StudentMonthlyProgressCard.tsx';
-import { compareStudentsByUnifiedABC, sortStudentsByABC } from '../utils/vietnameseSorting.ts';
+import { sortStudentsByABC } from '../utils/vietnameseSorting.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import {
   MASK_SCORE,
@@ -118,24 +118,29 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
   // Mode: 'matrix' (Default) | 'monthly_leaderboard' | 'detail' | 'comparison'
   const [viewMode, setViewMode] = useState<'matrix' | 'monthly_leaderboard' | 'detail' | 'comparison'>(() => {
     if (initialViewMode) {
+      if (!currentUser && (initialViewMode === 'detail' || initialViewMode === 'comparison')) {
+        return 'matrix';
+      }
       if ((isPhhs || shouldHideScores) && initialViewMode === 'comparison') {
         return isPhhs ? 'detail' : 'matrix';
       }
       return initialViewMode;
     }
-    return initialSelectedStudentId ? 'detail' : 'matrix';
+    return initialSelectedStudentId && currentUser ? 'detail' : 'matrix';
   });
 
   // Sync with initialViewMode when user clicks from Navbar sub-options
   React.useEffect(() => {
     if (initialViewMode) {
-      if ((isPhhs || shouldHideScores) && initialViewMode === 'comparison') {
+      if (!currentUser && (initialViewMode === 'detail' || initialViewMode === 'comparison')) {
+        setViewMode('matrix');
+      } else if ((isPhhs || shouldHideScores) && initialViewMode === 'comparison') {
         setViewMode(isPhhs ? 'detail' : 'matrix');
       } else {
         setViewMode(initialViewMode);
       }
     }
-  }, [initialViewMode, isPhhs, shouldHideScores]);
+  }, [initialViewMode, isPhhs, shouldHideScores, currentUser]);
 
   // Selected student ID for detail view
   const [selectedStudentId, setSelectedStudentId] = useState<string>(() => {
@@ -323,19 +328,19 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
     }));
   }, [students, records, hiddenWeeksSet, selectedClass?.baseScore]);
 
-  const isRestrictedSort = shouldHideScores || isPhhs;
+  const isRestrictedSort = shouldHideScores;
 
-  // Effective sort preventing rank/score leakage when hidden or PHHS
+  // Effective sort preventing rank/score leakage only when scores are globally hidden
   const effectiveMatrixSortBy = useMemo(() => {
     if (isRestrictedSort) {
-      if (matrixSortBy === 'group' || matrixSortBy === 'group_desc' || matrixSortBy === 'name_desc') {
+      if (matrixSortBy === 'group' || matrixSortBy === 'group_desc') {
         return matrixSortBy;
       }
-      return 'name';
+      return 'rank';
     }
     if (matrixSortBy.startsWith('week_')) {
       const weekNum = parseInt(matrixSortBy.split('_')[1], 10);
-      if (hiddenWeeksSet.has(weekNum)) return 'name';
+      if (hiddenWeeksSet.has(weekNum)) return 'rank';
     }
     return matrixSortBy;
   }, [isRestrictedSort, matrixSortBy, hiddenWeeksSet]);
@@ -345,7 +350,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
     let list = cumulativeLeaderboard.filter((item) => {
       const matchGroup = matrixGroupFilter === 'all' || item.student?.group === matrixGroupFilter;
       if (matrixSearch.trim()) {
-        if (shouldHideScores || (isPhhs && !isMyChild(item.student))) {
+        if (!currentUser || shouldHideScores || (isPhhs && !isMyChild(item.student))) {
           return false;
         }
         const matchSearch = (item.student?.name || '').toLowerCase().includes(matrixSearch.toLowerCase());
@@ -354,20 +359,27 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
       return matchGroup;
     });
 
-    // Sorting
+    if (shouldHideScores) {
+      list.sort((a, b) => {
+        if (effectiveMatrixSortBy === 'group') return a.student.group - b.student.group || a.student.id.localeCompare(b.student.id);
+        if (effectiveMatrixSortBy === 'group_desc') return b.student.group - a.student.group || a.student.id.localeCompare(b.student.id);
+        return a.student.id.localeCompare(b.student.id);
+      });
+      return list;
+    }
+
+    // Sorting (auto rank, zero ABC sorting)
     list.sort((a, b) => {
       if (effectiveMatrixSortBy === 'rank') return a.classRank - b.classRank;
       if (effectiveMatrixSortBy === 'rank_desc') return b.classRank - a.classRank;
-      if (effectiveMatrixSortBy === 'name' || effectiveMatrixSortBy === 'stt') return compareStudentsByUnifiedABC(a.student, b.student);
-      if (effectiveMatrixSortBy === 'name_desc') return compareStudentsByUnifiedABC(b.student, a.student);
       if (effectiveMatrixSortBy === 'points_desc') return b.netScore - a.netScore || a.classRank - b.classRank;
       if (effectiveMatrixSortBy === 'points_asc') return a.netScore - b.netScore || a.classRank - b.classRank;
       if (effectiveMatrixSortBy === 'plus_desc') return b.totalPlus - a.totalPlus || b.netScore - a.netScore;
-      if (effectiveMatrixSortBy === 'plus_asc') return a.totalPlus - b.totalPlus || a.netScore - b.netScore;
-      if (effectiveMatrixSortBy === 'minus_desc') return b.totalMinus - a.totalMinus || a.netScore - b.netScore;
-      if (effectiveMatrixSortBy === 'minus_asc') return a.totalMinus - b.totalMinus || a.netScore - b.netScore;
-      if (effectiveMatrixSortBy === 'group') return a.student.group - b.student.group || compareStudentsByUnifiedABC(a.student, b.student);
-      if (effectiveMatrixSortBy === 'group_desc') return b.student.group - a.student.group || compareStudentsByUnifiedABC(a.student, b.student);
+      if (effectiveMatrixSortBy === 'plus_asc') return a.totalPlus - b.totalPlus || a.netScore - a.netScore;
+      if (effectiveMatrixSortBy === 'minus_desc') return b.totalMinus - a.totalMinus || a.netScore - a.netScore;
+      if (effectiveMatrixSortBy === 'minus_asc') return a.totalMinus - b.totalMinus || a.netScore - a.netScore;
+      if (effectiveMatrixSortBy === 'group') return a.student.group - b.student.group || a.classRank - b.classRank;
+      if (effectiveMatrixSortBy === 'group_desc') return b.student.group - a.student.group || a.classRank - b.classRank;
 
       // Handle week sorting: week_X_desc or week_X_asc
       if (effectiveMatrixSortBy.startsWith('week_')) {
@@ -387,11 +399,11 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
         }
       }
 
-      return 0;
+      return a.classRank - b.classRank;
     });
 
     return list;
-  }, [cumulativeLeaderboard, matrixGroupFilter, matrixSearch, effectiveMatrixSortBy, classCrossWeekStats, shouldHideScores, isPhhs]);
+  }, [cumulativeLeaderboard, matrixGroupFilter, matrixSearch, effectiveMatrixSortBy, classCrossWeekStats, shouldHideScores, isPhhs, currentUser]);
 
   // Matrix Summary Statistics
   const matrixSummaryStats = useMemo(() => {
@@ -617,9 +629,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
   // Toggle sorting when clicking column headers
   const handleToggleColumnSort = (field: string) => {
     if (isRestrictedSort) {
-      if (field === 'name') {
-        setMatrixSortBy(effectiveMatrixSortBy === 'name' ? 'name_desc' : 'name');
-      } else if (field === 'group') {
+      if (field === 'group') {
         setMatrixSortBy(effectiveMatrixSortBy === 'group' ? 'group_desc' : 'group');
       }
       return;
@@ -638,8 +648,6 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
     if (field === 'rank') {
       setMatrixSortBy(matrixSortBy === 'rank' ? 'rank_desc' : 'rank');
-    } else if (field === 'name') {
-      setMatrixSortBy(matrixSortBy === 'name' ? 'name_desc' : 'name');
     } else if (field === 'group') {
       setMatrixSortBy(matrixSortBy === 'group' ? 'group_desc' : 'group');
     } else if (field === 'plus') {
@@ -655,7 +663,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
   // Open detail view for a student
   const handleOpenStudentDetail = (studentId: string) => {
-    if (shouldHideScores) return;
+    if (!currentUser || shouldHideScores) return;
     if (isPhhs && myChild && studentId !== myChild.id) {
       return; // Block opening other student details for PHHS
     }
@@ -731,61 +739,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
     window.print();
   };
 
-  const hideCurrentStudentDetail = shouldHideScores || (isPhhs && !isMyChild(currentStudent));
-
-  if (!currentUser) {
-    return (
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-8 sm:p-10 text-center space-y-5 shadow-xs">
-        <div className="w-16 h-16 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto border border-amber-200 dark:border-amber-800">
-          <Lock className="w-8 h-8" />
-        </div>
-        <div className="max-w-xl mx-auto space-y-2">
-          <h2 className="text-lg sm:text-xl font-black text-slate-800 dark:text-slate-100">
-            Chi Tiết Điểm &amp; Xếp Hạng Cá Nhân Yêu Cầu Đăng Nhập
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-            Ở <strong>Chế độ Khách</strong>, bạn chỉ được phép xem bảng điểm tổng hợp theo <strong>Tổ</strong> và <strong>Lớp</strong> (Mục 2.1, 2.2 và tổng hợp các Tổ). Vui lòng đăng nhập tài khoản <strong>Phụ huynh (PHHS)</strong> hoặc <strong>Quản lý</strong> để xem chi tiết điểm từng học sinh.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center justify-center gap-2.5">
-          {onOpenLogin && (
-            <button
-              type="button"
-              onClick={() =>
-                onOpenLogin(
-                  'Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) để xem chi tiết điểm con em mình qua các tuần.'
-                )
-              }
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition cursor-pointer active:scale-95"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Đăng Nhập Tài Khoản Phụ Huynh / Quản Lý</span>
-            </button>
-          )}
-          {onNavigateToWeekRanking && (
-            <button
-              type="button"
-              onClick={onNavigateToWeekRanking}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition cursor-pointer"
-            >
-              <Trophy className="w-4 h-4 text-amber-500" />
-              <span>Xem Xếp loại Tuần (4 Tổ)</span>
-            </button>
-          )}
-          {onNavigateToMonthlyRanking && (
-            <button
-              type="button"
-              onClick={onNavigateToMonthlyRanking}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition cursor-pointer"
-            >
-              <CalendarDays className="w-4 h-4 text-indigo-500" />
-              <span>Xem Xếp hạng Tháng (4 Tổ)</span>
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
+  const hideCurrentStudentDetail = !currentUser || shouldHideScores || (isPhhs && !isMyChild(currentStudent));
 
   return (
     <div className="space-y-6">
@@ -816,20 +770,22 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
             <span>2.3.2. Xếp Hạng Theo Tháng (36 HS)</span>
           </button>
 
-          <button
-            onClick={() => setViewMode('detail')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-              viewMode === 'detail'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <User className="w-4 h-4" />
-            <span>
-              Chi Tiết Cá Nhân:{' '}
-              {hideCurrentStudentDetail ? MASK_STUDENT_NAME : (currentStudent?.name || 'Học sinh')}
-            </span>
-          </button>
+          {Boolean(currentUser) && (
+            <button
+              onClick={() => setViewMode('detail')}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                viewMode === 'detail'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              <User className="w-4 h-4" />
+              <span>
+                Chi Tiết Cá Nhân:{' '}
+                {hideCurrentStudentDetail ? MASK_STUDENT_NAME : (currentStudent?.name || 'Học sinh')}
+              </span>
+            </button>
+          )}
 
           {!isPhhs && !shouldHideScores && (
             <button
@@ -931,7 +887,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
               {/* Action Buttons */}
               <div className="flex items-center gap-2 flex-wrap">
-                {!shouldHideScores && (
+                {Boolean(currentUser) && !shouldHideScores && (
                   <button
                     onClick={handleExportMatrixCSV}
                     className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer"
@@ -941,7 +897,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                     <span>{isPhhs ? 'Xuất CSV (Con của bạn)' : 'Xuất Excel / CSV'}</span>
                   </button>
                 )}
-                {!(shouldHideScores || isPhhs) && (
+                {Boolean(currentUser) && !(shouldHideScores || isPhhs) && (
                   <button
                     onClick={handlePrint}
                     className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
@@ -971,30 +927,30 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
               </div>
 
               {(() => {
-                const leaderMasked = shouldHideScores || (isPhhs && !isMyChild(matrixSummaryStats.topLeader?.student));
+                const maskLeaderName = !currentUser || shouldHideScores || (isPhhs && !isMyChild(matrixSummaryStats.topLeader?.student));
                 return (
                   <div className="bg-amber-50/70 p-3 rounded-2xl border border-amber-200/80">
                     <span className="text-[11px] font-bold text-amber-700 block">🥇 Dẫn Đầu Thi Đua</span>
                     <span className="text-base font-black text-amber-900 truncate mt-0.5 block">
-                      {leaderMasked ? MASK_STUDENT_NAME : (matrixSummaryStats.topLeader?.student.name || '—')}
+                      {maskLeaderName ? MASK_STUDENT_NAME : (matrixSummaryStats.topLeader?.student.name || '—')}
                     </span>
                     <span className="text-[10px] text-amber-700 block font-semibold">
-                      {leaderMasked ? `Tổ ? • ${MASK_SCORE}đ` : `Tổ ${matrixSummaryStats.topLeader?.student.group} • +${matrixSummaryStats.topLeader?.netScore}đ`}
+                      {shouldHideScores ? `Tổ ? • ${MASK_SCORE}đ` : `Tổ ${matrixSummaryStats.topLeader?.student.group} • +${matrixSummaryStats.topLeader?.netScore}đ`}
                     </span>
                   </div>
                 );
               })()}
 
               {(() => {
-                const topPlusMasked = shouldHideScores || (isPhhs && !isMyChild(matrixSummaryStats.topPlus?.student));
+                const maskTopPlusName = !currentUser || shouldHideScores || (isPhhs && !isMyChild(matrixSummaryStats.topPlus?.student));
                 return (
                   <div className="bg-indigo-50/70 p-3 rounded-2xl border border-indigo-200/80">
                     <span className="text-[11px] font-bold text-indigo-700 block">🌸 Tích Cực Nhất (+)</span>
                     <span className="text-base font-black text-indigo-900 truncate mt-0.5 block">
-                      {topPlusMasked ? MASK_STUDENT_NAME : (matrixSummaryStats.topPlus?.student.name || '—')}
+                      {maskTopPlusName ? MASK_STUDENT_NAME : (matrixSummaryStats.topPlus?.student.name || '—')}
                     </span>
                     <span className="text-[10px] text-indigo-700 block font-semibold">
-                      {topPlusMasked ? `${MASK_SCORE}đ thưởng` : `+${matrixSummaryStats.topPlus?.totalPlus}đ thưởng`}
+                      {shouldHideScores ? `${MASK_SCORE}đ thưởng` : `+${matrixSummaryStats.topPlus?.totalPlus}đ thưởng`}
                     </span>
                   </div>
                 );
@@ -1041,8 +997,9 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                     type="text"
                     value={matrixSearch}
                     onChange={(e) => setMatrixSearch(e.target.value)}
-                    placeholder="Tìm kiếm theo tên học sinh..."
-                    className="w-full rounded-xl border border-slate-200 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                    disabled={!currentUser || shouldHideScores}
+                    placeholder={!currentUser ? 'Ẩn danh chế độ Khách...' : 'Tìm kiếm theo tên học sinh...'}
+                    className="w-full rounded-xl border border-slate-200 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:bg-slate-50 disabled:text-slate-400"
                   />
                 </div>
 
@@ -1050,13 +1007,12 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                   <select
                     value={effectiveMatrixSortBy}
                     onChange={(e) => setMatrixSortBy(e.target.value as any)}
-                    className="rounded-xl border border-slate-200 py-1.5 px-2.5 text-xs font-semibold bg-white text-slate-700 outline-none focus:border-blue-500 cursor-pointer max-w-[240px] truncate"
+                    className="rounded-xl border border-slate-200 py-1.5 px-2.5 text-xs font-semibold bg-white text-slate-700 outline-none focus:border-blue-500 cursor-pointer max-w-[260px] truncate"
                   >
                     {isRestrictedSort ? (
                       <>
-                        <option value="name">Tên học sinh ABC (An → Vũ)</option>
-                        <option value="name_desc">Tên học sinh ngược (Vũ → An)</option>
-                        <option value="group">Theo Tổ (Tổ 1 → 4, xếp ABC)</option>
+                        <option value="rank">Mặc định</option>
+                        <option value="group">Theo Tổ (Tổ 1 → 4)</option>
                         <option value="group_desc">Theo Tổ ngược (Tổ 4 → 1)</option>
                       </>
                     ) : (
@@ -1084,15 +1040,12 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                           })}
                         </optgroup>
                         <optgroup label="🏆 SẮP XẾP TÍCH LŨY CẢ KỲ">
-                          <option value="stt">Theo danh sách lớp ABC (STT 1 → 36)</option>
                           <option value="rank">Hạng Lớp tích lũy (Top 1 → 36)</option>
                           <option value="points_desc">Tổng Điểm Ròng Giảm Dần</option>
                           <option value="points_asc">Tổng Điểm Ròng Tăng Dần</option>
                           <option value="plus_desc">Điểm Thưởng (+) Nhiều Nhất</option>
                           <option value="minus_desc">Điểm Trừ (-) Nhiều Nhất</option>
-                          <option value="name">Tên học sinh ABC (An → Vũ)</option>
-                          <option value="name_desc">Tên học sinh ngược (Vũ → An)</option>
-                          <option value="group">Theo Tổ (Tổ 1 → 4, trong tổ xếp ABC)</option>
+                          <option value="group">Theo Tổ (Tổ 1 → 4, trong tổ xếp theo hạng)</option>
                         </optgroup>
                       </>
                     )}
@@ -1146,20 +1099,8 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                     </th>
 
                     {/* Cột Tên */}
-                    <th
-                      onClick={() => handleToggleColumnSort('name')}
-                      className={`py-3 px-4 min-w-[180px] sticky left-0 bg-slate-50 z-10 shadow-[1px_0_0_#e2e8f0] cursor-pointer transition hover:bg-slate-100 ${
-                        effectiveMatrixSortBy === 'name' || effectiveMatrixSortBy === 'name_desc'
-                          ? 'bg-blue-100/60 text-blue-900 font-black'
-                          : ''
-                      }`}
-                      title="Bấm để sắp xếp theo Tên học sinh"
-                    >
-                      <div className="flex items-center gap-1">
-                        <span>Họ và Tên Học Sinh</span>
-                        {effectiveMatrixSortBy === 'name' && <span className="text-blue-600 font-black">↑ (A-Z)</span>}
-                        {effectiveMatrixSortBy === 'name_desc' && <span className="text-blue-600 font-black">↓ (Z-A)</span>}
-                      </div>
+                    <th className="py-3 px-4 min-w-[180px] sticky left-0 bg-slate-50 z-10 shadow-[1px_0_0_#e2e8f0]">
+                      <span>Họ và Tên Học Sinh</span>
                     </th>
 
                     {/* Cột Tổ */}
@@ -1285,12 +1226,12 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                 <tbody className="divide-y divide-slate-100">
                   {matrixStudentsData.map((item) => {
                     const stu = item.student;
-                    const isChild = isMyChild(stu);
-                    const hideForOtherPhhs = isPhhs && !isChild;
-                    const hideRowSensitive = shouldHideScores || hideForOtherPhhs;
-                    const isTop1 = !hideRowSensitive && item.classRank === 1;
-                    const isTop2 = !hideRowSensitive && item.classRank === 2;
-                    const isTop3 = !hideRowSensitive && item.classRank === 3;
+                    const isChild = Boolean(currentUser) && isMyChild(stu);
+                    const hideScores = shouldHideScores;
+                    const maskIdentity = shouldHideScores || !currentUser || (isPhhs && !isChild);
+                    const isTop1 = !hideScores && item.classRank === 1;
+                    const isTop2 = !hideScores && item.classRank === 2;
+                    const isTop3 = !hideScores && item.classRank === 3;
                     const visibleWeeksCount = Math.max(
                       1,
                       Array.from({ length: maxActiveWeek }, (_, i) => i + 1).filter((w) => !hiddenWeeksSet.has(w)).length
@@ -1300,18 +1241,18 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                     return (
                       <tr
                         key={stu.id}
-                        onClick={() => (!hideRowSensitive ? handleOpenStudentDetail(stu.id) : null)}
+                        onClick={() => (!maskIdentity ? handleOpenStudentDetail(stu.id) : null)}
                         className={`transition ${
-                          isChild && !shouldHideScores
+                          isChild && !hideScores
                             ? 'bg-amber-50/90 ring-2 ring-amber-400 font-medium'
-                            : hideRowSensitive
-                            ? 'bg-slate-50/40 cursor-not-allowed opacity-85'
+                            : maskIdentity
+                            ? 'bg-slate-50/40 cursor-default'
                             : 'hover:bg-blue-50/50 cursor-pointer'
                         } group`}
                       >
                         {/* Hạng Lớp */}
                         <td className="py-3 px-3 text-center">
-                          {hideRowSensitive ? (
+                          {hideScores ? (
                             <span className="font-bold text-slate-400">{MASK_RANK}</span>
                           ) : isTop1 ? (
                             <span className="w-6 h-6 mx-auto rounded-full bg-amber-400 text-amber-950 font-black text-xs flex items-center justify-center shadow-xs">
@@ -1332,30 +1273,30 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
                         {/* Họ và Tên (Sticky) */}
                         <td className={`py-3 px-4 font-bold text-slate-800 sticky left-0 z-10 shadow-[1px_0_0_#e2e8f0] transition ${
-                          isChild && !shouldHideScores ? 'bg-amber-50' : 'bg-white group-hover:bg-blue-50/50'
+                          isChild && !hideScores ? 'bg-amber-50' : 'bg-white group-hover:bg-blue-50/50'
                         }`}>
                           <div className="flex items-center gap-2">
                             <div className={`w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center shrink-0 ${
-                              hideRowSensitive
+                              maskIdentity
                                 ? 'bg-slate-100 text-slate-400'
                                 : isChild
                                 ? 'bg-amber-500 text-white shadow-xs'
                                 : 'bg-blue-100 text-blue-700'
                             }`}>
-                              {hideRowSensitive ? 'HS' : stu.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
+                              {maskIdentity ? 'HS' : stu.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
                             </div>
                             <div>
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className={`font-bold transition block ${hideRowSensitive ? 'text-slate-400' : 'text-slate-900 group-hover:text-blue-600'}`}>
-                                  {hideRowSensitive ? MASK_STUDENT_NAME : stu.name}
+                                <span className={`font-bold transition block ${maskIdentity ? 'text-slate-500 italic' : 'text-slate-900 group-hover:text-blue-600'}`}>
+                                  {maskIdentity ? MASK_STUDENT_NAME : stu.name}
                                 </span>
-                                {isChild && !shouldHideScores && (
+                                {isChild && !hideScores && (
                                   <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-500 text-white shrink-0">
                                     Con của bạn
                                   </span>
                                 )}
                               </div>
-                              {!hideRowSensitive && stu.roleInGroup && (
+                              {!maskIdentity && stu.roleInGroup && (
                                 <span className="text-[10px] text-amber-800 font-semibold">
                                   {stu.roleInGroup}
                                 </span>
@@ -1367,7 +1308,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                         {/* Tổ */}
                         <td className="py-3 px-2 text-center">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                            {hideRowSensitive ? 'T?' : `T${stu.group}`}
+                            {hideScores ? 'T?' : `T${stu.group}`}
                           </span>
                         </td>
 
@@ -1393,7 +1334,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                                   : ''
                               }`}
                             >
-                              {hideRowSensitive || isWeekColHidden ? (
+                              {hideScores || isWeekColHidden ? (
                                 <span className="text-slate-400 font-bold text-[10px]">{MASK_SCORE}</span>
                               ) : wRecordsCount > 0 || wScore !== 0 ? (
                                 <span
@@ -1422,7 +1363,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
                         {/* Thưởng (+) */}
                         <td className="py-3 px-3 text-center font-bold text-emerald-600 bg-emerald-50/30">
-                          {hideRowSensitive ? (
+                          {hideScores ? (
                             <span className="text-slate-400 font-bold text-xs">{MASK_SCORE}</span>
                           ) : (
                             item.totalPlus > 0 ? `+${item.totalPlus}` : '0'
@@ -1431,7 +1372,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
                         {/* Trừ (-) */}
                         <td className="py-3 px-3 text-center font-bold text-rose-600 bg-rose-50/30">
-                          {hideRowSensitive ? (
+                          {hideScores ? (
                             <span className="text-slate-400 font-bold text-xs">{MASK_SCORE}</span>
                           ) : (
                             item.totalMinus > 0 ? `-${item.totalMinus}` : '0'
@@ -1440,7 +1381,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
                         {/* Tổng Điểm Ròng */}
                         <td className="py-3 px-3 text-center bg-blue-50/40">
-                          {hideRowSensitive ? (
+                          {hideScores ? (
                             <span className="inline-block px-2 py-0.5 rounded-lg bg-slate-100 text-slate-400 font-bold text-xs">
                               {MASK_SCORE}
                             </span>
@@ -1461,7 +1402,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
                         {/* ĐTB/Tuần */}
                         <td className="py-3 px-3 text-center font-semibold text-indigo-700">
-                          {hideRowSensitive ? (
+                          {hideScores ? (
                             <span className="text-slate-400 font-bold text-xs">{MASK_SCORE}</span>
                           ) : (
                             `${avgWeekly}đ`
@@ -1470,7 +1411,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
                         {/* Hành động: Nút Xem Chi Tiết */}
                         <td className="py-3 px-3 text-center">
-                          {hideRowSensitive ? (
+                          {hideScores ? (
                             <button
                               disabled
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-60"
@@ -1479,6 +1420,11 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                               <Lock className="w-3.5 h-3.5" />
                               <span>Bảo mật</span>
                             </button>
+                          ) : maskIdentity ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-400 border border-slate-200">
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Ẩn danh</span>
+                            </span>
                           ) : (
                             <button
                               onClick={(e) => {

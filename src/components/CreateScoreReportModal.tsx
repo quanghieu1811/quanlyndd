@@ -85,28 +85,15 @@ export const CreateScoreReportModal: React.FC<CreateScoreReportModalProps> = ({
     }
   }, [preselectedStudent]);
 
-  // List of open academic weeks
-  const openAcademicWeeks = useMemo(() => {
-    return ACADEMIC_WEEKS.filter((w) => !isWeekLocked(weekLocks[w.week]));
-  }, [weekLocks]);
-
-  // Auto select open week if currently selected week is locked
+  // Sync week when modal opens if currentWeek changes
   React.useEffect(() => {
     if (isOpen) {
-      const curLocked = isWeekLocked(weekLocks[week]);
-      if (curLocked && openAcademicWeeks.length > 0) {
-        const candidate =
-          openAcademicWeeks.slice().reverse().find((w) => w.week <= (currentWeek || 1)) ||
-          openAcademicWeeks[0];
-        if (candidate) {
-          setWeek(candidate.week);
-          setSelectedRecordId('');
-        }
-      }
+      setWeek(currentWeek || 1);
+      setSelectedRecordId('');
     }
-  }, [isOpen, weekLocks]);
+  }, [isOpen, currentWeek]);
 
-  // Check if selected week is locked
+  // Check if selected week is locked (informational badge only)
   const selectedWeekConfig = weekLocks[week];
   const isSelectedWeekLocked = isWeekLocked(selectedWeekConfig);
 
@@ -151,15 +138,6 @@ export const CreateScoreReportModal: React.FC<CreateScoreReportModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-
-    if (isSelectedWeekLocked) {
-      setFormError(`Tuần ${week} đã KHÓA SỔ ĐIỂM. Hệ thống không cho phép gửi báo cáo cho tuần đã khóa sổ.`);
-      return;
-    }
-    if (openAcademicWeeks.length === 0) {
-      setFormError('Tất cả các tuần đều đã khóa sổ điểm. Không thể gửi báo cáo sai sót lúc này.');
-      return;
-    }
 
     if (!selectedStudentId || !currentStudent) {
       setFormError('Vui lòng chọn học sinh bị nhập sai điểm.');
@@ -301,31 +279,6 @@ export const CreateScoreReportModal: React.FC<CreateScoreReportModalProps> = ({
               </div>
             </div>
 
-            {/* Warning Banner if selected week is locked */}
-            {isSelectedWeekLocked && (
-              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 flex items-start gap-2.5 text-rose-900 dark:text-rose-200">
-                <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                <div className="space-y-0.5 text-[11px] leading-relaxed">
-                  <span className="font-black block text-rose-700 dark:text-rose-300">
-                    Tuần {week} Đã Khóa Sổ Điểm — Không Thể Báo Cáo
-                  </span>
-                  <p>
-                    Theo quy định, tuần đã khóa sổ không được phép tiếp nhận báo cáo sai sót điểm. Vui lòng chọn tuần đang mở sổ điểm để thực hiện báo cáo.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {openAcademicWeeks.length === 0 && (
-              <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-center space-y-1 text-amber-900 dark:text-amber-200 text-xs">
-                <Lock className="w-6 h-6 text-amber-600 mx-auto mb-1" />
-                <div className="font-black text-sm">Tất Cả Các Tuần Đều Đã Khóa Sổ Điểm</div>
-                <p className="text-slate-600 dark:text-slate-400 text-[11px]">
-                  Hiện tại không có tuần nào đang mở sổ điểm để gửi báo cáo sai sót.
-                </p>
-              </div>
-            )}
-
             {/* Row 1: Week & Group */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -336,8 +289,8 @@ export const CreateScoreReportModal: React.FC<CreateScoreReportModalProps> = ({
                       <Unlock className="w-3 h-3" /> Đang mở sổ điểm
                     </span>
                   ) : (
-                    <span className="text-[10px] text-rose-600 dark:text-rose-400 font-bold flex items-center gap-0.5">
-                      <Lock className="w-3 h-3" /> Đã khóa sổ điểm
+                    <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold flex items-center gap-0.5">
+                      <Lock className="w-3 h-3" /> Đã khóa sổ (Vẫn tiếp nhận báo cáo)
                     </span>
                   )}
                 </label>
@@ -353,8 +306,8 @@ export const CreateScoreReportModal: React.FC<CreateScoreReportModalProps> = ({
                     {ACADEMIC_WEEKS.map((w) => {
                       const isLocked = isWeekLocked(weekLocks[w.week]);
                       return (
-                        <option key={w.week} value={w.week} disabled={isLocked}>
-                          {w.fullLabel} {isLocked ? '(🔒 Đã khóa sổ - Không thể báo cáo)' : '(🔓 Đang mở sổ)'}
+                        <option key={w.week} value={w.week}>
+                          {w.fullLabel} {isLocked ? '(🔒 Đã khóa sổ)' : '(🔓 Đang mở sổ)'}
                         </option>
                       );
                     })}
@@ -559,20 +512,11 @@ export const CreateScoreReportModal: React.FC<CreateScoreReportModalProps> = ({
               </button>
               <button
                 type="submit"
-                disabled={isSubmitting || isSelectedWeekLocked || openAcademicWeeks.length === 0}
+                disabled={isSubmitting}
                 className="flex items-center gap-2 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black shadow-md shadow-rose-600/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isSelectedWeekLocked || openAcademicWeeks.length === 0 ? (
-                  <>
-                    <Lock className="w-4 h-4" />
-                    <span>Tuần Đã Khóa — Không Thể Báo Cáo</span>
-                  </>
-                ) : (
-                  <>
-                    <Send className="w-4 h-4" />
-                    <span>{isSubmitting ? 'Đang gửi báo cáo...' : 'Gửi Báo Cáo Sai Điểm'}</span>
-                  </>
-                )}
+                <Send className="w-4 h-4" />
+                <span>{isSubmitting ? 'Đang gửi báo cáo...' : 'Gửi Báo Cáo Sai Điểm'}</span>
               </button>
             </div>
           </form>

@@ -1192,14 +1192,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           ) : (
             <div className="space-y-2.5">
               {topStudents.map((item) => {
-                const isChild = isMyChild(item.student);
-                const hideScore = isPhhs && !isChild;
+                const isChild = Boolean(currentUser) && isMyChild(item.student);
+                const maskIdentity = !currentUser || (isPhhs && !isChild);
 
                 return (
                   <div
                     key={item.student.id}
                     onClick={() => {
-                      if (!hideScore) {
+                      if (!maskIdentity) {
                         setSelectedStudentForProgress(item.student);
                         setIsProgressModalOpen(true);
                       }
@@ -1207,11 +1207,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     className={`flex items-center justify-between p-3 rounded-2xl border text-xs transition ${
                       isChild 
                         ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 ring-1 ring-amber-400 cursor-pointer' 
-                        : hideScore
-                        ? 'bg-slate-50/60 dark:bg-slate-800/40 border-slate-100 dark:border-slate-800 cursor-not-allowed opacity-90'
+                        : maskIdentity
+                        ? 'bg-slate-50/60 dark:bg-slate-800/40 border-slate-100 dark:border-slate-800 cursor-default opacity-95'
                         : 'bg-slate-50/80 hover:bg-slate-100 border-slate-100 cursor-pointer'
                     }`}
-                    title={hideScore ? 'Bảo mật: Phụ huynh chỉ xem chi tiết của con' : 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần'}
+                    title={maskIdentity ? 'Ẩn danh tên học sinh để bảo vệ quyền riêng tư' : 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần'}
                   >
                     <div className="flex items-center gap-3">
                       <div
@@ -1229,8 +1229,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </div>
                       <div>
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-bold text-slate-800 dark:text-slate-100 hover:text-blue-600 transition block text-xs">
-                            {hideScore ? MASK_STUDENT_NAME : item.student.name}
+                          <span className="font-bold text-slate-800 dark:text-slate-100 transition block text-xs">
+                            {maskIdentity ? MASK_STUDENT_NAME : item.student.name}
                           </span>
                           {isChild && (
                             <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-500 text-white shrink-0">
@@ -1239,17 +1239,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           )}
                         </div>
                         <span className="text-[11px] text-slate-400">
-                          {hideScore ? 'Tổ ?' : `Tổ ${item.student.group}${item.student.roleInGroup ? ` (${item.student.roleInGroup})` : ''}`}
+                          {maskIdentity
+                            ? `Tổ ${item.student.group}`
+                            : `Tổ ${item.student.group}${item.student.roleInGroup ? ` (${item.student.roleInGroup})` : ''}`}
                         </span>
                       </div>
                     </div>
 
                     <div className="text-right">
                       <span className="font-black text-emerald-600 text-sm block">
-                        {hideScore ? MASK_SCORE : `+${item.plus}đ`}
+                        +{item.plus}đ
                       </span>
                       <span className="text-[10px] text-slate-400">
-                        Ròng: {hideScore ? `${MASK_SCORE} (Bảo mật)` : `${item.total > 0 ? `+${item.total}` : item.total}đ`}
+                        Ròng: {item.total > 0 ? `+${item.total}` : item.total}đ
                       </span>
                     </div>
                   </div>
@@ -1285,55 +1287,73 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   Không có học sinh nào bị trừ điểm trong phạm vi đang chọn! Rất tốt.
                 </div>
               ) : (
-                needAttentionStudents.map((item) => (
-                  <div
-                    key={item.student.id}
-                    onClick={() => {
-                      setSelectedStudentForProgress(item.student);
-                      setIsProgressModalOpen(true);
-                    }}
-                    className={`flex items-center justify-between p-3 rounded-2xl border text-xs transition cursor-pointer hover:border-rose-300 ${
-                      item.isPenaltyWarning
-                        ? 'bg-rose-50/60 border-rose-200'
-                        : 'bg-slate-50/80 border-slate-100'
-                    }`}
-                    title="Bấm để xem lịch sử và biểu đồ thi đua qua các tuần"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`w-7 h-7 rounded-xl font-bold flex items-center justify-center text-xs ${
-                          item.isPenaltyWarning
-                            ? 'bg-rose-500 text-white'
-                            : 'bg-slate-200 text-slate-600'
-                        }`}
-                      >
-                        !
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-slate-800 hover:text-blue-600 transition">{item.student.name}</span>
-                          {item.isPenaltyWarning && (
-                            <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-rose-600 text-white">
-                              Chép phạt (&gt;6đ)
-                            </span>
-                          )}
+                needAttentionStudents.map((item) => {
+                  const isChild = Boolean(currentUser) && isMyChild(item.student);
+                  const maskIdentity = !currentUser || (isPhhs && !isChild);
+                  return (
+                    <div
+                      key={item.student.id}
+                      onClick={() => {
+                        if (!maskIdentity) {
+                          setSelectedStudentForProgress(item.student);
+                          setIsProgressModalOpen(true);
+                        }
+                      }}
+                      className={`flex items-center justify-between p-3 rounded-2xl border text-xs transition ${
+                        maskIdentity
+                          ? 'bg-slate-50/80 border-slate-100 cursor-default'
+                          : item.isPenaltyWarning
+                          ? 'bg-rose-50/60 border-rose-200 cursor-pointer hover:border-rose-300'
+                          : 'bg-slate-50/80 border-slate-100 cursor-pointer hover:border-rose-300'
+                      }`}
+                      title={maskIdentity ? 'Ẩn danh tên học sinh để bảo vệ quyền riêng tư' : 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần'}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`w-7 h-7 rounded-xl font-bold flex items-center justify-center text-xs ${
+                            item.isPenaltyWarning
+                              ? 'bg-rose-500 text-white'
+                              : 'bg-slate-200 text-slate-600'
+                          }`}
+                        >
+                          !
                         </div>
-                        <span className="text-[11px] text-slate-400 block">
-                          Tổ {item.student.group} • {item.schoolErrors > 0 ? `${item.schoolErrors} lỗi sao đỏ trường` : 'Lỗi nề nếp lớp'}
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-slate-800 transition">
+                              {maskIdentity ? MASK_STUDENT_NAME : item.student.name}
+                            </span>
+                            {isChild && (
+                              <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-500 text-white shrink-0">
+                                Con của bạn
+                              </span>
+                            )}
+                            {!maskIdentity && item.isPenaltyWarning && (
+                              <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-rose-600 text-white">
+                                Chép phạt (&gt;6đ)
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-slate-400 block">
+                            Tổ {item.student.group}
+                            {!maskIdentity
+                              ? ` • ${item.schoolErrors > 0 ? `${item.schoolErrors} lỗi sao đỏ trường` : 'Lỗi nề nếp lớp'}`
+                              : ''}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="text-right">
+                        <span className="font-black text-rose-600 text-sm block">
+                          -{item.minus}đ
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          Ròng: {item.net}đ
                         </span>
                       </div>
                     </div>
-
-                    <div className="text-right">
-                      <span className="font-black text-rose-600 text-sm block">
-                        -{item.minus}đ
-                      </span>
-                      <span className="text-[10px] text-slate-400">
-                        Ròng: {item.net}đ
-                      </span>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           )}

@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Student, PointRecord, SchoolClass, SchoolSystemConfig } from '../types.ts';
 import { ACADEMIC_MONTHS, AcademicMonthInfo, detectAcademicMonthFromWeek } from '../utils/academicWeeks.ts';
-import { compareStudentsByUnifiedABC, getStudentCanonicalSTT } from '../utils/vietnameseSorting.ts';
+import { getStudentCanonicalSTT } from '../utils/vietnameseSorting.ts';
 import { useTheme } from '../context/ThemeContext.tsx';
 import { saveSchoolClass } from '../services/db.ts';
 import {
@@ -271,11 +271,11 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
   }, [students, records, activeMonthInfo, prevMonthInfo, selectedClass, currentWeek, hiddenWeeksSet, isTeacherOrAdmin]);
 
   const effectiveSortBy = useMemo(() => {
-    if (effectiveHideData || isPhhs) {
-      return sortBy === 'group' ? 'group' : 'name';
+    if (effectiveHideData) {
+      return sortBy === 'group' ? 'group' : 'rank';
     }
     return sortBy;
-  }, [effectiveHideData, isPhhs, sortBy]);
+  }, [effectiveHideData, sortBy]);
 
   // Filtered & sorted student list for table
   const filteredStudents = useMemo(() => {
@@ -283,24 +283,30 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
       const matchGroup = groupFilter === 'all' || item.student?.group === groupFilter;
       const q = searchQuery.trim().toLowerCase();
       if (!q) return matchGroup;
-      const canMatchName = !effectiveHideData && (!isPhhs || isMyChild(item.student));
+      const canMatchName = !effectiveHideData && Boolean(currentUser) && (!isPhhs || isMyChild(item.student));
       const matchName = canMatchName && (item.student?.name || '').toLowerCase().includes(q);
       const matchGroupQuery = `tổ ${item.student?.group || ''}`.includes(q);
       return matchGroup && (matchName || matchGroupQuery);
     });
 
+    if (effectiveHideData) {
+      list.sort((a, b) => {
+        if (effectiveSortBy === 'group') return a.student.group - b.student.group || a.student.id.localeCompare(b.student.id);
+        return a.student.id.localeCompare(b.student.id);
+      });
+      return list;
+    }
+
     list.sort((a, b) => {
       if (effectiveSortBy === 'rank') return a.classRank - b.classRank;
       if (effectiveSortBy === 'rank_desc') return b.classRank - a.classRank;
-      if (effectiveSortBy === 'name' || effectiveSortBy === 'stt') return compareStudentsByUnifiedABC(a.student, b.student);
-      if (effectiveSortBy === 'name_desc') return compareStudentsByUnifiedABC(b.student, a.student);
-      if (effectiveSortBy === 'group') return a.student.group - b.student.group || compareStudentsByUnifiedABC(a.student, b.student);
+      if (effectiveSortBy === 'group') return a.student.group - b.student.group || a.classRank - b.classRank;
       if (effectiveSortBy === 'points_desc') return b.netScore - a.netScore || a.classRank - b.classRank;
       if (effectiveSortBy === 'points_asc') return a.netScore - b.netScore || a.classRank - b.classRank;
       if (effectiveSortBy === 'plus_desc') return b.plus - a.plus || a.classRank - b.classRank;
       if (effectiveSortBy === 'minus_desc') return b.minus - a.minus || a.classRank - b.classRank;
       if (effectiveSortBy === 'progress') return (b.rankDelta ?? -99) - (a.rankDelta ?? -99);
-      return 0;
+      return a.classRank - b.classRank;
     });
 
     return list;
@@ -388,40 +394,6 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
       setIsUpdatingVisibility(false);
     }
   };
-
-  if (!currentUser) {
-    return (
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-8 text-center space-y-4 shadow-xs">
-        <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto border border-amber-200 dark:border-amber-800">
-          <Lock className="w-7 h-7" />
-        </div>
-        <div className="max-w-lg mx-auto space-y-1.5">
-          <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
-            Bảng Xếp Hạng Cá Nhân Theo Tháng Yêu Cầu Đăng Nhập
-          </h3>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-            Ở <strong>Chế độ Khách</strong>, bạn chỉ có thể xem bảng điểm tổng hợp theo <strong>Tổ</strong> và <strong>Lớp</strong>. Vui lòng đăng nhập tài khoản <strong>Phụ huynh (PHHS)</strong> hoặc <strong>Quản lý</strong> để xem chi tiết từng học sinh.
-          </p>
-        </div>
-        {onOpenLogin && (
-          <div>
-            <button
-              type="button"
-              onClick={() =>
-                onOpenLogin(
-                  'Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) hoặc Quản lý để xem bảng xếp hạng học sinh theo tháng.'
-                )
-              }
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition cursor-pointer active:scale-95"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Đăng Nhập Tài Khoản Phụ Huynh / Quản Lý</span>
-            </button>
-          </div>
-        )}
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
@@ -537,7 +509,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
               </select>
             </div>
 
-            {!effectiveHideData && (
+            {!effectiveHideData && Boolean(currentUser) && (
               <button
                 onClick={handleExportCSV}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition cursor-pointer"
@@ -548,7 +520,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
               </button>
             )}
 
-            {!effectiveHideData && !isPhhs && (
+            {!effectiveHideData && Boolean(currentUser) && !isPhhs && (
               <button
                 onClick={() => window.print()}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 transition cursor-pointer"
@@ -574,22 +546,20 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
             <div className="bg-amber-50/70 dark:bg-amber-950/40 p-3 rounded-2xl border border-amber-200/80 dark:border-amber-800/60">
               <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 block">👑 Quán Quân {activeMonthInfo.shortLabel}</span>
               <span className="text-base font-black text-amber-950 dark:text-amber-200 truncate mt-0.5 block">
-                {isPhhs && !isMyChild(top1?.student) ? MASK_STUDENT_NAME : (top1?.student.name || '—')}
+                {!currentUser || (isPhhs && !isMyChild(top1?.student)) ? MASK_STUDENT_NAME : (top1?.student.name || '—')}
               </span>
               <span className="text-[10px] text-amber-700 dark:text-amber-400 block font-semibold">
-                {isPhhs && !isMyChild(top1?.student)
-                  ? `Tổ ? • ${MASK_SCORE}`
-                  : `Tổ ${top1?.student.group} • ${top1?.netScore}đ (+${top1?.plus} thưởng)`}
+                {top1 ? `Tổ ${top1.student.group} • ${top1.netScore}đ (+${top1.plus} thưởng)` : '—'}
               </span>
             </div>
 
             <div className="bg-blue-50/70 dark:bg-blue-950/40 p-3 rounded-2xl border border-blue-200/80 dark:border-blue-800/60">
               <span className="text-[11px] font-bold text-blue-700 dark:text-blue-400 block">📊 ĐTB Học Sinh Tháng</span>
               <span className="text-2xl font-black text-blue-900 dark:text-blue-200 mt-0.5 block">
-                {isPhhs ? MASK_SCORE : `${avgMonthScore}đ`}
+                {`${avgMonthScore}đ`}
               </span>
               <span className="text-[10px] text-blue-600 dark:text-blue-400 block font-medium">
-                {isPhhs ? 'Bảo mật theo quy định PHHS' : `Trung bình ${students.length || 36} học sinh`}
+                {`Trung bình ${students.length || 36} học sinh`}
               </span>
             </div>
 
@@ -597,16 +567,14 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
               <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 block">🚀 Tiến Bộ Vượt Bậc</span>
               {(() => {
                 const target = mostImproved || top1;
-                const hideTarget = isPhhs && !isMyChild(target?.student);
+                const hideTargetName = !currentUser || (isPhhs && !isMyChild(target?.student));
                 return (
                   <>
                     <span className="text-base font-black text-emerald-900 dark:text-emerald-200 truncate mt-0.5 block">
-                      {hideTarget ? MASK_STUDENT_NAME : (target?.student.name || '—')}
+                      {hideTargetName ? MASK_STUDENT_NAME : (target?.student.name || '—')}
                     </span>
                     <span className="text-[10px] text-emerald-700 dark:text-emerald-400 block font-semibold">
-                      {hideTarget
-                        ? MASK_SCORE
-                        : mostImproved?.rankDelta
+                      {mostImproved?.rankDelta
                         ? `▲ Tăng +${mostImproved.rankDelta} bậc thứ hạng`
                         : 'Duy trì phong độ'}
                     </span>
@@ -618,10 +586,10 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
             <div className="bg-indigo-50/70 dark:bg-indigo-950/40 p-3 rounded-2xl border border-indigo-200/80 dark:border-indigo-800/60">
               <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-400 block">🌸 Kiện Tướng Hoa Điểm 10</span>
               <span className="text-base font-black text-indigo-900 dark:text-indigo-200 truncate mt-0.5 block">
-                {isPhhs && !isMyChild(topPlusStudent?.student) ? MASK_STUDENT_NAME : (topPlusStudent?.student.name || '—')}
+                {!currentUser || (isPhhs && !isMyChild(topPlusStudent?.student)) ? MASK_STUDENT_NAME : (topPlusStudent?.student.name || '—')}
               </span>
               <span className="text-[10px] text-indigo-700 dark:text-indigo-400 block font-semibold">
-                {isPhhs && !isMyChild(topPlusStudent?.student) ? MASK_SCORE : `+${topPlusStudent?.plus} điểm thưởng trong tháng`}
+                {`+${topPlusStudent?.plus || 0} điểm thưởng trong tháng`}
               </span>
             </div>
           </div>
@@ -657,16 +625,16 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
           <div className="grid grid-cols-3 gap-2 sm:gap-4 max-w-2xl mx-auto items-end pt-2 pb-1">
             {/* Top 2: Silver */}
             {top2 && (() => {
-              const isChild = isMyChild(top2.student);
-              const hideScore = isPhhs && !isChild;
+              const isChild = Boolean(currentUser) && isMyChild(top2.student);
+              const maskIdentity = !currentUser || (isPhhs && !isChild);
               return (
                 <div
-                  onClick={() => (!hideScore ? onOpenStudentDetail(top2.student.id) : null)}
-                  className={`bg-white/10 ${!hideScore ? 'hover:bg-white/15 cursor-pointer transform hover:-translate-y-1' : 'cursor-not-allowed opacity-90'} backdrop-blur-md rounded-2xl sm:rounded-3xl p-3 sm:p-4 text-center border border-white/15 transition shadow-md flex flex-col items-center ${isChild ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''}`}
+                  onClick={() => (!maskIdentity ? onOpenStudentDetail(top2.student.id) : null)}
+                  className={`bg-white/10 ${!maskIdentity ? 'hover:bg-white/15 cursor-pointer transform hover:-translate-y-1' : 'cursor-default opacity-95'} backdrop-blur-md rounded-2xl sm:rounded-3xl p-3 sm:p-4 text-center border border-white/15 transition shadow-md flex flex-col items-center ${isChild ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''}`}
                 >
                   <div className="relative mb-2">
                     <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-slate-400 to-slate-200 text-slate-900 font-black text-base sm:text-lg flex items-center justify-center shadow-lg">
-                      {hideScore ? 'HS' : top2.student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
+                      {maskIdentity ? 'HS' : top2.student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
                     </div>
                     <span className="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-full bg-slate-300 text-slate-900 font-black text-xs flex items-center justify-center shadow-sm">
                       🥈
@@ -674,16 +642,16 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                   </div>
                   <span className="text-[11px] sm:text-xs font-bold text-slate-300 block">Á Quân 1</span>
                   <span className="text-xs sm:text-sm font-black text-white truncate max-w-full block mt-0.5">
-                    {hideScore ? MASK_STUDENT_NAME : top2.student.name}
+                    {maskIdentity ? MASK_STUDENT_NAME : top2.student.name}
                   </span>
                   {isChild && (
                     <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-400 text-amber-950 mt-0.5">Con của bạn</span>
                   )}
                   <span className="text-[10px] text-blue-200 block font-medium">
-                    {hideScore ? 'Tổ ?' : `Tổ ${top2.student.group}`}
+                    Tổ {top2.student.group}
                   </span>
                   <div className="mt-2 px-2 py-0.5 rounded-lg bg-white/20 text-white font-black text-xs sm:text-sm">
-                    {hideScore ? '*** (Bảo mật)' : `${top2.netScore}đ`}
+                    {top2.netScore}đ
                   </div>
                 </div>
               );
@@ -691,12 +659,12 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
 
             {/* Top 1: Gold (Center & Taller) */}
             {top1 && (() => {
-              const isChild = isMyChild(top1.student);
-              const hideScore = isPhhs && !isChild;
+              const isChild = Boolean(currentUser) && isMyChild(top1.student);
+              const maskIdentity = !currentUser || (isPhhs && !isChild);
               return (
                 <div
-                  onClick={() => (!hideScore ? onOpenStudentDetail(top1.student.id) : null)}
-                  className={`bg-gradient-to-b from-amber-500/30 to-amber-600/20 ${!hideScore ? 'hover:from-amber-500/40 hover:to-amber-600/30 cursor-pointer transform hover:-translate-y-1.5' : 'cursor-not-allowed opacity-90'} backdrop-blur-md rounded-2xl sm:rounded-3xl p-3 sm:p-5 text-center border-2 border-amber-400/60 transition shadow-xl flex flex-col items-center relative -mt-3 ${isChild ? 'ring-4 ring-amber-300 shadow-amber-500/50' : ''}`}
+                  onClick={() => (!maskIdentity ? onOpenStudentDetail(top1.student.id) : null)}
+                  className={`bg-gradient-to-b from-amber-500/30 to-amber-600/20 ${!maskIdentity ? 'hover:from-amber-500/40 hover:to-amber-600/30 cursor-pointer transform hover:-translate-y-1.5' : 'cursor-default opacity-95'} backdrop-blur-md rounded-2xl sm:rounded-3xl p-3 sm:p-5 text-center border-2 border-amber-400/60 transition shadow-xl flex flex-col items-center relative -mt-3 ${isChild ? 'ring-4 ring-amber-300 shadow-amber-500/50' : ''}`}
                 >
                   <div className="absolute -top-3.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-amber-950 font-black text-[10px] shadow-sm flex items-center gap-1">
                     <span>👑</span>
@@ -704,7 +672,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                   </div>
                   <div className="relative mb-2 mt-1">
                     <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-amber-400 to-yellow-300 text-amber-950 font-black text-lg sm:text-xl flex items-center justify-center shadow-xl shadow-amber-500/30">
-                      {hideScore ? 'HS' : top1.student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
+                      {maskIdentity ? 'HS' : top1.student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
                     </div>
                     <span className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-amber-400 text-amber-950 font-black text-sm flex items-center justify-center shadow-md">
                       🥇
@@ -712,16 +680,16 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                   </div>
                   <span className="text-xs font-extrabold text-amber-300 block">Hạng 1 Toàn Lớp</span>
                   <span className="text-sm sm:text-base font-black text-white truncate max-w-full block mt-0.5">
-                    {hideScore ? MASK_STUDENT_NAME : top1.student.name}
+                    {maskIdentity ? MASK_STUDENT_NAME : top1.student.name}
                   </span>
                   {isChild && (
                     <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-400 text-amber-950 mt-0.5">Con của bạn</span>
                   )}
                   <span className="text-[11px] text-amber-200 block font-medium">
-                    {hideScore ? 'Tổ ?' : `Tổ ${top1.student.group}${top1.student.roleInGroup ? ` • ${top1.student.roleInGroup}` : ''}`}
+                    {maskIdentity ? `Tổ ${top1.student.group}` : `Tổ ${top1.student.group}${top1.student.roleInGroup ? ` • ${top1.student.roleInGroup}` : ''}`}
                   </span>
                   <div className="mt-2.5 px-3 py-1 rounded-xl bg-amber-400 text-amber-950 font-black text-sm sm:text-base shadow-sm">
-                    {hideScore ? '*** (Bảo mật)' : `${top1.netScore}đ`}
+                    {top1.netScore}đ
                   </div>
                 </div>
               );
@@ -729,16 +697,16 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
 
             {/* Top 3: Bronze */}
             {top3 && (() => {
-              const isChild = isMyChild(top3.student);
-              const hideScore = isPhhs && !isChild;
+              const isChild = Boolean(currentUser) && isMyChild(top3.student);
+              const maskIdentity = !currentUser || (isPhhs && !isChild);
               return (
                 <div
-                  onClick={() => (!hideScore ? onOpenStudentDetail(top3.student.id) : null)}
-                  className={`bg-white/10 ${!hideScore ? 'hover:bg-white/15 cursor-pointer transform hover:-translate-y-1' : 'cursor-not-allowed opacity-90'} backdrop-blur-md rounded-2xl sm:rounded-3xl p-3 sm:p-4 text-center border border-white/15 transition shadow-md flex flex-col items-center ${isChild ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''}`}
+                  onClick={() => (!maskIdentity ? onOpenStudentDetail(top3.student.id) : null)}
+                  className={`bg-white/10 ${!maskIdentity ? 'hover:bg-white/15 cursor-pointer transform hover:-translate-y-1' : 'cursor-default opacity-95'} backdrop-blur-md rounded-2xl sm:rounded-3xl p-3 sm:p-4 text-center border border-white/15 transition shadow-md flex flex-col items-center ${isChild ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''}`}
                 >
                   <div className="relative mb-2">
                     <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-amber-700 to-amber-600 text-white font-black text-base sm:text-lg flex items-center justify-center shadow-lg">
-                      {hideScore ? 'HS' : top3.student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
+                      {maskIdentity ? 'HS' : top3.student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
                     </div>
                     <span className="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-full bg-amber-700 text-white font-black text-xs flex items-center justify-center shadow-sm">
                       🥉
@@ -746,16 +714,16 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                   </div>
                   <span className="text-[11px] sm:text-xs font-bold text-amber-300 block">Á Quân 2</span>
                   <span className="text-xs sm:text-sm font-black text-white truncate max-w-full block mt-0.5">
-                    {hideScore ? MASK_STUDENT_NAME : top3.student.name}
+                    {maskIdentity ? MASK_STUDENT_NAME : top3.student.name}
                   </span>
                   {isChild && (
                     <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-400 text-amber-950 mt-0.5">Con của bạn</span>
                   )}
                   <span className="text-[10px] text-blue-200 block font-medium">
-                    {hideScore ? 'Tổ ?' : `Tổ ${top3.student.group}`}
+                    Tổ {top3.student.group}
                   </span>
                   <div className="mt-2 px-2 py-0.5 rounded-lg bg-white/20 text-white font-black text-xs sm:text-sm">
-                    {hideScore ? '*** (Bảo mật)' : `${top3.netScore}đ`}
+                    {top3.netScore}đ
                   </div>
                 </div>
               );
@@ -816,7 +784,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
               onChange={(e) => setSortBy(e.target.value)}
               className="rounded-xl border border-slate-200 dark:border-slate-700 py-1.5 px-3 text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 outline-none cursor-pointer"
             >
-              {!effectiveHideData && !isPhhs && (
+              {!effectiveHideData ? (
                 <>
                   <option value="rank">🏆 Hạng Tháng (Top 1 → {students.length})</option>
                   <option value="points_desc">Điểm Tháng Giảm Dần (Cao → Thấp)</option>
@@ -824,10 +792,14 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                   <option value="progress">🚀 Tiến bộ thứ hạng nhiều nhất</option>
                   <option value="plus_desc">Điểm Thưởng (+) Nhiều Nhất</option>
                   <option value="minus_desc">Điểm Trừ (-) Nhiều Nhất</option>
+                  <option value="group">Theo Tổ (Tổ 1 → 4, trong tổ xếp theo hạng)</option>
+                </>
+              ) : (
+                <>
+                  <option value="rank">Mặc định</option>
+                  <option value="group">Theo Tổ (Tổ 1 → 4)</option>
                 </>
               )}
-              <option value="name">Tên học sinh ABC (STT 1 → {students.length})</option>
-              <option value="group">Theo Tổ (Tổ 1 → 4, trong tổ xếp ABC)</option>
             </select>
           </div>
         </div>
@@ -865,28 +837,28 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredStudents.map((item) => {
                 const stu = item.student;
-                const isChild = isMyChild(stu);
-                const hideForOtherPhhs = isPhhs && !isChild;
-                const effectiveRowHide = effectiveHideData || hideForOtherPhhs;
-                const isTop1 = item.classRank === 1;
-                const isTop2 = item.classRank === 2;
-                const isTop3 = item.classRank === 3;
+                const isChild = Boolean(currentUser) && isMyChild(stu);
+                const hideScores = effectiveHideData;
+                const maskIdentity = effectiveHideData || !currentUser || (isPhhs && !isChild);
+                const isTop1 = !hideScores && item.classRank === 1;
+                const isTop2 = !hideScores && item.classRank === 2;
+                const isTop3 = !hideScores && item.classRank === 3;
 
                 return (
                   <tr
                     key={stu.id}
-                    onClick={() => !effectiveRowHide ? onOpenStudentDetail(stu.id) : null}
+                    onClick={() => (!maskIdentity ? onOpenStudentDetail(stu.id) : null)}
                     className={`transition ${
                       isChild
                         ? 'bg-amber-50/90 dark:bg-amber-950/40 ring-2 ring-amber-400 dark:ring-amber-500 font-medium'
-                        : effectiveRowHide
-                        ? 'bg-slate-50/30 dark:bg-slate-900/30 cursor-not-allowed opacity-85'
+                        : maskIdentity
+                        ? 'bg-slate-50/30 dark:bg-slate-900/30 cursor-default'
                         : 'hover:bg-amber-50/40 dark:hover:bg-slate-800/60 cursor-pointer'
                     } group`}
                   >
                     {/* Hạng Tháng */}
                     <td className="py-3 px-3 text-center">
-                      {effectiveRowHide ? (
+                      {hideScores ? (
                         <span className="font-bold text-slate-400">{MASK_RANK}</span>
                       ) : isTop1 ? (
                         <span className="w-6 h-6 mx-auto rounded-full bg-amber-400 text-amber-950 font-black text-xs flex items-center justify-center shadow-xs">
@@ -911,31 +883,31 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                     }`}>
                       <div className="flex items-center gap-2">
                         <div className={`w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center shrink-0 ${
-                          isChild 
-                            ? 'bg-amber-500 text-white shadow-xs' 
-                            : effectiveRowHide
+                          isChild
+                            ? 'bg-amber-500 text-white shadow-xs'
+                            : maskIdentity
                             ? 'bg-slate-100 dark:bg-slate-800 text-slate-400'
                             : 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300'
                         }`}>
-                          {effectiveRowHide ? 'HS' : stu.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
+                          {maskIdentity ? 'HS' : stu.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
                         </div>
                         <div>
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className={`font-bold ${effectiveRowHide ? 'text-slate-400' : 'text-slate-900 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400'} transition`}>
-                              {effectiveRowHide ? MASK_STUDENT_NAME : stu.name}
+                            <span className={`font-bold ${maskIdentity ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-900 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400'} transition`}>
+                              {maskIdentity ? MASK_STUDENT_NAME : stu.name}
                             </span>
                             {isChild && (
                               <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-500 text-white shrink-0 shadow-2xs">
                                 Con của bạn
                               </span>
                             )}
-                            {!effectiveRowHide && (
+                            {!maskIdentity && (
                               <span className="text-[9px] font-bold text-slate-400 bg-slate-100 dark:bg-slate-800 px-1 rounded" title={`STT toàn lớp: #${getStudentCanonicalSTT(stu)}`}>
                                 #{getStudentCanonicalSTT(stu)}
                               </span>
                             )}
                           </div>
-                          {!effectiveRowHide && stu.roleInGroup && (
+                          {!maskIdentity && stu.roleInGroup && (
                             <span className="text-[10px] text-amber-800 dark:text-amber-400 font-semibold block">
                               {stu.roleInGroup}
                             </span>
@@ -947,14 +919,14 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                     {/* Tổ */}
                     <td className="py-3 px-2 text-center">
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                        {effectiveRowHide ? 'T?' : `T${stu.group}`}
+                        {hideScores ? 'T?' : `T${stu.group}`}
                       </span>
                     </td>
 
                     {/* Điểm từng tuần trong tháng */}
                     {item.weeklyBreakdown.map((wb) => (
                       <td key={wb.week} className="py-3 px-2 text-center">
-                        {wb.isHidden || effectiveRowHide ? (
+                        {wb.isHidden || hideScores ? (
                           <span className="text-slate-400 font-bold text-[10px]">{MASK_SCORE}</span>
                         ) : !wb.hasStarted ? (
                           <span className="text-slate-300 dark:text-slate-600 text-[11px]">—</span>
@@ -988,7 +960,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
 
                     {/* Thưởng (+) */}
                     <td className="py-3 px-3 text-center font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50/20 dark:bg-emerald-950/10">
-                      {effectiveRowHide ? (
+                      {hideScores ? (
                         <span className="text-slate-400 font-bold text-xs">{MASK_SCORE}</span>
                       ) : (
                         item.plus > 0 ? `+${item.plus}` : '0'
@@ -997,7 +969,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
 
                     {/* Trừ (-) */}
                     <td className="py-3 px-3 text-center font-bold text-rose-600 dark:text-rose-400 bg-rose-50/20 dark:bg-rose-950/10">
-                      {effectiveRowHide ? (
+                      {hideScores ? (
                         <span className="text-slate-400 font-bold text-xs">{MASK_SCORE}</span>
                       ) : (
                         item.minus > 0 ? `-${item.minus}` : '0'
@@ -1006,7 +978,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
 
                     {/* Tổng Điểm Tháng */}
                     <td className="py-3 px-3 text-center bg-amber-50/30 dark:bg-amber-950/20">
-                      {effectiveRowHide ? (
+                      {hideScores ? (
                         <span className="inline-block px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 font-bold text-xs">
                           *** (Bảo mật)
                         </span>
@@ -1040,7 +1012,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                     {/* Hạng Trong Tổ */}
                     <td className="py-3 px-3 text-center">
                       <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        {effectiveRowHide ? (
+                        {hideScores ? (
                           <span className="text-slate-400">{MASK_RANK}</span>
                         ) : item.groupRank === 1 ? (
                           <span className="text-amber-600 dark:text-amber-400 font-black">🥇 #1</span>
@@ -1052,7 +1024,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
 
                     {/* Tiến Bộ / Biến Động */}
                     <td className="py-3 px-3 text-center">
-                      {effectiveRowHide ? (
+                      {hideScores ? (
                         <span className="text-slate-400 text-[11px]">{MASK_SCORE}</span>
                       ) : item.rankDelta !== undefined ? (
                         item.rankDelta > 0 ? (
@@ -1075,7 +1047,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
 
                     {/* Danh hiệu tháng */}
                     <td className="py-3 px-3 text-center">
-                      {effectiveRowHide ? (
+                      {hideScores ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700">
                           <Lock className="w-3 h-3" />
                           <span>Bảo mật</span>
@@ -1092,22 +1064,29 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
 
                     {/* Hành Động */}
                     <td className="py-3 px-3 text-center">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!effectiveRowHide) onOpenStudentDetail(stu.id);
-                        }}
-                        disabled={effectiveRowHide}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold transition shadow-2xs border cursor-pointer ${
-                          effectiveRowHide
-                            ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700 cursor-not-allowed opacity-60'
-                            : 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 hover:bg-amber-500 hover:text-white border-amber-200 dark:border-amber-800'
-                        }`}
-                        title={effectiveRowHide ? 'Bảo mật: Dữ liệu đang được ẩn' : 'Xem hồ sơ chi tiết'}
-                      >
-                        {effectiveRowHide ? <Lock className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                        <span>{effectiveRowHide ? 'Bảo mật' : 'Xem chi tiết'}</span>
-                      </button>
+                      {hideScores ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700 opacity-70">
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>Bảo mật</span>
+                        </span>
+                      ) : maskIdentity ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700">
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Ẩn danh</span>
+                        </span>
+                      ) : (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenStudentDetail(stu.id);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold transition shadow-2xs border cursor-pointer bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 hover:bg-amber-500 hover:text-white border-amber-200 dark:border-amber-800"
+                          title="Xem hồ sơ chi tiết"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Xem chi tiết</span>
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );

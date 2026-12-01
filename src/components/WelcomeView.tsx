@@ -262,7 +262,7 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-3">
                 {currentUser
                   ? 'Sổ theo dõi cộng/trừ điểm trực tiếp theo từng học sinh trong 4 tổ.'
-                  : 'Theo dõi tổng điểm và thứ hạng 4 tổ. Đăng nhập để xem chi tiết từng học sinh.'}
+                  : 'Theo dõi điểm số và thứ hạng 4 tổ (tên học sinh được ẩn danh ở chế độ Khách).'}
               </p>
 
               {/* 4 Group Quick Links */}
@@ -318,17 +318,10 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
                   <ChevronRight className="w-3 h-3 opacity-60" />
                 </button>
                 <button
-                  onClick={() =>
-                    currentUser
-                      ? onNavigateTab('student_progress')
-                      : onOpenLogin()
-                  }
+                  onClick={() => onNavigateTab('student_progress')}
                   className="w-full p-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950 text-slate-700 dark:text-slate-200 text-xs font-bold transition flex items-center justify-between cursor-pointer border border-slate-200/60 dark:border-slate-700"
                 >
-                  <span className="flex items-center gap-1.5">
-                    {!currentUser && <Lock className="w-3 h-3 text-amber-600 shrink-0" />}
-                    <span>2.3. Ma Trận &amp; Điểm 36 Bạn</span>
-                  </span>
+                  <span>2.3. Ma Trận &amp; Điểm 36 Bạn</span>
                   <ChevronRight className="w-3 h-3 opacity-60" />
                 </button>
               </div>
@@ -538,24 +531,7 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
                 <span className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-2.5">
                   🌟 Top Học Sinh Xuất Sắc Tuần Này:
                 </span>
-                {!currentUser ? (
-                  <div className="py-5 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 text-center space-y-2.5">
-                    <Lock className="w-6 h-6 text-blue-600 mx-auto" />
-                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                      Chi Tiết Học Sinh Cần Đăng Nhập
-                    </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Chế độ Khách chỉ xem được bảng điểm theo Tổ và Lớp. Vui lòng đăng nhập tài khoản Phụ huynh để xem chi tiết con em mình.
-                    </p>
-                    <button
-                      onClick={onOpenLogin}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] transition cursor-pointer shadow-xs"
-                    >
-                      <User className="w-3.5 h-3.5" />
-                      <span>Đăng nhập Phụ huynh / Cán bộ</span>
-                    </button>
-                  </div>
-                ) : shouldHideScores ? (
+                {shouldHideScores ? (
                   <div className="py-6 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 text-center space-y-2">
                     <Lock className="w-6 h-6 text-slate-400 mx-auto" />
                     <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
@@ -568,8 +544,8 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
                 ) : (
                   <div className="space-y-2">
                     {top3Students.map((stuItem, idx) => {
-                      const isChild = isMyChildStudent(stuItem.student, currentUser);
-                      const maskClassmate = isPhhs && !isChild;
+                      const isChild = Boolean(currentUser) && isMyChildStudent(stuItem.student, currentUser);
+                      const maskStudentName = !currentUser || (isPhhs && !isChild);
                       return (
                         <div
                           key={stuItem.student.id}
@@ -588,16 +564,16 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
                               {idx + 1}
                             </span>
                             <div>
-                              <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                                {maskClassmate ? MASK_STUDENT_NAME : stuItem.student.name}
+                              <span className={`font-bold block ${maskStudentName ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200'}`}>
+                                {maskStudentName ? MASK_STUDENT_NAME : stuItem.student.name}
                               </span>
                               <span className="text-[10px] text-slate-400">
-                                {maskClassmate ? 'Tổ ?' : `Tổ ${stuItem.student.group}`}
+                                Tổ {stuItem.student.group}
                               </span>
                             </div>
                           </div>
-                          <span className={`font-black ${maskClassmate ? 'text-slate-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                            {maskClassmate ? MASK_SCORE : `${stuItem.net > 0 ? `+${stuItem.net}` : stuItem.net}đ`}
+                          <span className="font-black text-emerald-600 dark:text-emerald-400">
+                            {`${stuItem.net > 0 ? `+${stuItem.net}` : stuItem.net}đ`}
                           </span>
                         </div>
                       );
@@ -606,21 +582,12 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
                 )}
               </div>
 
-              {currentUser ? (
-                <button
-                  onClick={() => onNavigateTab('student_progress')}
-                  className="mt-3 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline text-center block cursor-pointer"
-                >
-                  Xem chi tiết 36 học sinh →
-                </button>
-              ) : (
-                <button
-                  onClick={() => onNavigateTab('monthly_ranking')}
-                  className="mt-3 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline text-center block cursor-pointer"
-                >
-                  Xem bảng điểm 4 Tổ theo tháng →
-                </button>
-              )}
+              <button
+                onClick={() => onNavigateTab('student_progress')}
+                className="mt-3 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline text-center block cursor-pointer"
+              >
+                Xem bảng điểm 36 học sinh →
+              </button>
             </div>
           </div>
         </div>

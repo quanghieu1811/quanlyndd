@@ -650,24 +650,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
           </div>
 
           <div className="space-y-2">
-            {!currentUser ? (
-              <div className="p-7 text-center text-xs text-slate-600 border border-dashed border-blue-200 bg-blue-50/40 rounded-xl space-y-2.5">
-                <Lock className="w-7 h-7 text-blue-600 mx-auto" />
-                <div className="font-bold text-slate-800">Chi Tiết Top 5 Học Sinh Yêu Cầu Đăng Nhập</div>
-                <p className="text-[11px] text-slate-500 max-w-sm mx-auto leading-relaxed">
-                  Chế độ Khách chỉ xem được bảng điểm theo Tổ và Lớp. Vui lòng đăng nhập tài khoản Phụ huynh để xem chi tiết từng học sinh.
-                </p>
-                {onOpenLogin && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenLogin('Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) để xem chi tiết điểm từng học sinh.')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer shadow-xs"
-                  >
-                    Đăng nhập Phụ huynh / Quản lý
-                  </button>
-                )}
-              </div>
-            ) : effectiveHideData ? (
+            {effectiveHideData ? (
               <div className="p-8 text-center text-xs text-slate-500 border border-dashed border-amber-300 bg-amber-50/30 rounded-xl space-y-2">
                 <Lock className="w-7 h-7 text-amber-500 mx-auto" />
                 <div className="font-bold text-slate-700">Bảng Vinh Danh Top 5 Đang Được Bảo Mật</div>
@@ -677,14 +660,14 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
               </div>
             ) : (
               topStudents.map((item) => {
-                const myChild = isMyChild(item.student);
-                const hideForOtherPhhs = isPhhs && !myChild;
+                const myChild = Boolean(currentUser) && isMyChild(item.student);
+                const maskIdentity = !currentUser || (isPhhs && !myChild);
 
                 return (
                   <div
                     key={item.student.id}
                     onClick={() => {
-                      if (!hideForOtherPhhs) {
+                      if (!maskIdentity) {
                         setSelectedStudentForProgress(item.student);
                         setIsProgressModalOpen(true);
                       }
@@ -693,8 +676,8 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                       myChild
                         ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/40 ring-1 ring-emerald-400'
                         : 'border-slate-100 hover:border-emerald-200 bg-slate-50/50'
-                    } ${!hideForOtherPhhs ? 'cursor-pointer hover:bg-emerald-50/30' : ''}`}
-                    title={hideForOtherPhhs ? 'Điểm của học sinh khác được bảo mật' : 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần'}
+                    } ${!maskIdentity ? 'cursor-pointer hover:bg-emerald-50/30' : ''}`}
+                    title={maskIdentity ? 'Tên học sinh được ẩn danh' : 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần'}
                   >
                     <div className="flex items-center gap-2.5">
                       <span
@@ -712,34 +695,34 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                       </span>
                       <div>
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                            {hideForOtherPhhs ? MASK_STUDENT_NAME : item.student.name}
+                          <h4 className={`text-xs font-bold ${maskIdentity ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200'}`}>
+                            {maskIdentity ? MASK_STUDENT_NAME : item.student.name}
                           </h4>
                           {myChild && (
                             <span className="text-[10px] font-black bg-emerald-600 text-white px-2 py-0.2 rounded-full">
                               👨‍👩‍👧 Con của bạn
                             </span>
                           )}
-                          {!hideForOtherPhhs && (
+                          {!maskIdentity && (
                             <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1 rounded" title={`STT toàn lớp: #${getStudentCanonicalSTT(item.student)}`}>
                               #{getStudentCanonicalSTT(item.student)}
                             </span>
                           )}
                         </div>
                         <span className="text-[11px] text-slate-500">
-                          {hideForOtherPhhs
-                            ? 'Tổ ?'
+                          {maskIdentity
+                            ? `Tổ ${item.student.group}`
                             : `Tổ ${item.student.group}${item.student.roleInGroup ? ` • ${item.student.roleInGroup}` : ''}`}
                         </span>
                       </div>
                     </div>
 
                     <div className="text-right">
-                      <span className={`font-black text-sm block ${hideForOtherPhhs ? 'text-slate-400' : 'text-emerald-600'}`}>
-                        {hideForOtherPhhs ? MASK_SCORE : `+${item.score} điểm`}
+                      <span className="font-black text-sm block text-emerald-600">
+                        {item.score > 0 ? `+${item.score} điểm` : `${item.score} điểm`}
                       </span>
                       <div className="text-[10px] text-slate-400">
-                        {hideForOtherPhhs ? '(Bảo mật)' : `(+${item.plus}đ / -${item.minus}đ)`}
+                        (+{item.plus}đ / -{item.minus}đ)
                       </div>
                     </div>
                   </div>
@@ -758,38 +741,21 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-800">
-                  {isPhhs ? 'Tình hình nề nếp của con' : 'Cảnh báo: Bị trừ trên 6 điểm / tuần'}
+                  Cảnh báo: Bị trừ trên 6 điểm / tuần
                 </h3>
                 <span className="text-[10px] text-rose-600 font-semibold block">
                   Quy chế {className}: Phải chép phạt theo quy định
                 </span>
               </div>
             </div>
-            {Boolean(currentUser) && !isPhhs && !effectiveHideData && (
+            {!effectiveHideData && (
               <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">
                 {penalizedStudents.length} học sinh
               </span>
             )}
           </div>
 
-          {!currentUser ? (
-            <div className="p-7 text-center text-xs text-slate-600 border border-dashed border-blue-200 bg-blue-50/40 rounded-xl space-y-2.5">
-              <Lock className="w-7 h-7 text-blue-600 mx-auto" />
-              <div className="font-bold text-slate-800">Danh Sách Chi Tiết Học Sinh Cần Đăng Nhập</div>
-              <p className="text-[11px] text-slate-500 max-w-sm mx-auto leading-relaxed">
-                Chế độ Khách không hiển thị vi phạm cá nhân của từng học sinh. Vui lòng đăng nhập tài khoản Phụ huynh để theo dõi tình hình nề nếp của con em mình.
-              </p>
-              {onOpenLogin && (
-                <button
-                  type="button"
-                  onClick={() => onOpenLogin('Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) để theo dõi tình hình nề nếp của con.')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer shadow-xs"
-                >
-                  Đăng nhập Phụ huynh / Quản lý
-                </button>
-              )}
-            </div>
-          ) : effectiveHideData ? (
+          {effectiveHideData ? (
             <div className="p-8 text-center text-xs text-slate-500 border border-dashed border-amber-300 bg-amber-50/30 rounded-xl space-y-2">
               <Lock className="w-7 h-7 text-amber-500 mx-auto" />
               <div className="font-bold text-slate-700">Thông Tin Vi Phạm &amp; Chép Phạt Đang Được Bảo Mật</div>
@@ -798,56 +764,56 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
               </p>
             </div>
           ) : (() => {
-            const displayPenalized = isPhhs 
-              ? penalizedStudents.filter(item => isMyChild(item.student))
-              : penalizedStudents;
-
-            if (displayPenalized.length === 0) {
+            if (penalizedStudents.length === 0) {
               return (
                 <div className="p-8 text-center text-xs text-slate-500 border border-dashed border-emerald-200 bg-emerald-50/20 rounded-xl space-y-1.5">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-1" />
                   <div className="font-bold text-emerald-800 text-xs">
-                    {isPhhs 
-                      ? `Em ${currentUser?.studentName || 'con của bạn'} duy trì nề nếp rất tốt!` 
-                      : 'Không có học sinh nào bị trừ trên 6 điểm tuần này!'}
+                    Không có học sinh nào bị trừ trên 6 điểm tuần này!
                   </div>
-                  {isPhhs && (
-                    <p className="text-[11px] text-emerald-700">
-                      Con không có vi phạm nề nếp nào vượt ngưỡng cảnh báo trong tuần này.
-                    </p>
-                  )}
                 </div>
               );
             }
 
             return (
               <div className="space-y-2 max-h-72 overflow-y-auto">
-                {displayPenalized.map((item) => (
+                {penalizedStudents.map((item) => {
+                  const myChild = Boolean(currentUser) && isMyChild(item.student);
+                  const maskIdentity = !currentUser || (isPhhs && !myChild);
+                  return (
                   <div
                     key={item.student.id}
                     onClick={() => {
-                      setSelectedStudentForProgress(item.student);
-                      setIsProgressModalOpen(true);
+                      if (!maskIdentity) {
+                        setSelectedStudentForProgress(item.student);
+                        setIsProgressModalOpen(true);
+                      }
                     }}
-                    className="p-2.5 rounded-xl border border-rose-200 bg-rose-50/40 flex items-start justify-between gap-3 cursor-pointer hover:bg-rose-100/50 transition"
-                    title="Bấm để xem lịch sử và biểu đồ thi đua qua các tuần"
+                    className={`p-2.5 rounded-xl border border-rose-200 bg-rose-50/40 flex items-start justify-between gap-3 transition ${
+                      !maskIdentity ? 'cursor-pointer hover:bg-rose-100/50' : ''
+                    }`}
+                    title={maskIdentity ? 'Tên học sinh được ẩn danh' : 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần'}
                   >
                     <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-bold text-rose-900">{item.student.name}</span>
-                        <span className="text-[9px] font-bold text-slate-500 bg-white/80 px-1 rounded" title={`STT toàn lớp: #${getStudentCanonicalSTT(item.student)}`}>
-                          #{getStudentCanonicalSTT(item.student)}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={`text-xs font-bold ${maskIdentity ? 'text-slate-500 italic' : 'text-rose-900'}`}>
+                          {maskIdentity ? MASK_STUDENT_NAME : item.student.name}
                         </span>
+                        {!maskIdentity && (
+                          <span className="text-[9px] font-bold text-slate-500 bg-white/80 px-1 rounded" title={`STT toàn lớp: #${getStudentCanonicalSTT(item.student)}`}>
+                            #{getStudentCanonicalSTT(item.student)}
+                          </span>
+                        )}
                         <span className="text-[10px] font-semibold bg-rose-200 text-rose-900 px-1.5 py-0.2 rounded">
                           Tổ {item.student.group}
                         </span>
-                        {isMyChild(item.student) && (
+                        {myChild && (
                           <span className="text-[10px] font-black bg-rose-600 text-white px-2 py-0.2 rounded-full">
                             Con của bạn
                           </span>
                         )}
                       </div>
-                      {item.schoolPenalties && item.schoolPenalties.length > 0 && (
+                      {!maskIdentity && item.schoolPenalties && item.schoolPenalties.length > 0 && (
                         <div className="mt-1 flex flex-wrap gap-1">
                           {item.schoolPenalties.map((sp: any) => (
                             <span
@@ -859,9 +825,11 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                           ))}
                         </div>
                       )}
-                      <p className="text-[11px] text-rose-700 mt-1 line-clamp-1">
-                        Lý do: {item.reasons.join(', ')}
-                      </p>
+                      {!maskIdentity && (
+                        <p className="text-[11px] text-rose-700 mt-1 line-clamp-1">
+                          Lý do: {item.reasons.join(', ')}
+                        </p>
+                      )}
                     </div>
                     <div className="text-right shrink-0">
                       {item.schoolPenalties && item.schoolPenalties.length > 0 ? (
@@ -870,7 +838,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                             Lỗi trường
                           </span>
                           <span className="block text-[10px] text-purple-700 font-bold mt-0.5">
-                            Ghi nội dung lỗi
+                            -{item.minus} đ
                           </span>
                         </div>
                       ) : (
@@ -881,7 +849,8 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                       )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             );
           })()}

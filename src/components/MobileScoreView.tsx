@@ -31,7 +31,6 @@ import {
 } from '../utils/academicWeeks.ts';
 import {
   sortStudentsByABC,
-  compareStudentsByUnifiedABC,
   getStudentCanonicalSTT,
 } from '../utils/vietnameseSorting.ts';
 import { PILOT_CLASSES } from '../data/schoolClasses.ts';
@@ -93,7 +92,6 @@ import {
   CheckCircle2,
   History,
   Flag,
-  SlidersHorizontal,
   ShieldAlert,
   Menu,
   BarChart3,
@@ -284,9 +282,6 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
 
   // Sub-states inside Sổ điểm
   const [groupSearch, setGroupSearch] = useState('');
-  const [groupSortMode, setGroupSortMode] = useState<'abc' | 'rank'>('abc');
-  const effectiveGroupSortMode: 'abc' | 'rank' =
-    isGroupHidden(activeGroup) || isPhhs ? 'abc' : groupSortMode;
 
   // Sub-states inside Xếp hạng
   const rankingSubMode: RankingSubMode = useMemo(() => {
@@ -308,7 +303,9 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
 
   // Sub-states inside Cá nhân
   const studentSubMode: StudentSubMode =
-    activeTab === 'student_progress' && studentProgressSubMode === 'matrix' ? 'matrix' : 'detail';
+    !currentUser || (activeTab === 'student_progress' && studentProgressSubMode === 'matrix')
+      ? 'matrix'
+      : 'detail';
 
   const sortedStudentsList = useMemo(() => sortStudentsByABC(students), [students]);
   const [selectedStudentId, setSelectedStudentId] = useState<string>(() => {
@@ -325,7 +322,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
   // Matrix filter/sort state
   const [matrixSearch, setMatrixSearch] = useState('');
   const [matrixGroupFilter, setMatrixGroupFilter] = useState<number | 'all'>('all');
-  const [matrixSortBy, setMatrixSortBy] = useState<'rank' | 'name' | 'points_desc' | 'plus_desc' | 'minus_desc'>('rank');
+  const [matrixSortBy, setMatrixSortBy] = useState<'rank' | 'points_desc' | 'plus_desc' | 'minus_desc'>('rank');
 
   useEffect(() => {
     if (isPhhs && myChild && selectedStudentId !== myChild.id) {
@@ -380,7 +377,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
   const weekInfo = getAcademicWeekInfo(currentWeek, systemConfig?.startDate);
   const leaderEntryStatus = getGroupLeaderEntryStatus(currentWeekConfig, currentWeek);
 
-  const effectiveMatrixSortBy = shouldHideGlobal || isPhhs ? 'name' : matrixSortBy;
+  const effectiveMatrixSortBy = shouldHideGlobal ? 'rank' : matrixSortBy;
   const isCurrentMonthHidden =
     shouldHideGlobal || isMonthHidden2_2ForUser(selectedMonth, selectedClass, isTeacherOrAdmin);
 
@@ -564,20 +561,20 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
 
   const activeGroupRows = useMemo(() => {
     const groupOnly = weeklyData.studentRows.filter((r) => r.student.group === activeGroup);
+    const hideCurrentGroup = isGroupHidden(activeGroup);
     const filtered = groupSearch.trim()
-      ? groupOnly.filter((r) =>
-          r.student.name.toLowerCase().includes(groupSearch.trim().toLowerCase())
-        )
+      ? groupOnly.filter((r) => {
+          if (!currentUser || hideCurrentGroup) return false;
+          if (isPhhs && !isMyChild(r.student)) return false;
+          return r.student.name.toLowerCase().includes(groupSearch.trim().toLowerCase());
+        })
       : groupOnly;
 
-    if (groupSortMode === 'rank') {
-      return [...filtered].sort((a, b) => a.rankInGroup - b.rankInGroup || b.plus - a.plus);
+    if (hideCurrentGroup) {
+      return [...filtered].sort((a, b) => a.student.id.localeCompare(b.student.id));
     }
-    const abcStudents = sortStudentsByABC(filtered.map((r) => r.student));
-    return abcStudents
-      .map((stu) => filtered.find((r) => r.student.id === stu.id)!)
-      .filter(Boolean);
-  }, [weeklyData.studentRows, activeGroup, groupSearch, groupSortMode]);
+    return [...filtered].sort((a, b) => a.rankInGroup - b.rankInGroup || b.plus - a.plus);
+  }, [weeklyData.studentRows, activeGroup, groupSearch, currentUser, isPhhs, shouldHideGlobal, isWeekHidden]);
 
   const activeGroupStats = useMemo(
     () =>
@@ -871,18 +868,21 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
       const matchGroup = matrixGroupFilter === 'all' || item.student.group === matrixGroupFilter;
       if (!matchGroup) return false;
       if (!matrixSearch.trim()) return true;
-      if (shouldHideGlobal) return false;
+      if (!currentUser || shouldHideGlobal) return false;
       if (isPhhs && !isMyChild(item.student)) return false;
       return item.student.name.toLowerCase().includes(matrixSearch.trim().toLowerCase());
     });
 
-    filtered.sort((a, b) => {
-      if (effectiveMatrixSortBy === 'name') return compareStudentsByUnifiedABC(a.student, b.student);
-      if (effectiveMatrixSortBy === 'points_desc') return b.netScore - a.netScore || a.classRank - b.classRank;
-      if (effectiveMatrixSortBy === 'plus_desc') return b.totalPlus - a.totalPlus || b.netScore - a.netScore;
-      if (effectiveMatrixSortBy === 'minus_desc') return b.totalMinus - a.totalMinus || b.netScore - a.netScore;
-      return a.classRank - b.classRank;
-    });
+    if (shouldHideGlobal) {
+      filtered.sort((a, b) => a.student.id.localeCompare(b.student.id));
+    } else {
+      filtered.sort((a, b) => {
+        if (effectiveMatrixSortBy === 'points_desc') return b.netScore - a.netScore || a.classRank - b.classRank;
+        if (effectiveMatrixSortBy === 'plus_desc') return b.totalPlus - a.totalPlus || b.netScore - a.netScore;
+        if (effectiveMatrixSortBy === 'minus_desc') return b.totalMinus - a.totalMinus || b.netScore - a.netScore;
+        return a.classRank - b.classRank;
+      });
+    }
 
     return { weeks, rows: filtered, allRanked: enriched.sort((a, b) => a.classRank - b.classRank) };
   }, [
@@ -900,7 +900,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
   ]);
 
   const handleExportMatrixCSV = () => {
-    if (shouldHideGlobal) return;
+    if (!currentUser || shouldHideGlobal) return;
     const exportList = isPhhs
       ? matrixData.allRanked.filter((item) => isMyChild(item.student))
       : matrixData.allRanked;
@@ -1413,29 +1413,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     </span>
                   </div>
 
-                  {!currentUser ? (
-                    <div className="p-4 text-center space-y-2.5">
-                      <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-                        <Lock className="w-4 h-4 text-amber-600 shrink-0" />
-                        <span>Chi tiết học sinh yêu cầu đăng nhập Phụ huynh (PHHS)</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Chế độ Khách chỉ xem bảng điểm theo Tổ và Lớp.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onOpenLogin(
-                            'Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) hoặc Quản lý để xem danh sách học sinh tiêu biểu.'
-                          )
-                        }
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold cursor-pointer"
-                      >
-                        <LogIn className="w-3.5 h-3.5" />
-                        <span>Đăng nhập xem chi tiết</span>
-                      </button>
-                    </div>
-                  ) : shouldHideGlobal || isWeekHidden ? (
+                  {shouldHideGlobal || isWeekHidden ? (
                     <div className="p-4 text-xs text-slate-600 dark:text-slate-400 flex items-center gap-2">
                       <Lock className="w-4 h-4 text-amber-600 shrink-0" />
                       <span>Bảng điểm xếp hạng tuần {currentWeek} đang được tạm ẩn.</span>
@@ -1443,12 +1421,13 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                   ) : (
                     <div className="divide-y divide-slate-100 dark:divide-slate-800">
                       {weeklyData.topStudents.map((item, idx) => {
-                        const hideForOtherPhhs = isPhhs && !isMyChild(item.student);
+                        const myChildRow = Boolean(currentUser) && isMyChild(item.student);
+                        const maskIdentity = !currentUser || (isPhhs && !myChildRow);
                         return (
                           <button
                             key={item.student.id}
                             type="button"
-                            disabled={hideForOtherPhhs}
+                            disabled={maskIdentity}
                             onClick={() => setDetailStudent(item.student)}
                             className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer disabled:cursor-default"
                           >
@@ -1458,25 +1437,21 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                               </span>
                               <div className="min-w-0">
                                 <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                                  {hideForOtherPhhs ? MASK_STUDENT_NAME : item.student.name}
+                                  {maskIdentity ? MASK_STUDENT_NAME : item.student.name}
                                 </div>
                                 <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                                  {hideForOtherPhhs ? 'Tổ ?' : `Tổ ${item.student.group}`}
-                                  {!hideForOtherPhhs && (
-                                    <>
-                                      <span aria-hidden="true"> · </span>
-                                      <span>+{item.plus} / -{item.minus}</span>
-                                    </>
-                                  )}
+                                  {`Tổ ${item.student.group}`}
+                                  <span aria-hidden="true"> · </span>
+                                  <span>+{item.plus} / -{item.minus}</span>
                                 </div>
                               </div>
                             </div>
 
                             <div className="flex items-center gap-2 shrink-0">
                               <span className="text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
-                                {hideForOtherPhhs ? MASK_SCORE : `${item.total}đ`}
+                                {`${item.total}đ`}
                               </span>
-                              {!hideForOtherPhhs && <ChevronRight className="w-4 h-4 text-slate-400" />}
+                              {!maskIdentity && <ChevronRight className="w-4 h-4 text-slate-400" />}
                             </div>
                           </button>
                         );
@@ -1505,7 +1480,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           2.3.1 Ma trận 35 tuần
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {!currentUser ? 'Cần đăng nhập PHHS' : 'Bảng điểm 36 HS'}
+                          Bảng điểm 36 HS
                         </div>
                       </div>
                     </button>
@@ -1524,7 +1499,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           2.3.2 Xếp hạng tháng
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {!currentUser ? 'Cần đăng nhập PHHS' : 'Bảng vàng 36 HS'}
+                          Bảng vàng 36 HS
                         </div>
                       </div>
                     </button>
@@ -1869,178 +1844,158 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                   </button>
                 </div>
 
-                {!currentUser ? (
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 text-center space-y-3">
-                    <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto border border-amber-200 dark:border-amber-800">
-                      <Lock className="w-5 h-5" />
+                <>
+                  {/* Search + Auto-rank Badge */}
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={groupSearch}
+                        onChange={(e) => setGroupSearch(e.target.value)}
+                        disabled={!currentUser || isGroupHidden(activeGroup)}
+                        placeholder={
+                          !currentUser
+                            ? 'Tìm kiếm ẩn danh ở Chế độ Khách...'
+                            : isGroupHidden(activeGroup)
+                            ? 'Danh sách đang ẩn...'
+                            : `Tìm học sinh Tổ ${activeGroup}...`
+                        }
+                        className="w-full min-h-[44px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 pl-9 pr-3 text-sm outline-none focus:border-blue-500 disabled:opacity-60"
+                      />
                     </div>
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                        Chi tiết học sinh Tổ {activeGroup} yêu cầu đăng nhập
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                        Chế độ Khách chỉ xem điểm tổng hợp của <strong>Tổ {activeGroup}</strong> ở thẻ phía trên. Đăng nhập tài khoản <strong>Phụ huynh (PHHS)</strong> hoặc <strong>Quản lý</strong> để xem chi tiết từng học sinh.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenLogin(
-                          `Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) để xem chi tiết điểm con em mình tại Tổ ${activeGroup}.`
-                        )
-                      }
-                      className="min-h-[44px] px-4 rounded-xl bg-blue-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <LogIn className="w-4 h-4" />
-                      <span>Đăng nhập Phụ huynh / Quản lý</span>
-                    </button>
                   </div>
-                ) : (
-                  <>
-                    {/* Search + Sort Bar */}
-                    <div className="flex items-center gap-2">
-                      <div className="relative flex-1">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type="text"
-                          value={groupSearch}
-                          onChange={(e) => setGroupSearch(e.target.value)}
-                          disabled={isGroupHidden(activeGroup)}
-                          placeholder={
-                            isGroupHidden(activeGroup)
-                              ? 'Danh sách đang ẩn...'
-                              : `Tìm học sinh Tổ ${activeGroup}...`
-                          }
-                          className="w-full min-h-[44px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 pl-9 pr-3 text-sm outline-none focus:border-blue-500 disabled:opacity-60"
-                        />
-                      </div>
 
-                      {!isGroupHidden(activeGroup) && !isPhhs && (
-                        <button
-                          type="button"
-                          onClick={() => setGroupSortMode(groupSortMode === 'abc' ? 'rank' : 'abc')}
-                          className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                          <span>{effectiveGroupSortMode === 'abc' ? 'Xếp ABC' : 'Theo Hạng'}</span>
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Privacy Banner for PHHS */}
-                    {isPhhs && (
-                      <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-3 text-xs text-emerald-900 dark:text-emerald-200 flex items-start gap-2">
-                        <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+                  {/* Privacy Banner for Guest or PHHS */}
+                  {!currentUser && (
+                    <div className="rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 p-3 text-xs text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2">
+                      <div className="flex items-start gap-2 min-w-0">
+                        <Lock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
                         <span>
-                          Phụ huynh chỉ xem được chi tiết điểm của em <strong>{currentUser?.studentName}</strong>.
+                          Chế độ Khách ẩn danh tên học sinh; điểm số và thứ hạng hiển thị đầy đủ.
                         </span>
                       </div>
-                    )}
-
-                    {/* Student Cards List */}
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
-                      {activeGroupRows.length === 0 ? (
-                        <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                          Không tìm thấy học sinh phù hợp.
-                        </div>
-                      ) : (
-                        activeGroupRows.map((row, index) => {
-                          const myChildRow = isMyChild(row.student);
-                          const hideOtherPhhs = isPhhs && !myChildRow;
-                          const hideScore = isGroupHidden(activeGroup);
-                          const maskIdentity = hideOtherPhhs || (hideScore && !myChildRow);
-
-                          return (
-                            <button
-                              key={row.student.id}
-                              type="button"
-                              disabled={hideOtherPhhs}
-                              onClick={() => setDetailStudent(row.student)}
-                              className={`w-full min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 text-left transition cursor-pointer disabled:cursor-default ${
-                                myChildRow
-                                  ? 'bg-emerald-50/70 dark:bg-emerald-950/30'
-                                  : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                              }`}
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-xs font-bold tabular-nums text-slate-400 w-5 shrink-0">
-                                    {maskIdentity ? MASK_STT : `${index + 1}.`}
-                                  </span>
-                                  <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                                    {maskIdentity ? MASK_STUDENT_NAME : row.student.name}
-                                  </span>
-                                </div>
-
-                                <div className="pl-7 mt-0.5 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
-                                  {!hideOtherPhhs && !hideScore ? (
-                                    <>
-                                      <span>STT #{getStudentCanonicalSTT(row.student)}</span>
-                                      {row.student.roleInGroup && row.student.roleInGroup !== 'Thành viên' && (
-                                        <>
-                                          <span aria-hidden="true">·</span>
-                                          <span className="text-blue-700 dark:text-blue-400 font-medium">
-                                            {row.student.roleInGroup}
-                                          </span>
-                                        </>
-                                      )}
-                                    </>
-                                  ) : (
-                                    <span>{hideOtherPhhs ? 'Ẩn danh · Bảo mật' : `Tổ ${row.student.group} · Bảo mật`}</span>
-                                  )}
-                                  {myChildRow && (
-                                    <>
-                                      <span aria-hidden="true">·</span>
-                                      <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                                        Con của bạn
-                                      </span>
-                                    </>
-                                  )}
-                                  {!hideOtherPhhs && !hideScore && row.isPenaltyWarning && (
-                                    <>
-                                      <span aria-hidden="true">·</span>
-                                      <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-semibold">
-                                        <AlertTriangle className="w-3 h-3" />
-                                        Chép phạt
-                                      </span>
-                                    </>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div className="flex items-center gap-2 shrink-0">
-                                {hideOtherPhhs || hideScore ? (
-                                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400">
-                                    <Lock className="w-3.5 h-3.5" />
-                                    <span>Bảo mật</span>
-                                  </span>
-                                ) : (
-                                  <div className="text-right">
-                                    <div
-                                      className={`text-base font-bold tabular-nums ${
-                                        row.total >= 100
-                                          ? 'text-emerald-700 dark:text-emerald-400'
-                                          : row.total >= 80
-                                          ? 'text-blue-700 dark:text-blue-400'
-                                          : 'text-rose-600 dark:text-rose-400'
-                                      }`}
-                                    >
-                                      {row.total}đ
-                                    </div>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                                      +{row.plus} · -{row.minus} · #{row.rankInGroup}
-                                    </div>
-                                  </div>
-                                )}
-                                {!hideOtherPhhs && <ChevronRight className="w-4 h-4 text-slate-400" />}
-                              </div>
-                            </button>
-                          );
-                        })
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => onOpenLogin('Đăng nhập để xem tên học sinh và chi tiết ghi nhận.')}
+                        className="min-h-[36px] px-2.5 rounded-lg bg-blue-600 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        <LogIn className="w-3.5 h-3.5" />
+                        <span>Đăng nhập</span>
+                      </button>
                     </div>
-                  </>
-                )}
+                  )}
+                  {isPhhs && (
+                    <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-3 text-xs text-emerald-900 dark:text-emerald-200 flex items-start gap-2">
+                      <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>
+                        Phụ huynh chỉ xem tên của em <strong>{currentUser?.studentName}</strong>; các bạn khác được ẩn danh tên nhưng vẫn xem được điểm và thứ hạng.
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Student Cards List */}
+                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+                    {activeGroupRows.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                        Không tìm thấy học sinh phù hợp.
+                      </div>
+                    ) : (
+                      activeGroupRows.map((row, index) => {
+                        const myChildRow = Boolean(currentUser) && isMyChild(row.student);
+                        const hideScore = isGroupHidden(activeGroup);
+                        const maskIdentity = hideScore || !currentUser || (isPhhs && !myChildRow);
+
+                        return (
+                          <button
+                            key={row.student.id}
+                            type="button"
+                            disabled={maskIdentity}
+                            onClick={() => setDetailStudent(row.student)}
+                            className={`w-full min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 text-left transition cursor-pointer disabled:cursor-default ${
+                              myChildRow
+                                ? 'bg-emerald-50/70 dark:bg-emerald-950/30'
+                                : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-bold tabular-nums text-slate-400 w-5 shrink-0">
+                                  {maskIdentity ? MASK_STT : `${index + 1}.`}
+                                </span>
+                                <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                                  {maskIdentity ? MASK_STUDENT_NAME : row.student.name}
+                                </span>
+                              </div>
+
+                              <div className="pl-7 mt-0.5 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
+                                {!maskIdentity ? (
+                                  <>
+                                    <span>STT #{getStudentCanonicalSTT(row.student)}</span>
+                                    {row.student.roleInGroup && row.student.roleInGroup !== 'Thành viên' && (
+                                      <>
+                                        <span aria-hidden="true">·</span>
+                                        <span className="text-blue-700 dark:text-blue-400 font-medium">
+                                          {row.student.roleInGroup}
+                                        </span>
+                                      </>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span>{hideScore ? `Tổ ${row.student.group} · Bảo mật` : `Tổ ${row.student.group} · Ẩn danh`}</span>
+                                )}
+                                {myChildRow && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                                      Con của bạn
+                                    </span>
+                                  </>
+                                )}
+                                {!maskIdentity && row.isPenaltyWarning && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-semibold">
+                                      <AlertTriangle className="w-3 h-3" />
+                                      Chép phạt
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              {hideScore ? (
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400">
+                                  <Lock className="w-3.5 h-3.5" />
+                                  <span>Bảo mật</span>
+                                </span>
+                              ) : (
+                                <div className="text-right">
+                                  <div
+                                    className={`text-base font-bold tabular-nums ${
+                                      row.total >= 100
+                                        ? 'text-emerald-700 dark:text-emerald-400'
+                                        : row.total >= 80
+                                        ? 'text-blue-700 dark:text-blue-400'
+                                        : 'text-rose-600 dark:text-rose-400'
+                                    }`}
+                                  >
+                                    {row.total}đ
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                    +{row.plus} · -{row.minus} · #{row.rankInGroup}
+                                  </div>
+                                </div>
+                              )}
+                              {!maskIdentity && <ChevronRight className="w-4 h-4 text-slate-400" />}
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </>
               </div>
             )}
 
@@ -2169,12 +2124,9 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       const groupsToRender = effectiveHideWeekly
                         ? rankingDisplayData.rankedGroups
                         : rankingDisplayData.sortedGroupsByRank;
-                      const visibleWarnings =
-                        !currentUser || effectiveHideWeekly
-                          ? []
-                          : rankingDisplayData.warningStudents.filter(
-                              (item) => !isPhhs || isMyChild(item.student)
-                            );
+                      const visibleWarnings = effectiveHideWeekly
+                        ? []
+                        : rankingDisplayData.warningStudents;
 
                       return (
                         <>
@@ -2269,27 +2221,32 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                 </h3>
                               </div>
                               <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                                {visibleWarnings.map((item) => (
-                                  <button
-                                    key={item.student.id}
-                                    type="button"
-                                    onClick={() => setDetailStudent(item.student)}
-                                    className="w-full min-h-[52px] px-4 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
-                                  >
-                                    <div className="min-w-0">
-                                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                                        {item.student.name}
+                                {visibleWarnings.map((item) => {
+                                  const myChildRow = Boolean(currentUser) && isMyChild(item.student);
+                                  const maskIdentity = !currentUser || (isPhhs && !myChildRow);
+                                  return (
+                                    <button
+                                      key={item.student.id}
+                                      type="button"
+                                      disabled={maskIdentity}
+                                      onClick={() => setDetailStudent(item.student)}
+                                      className="w-full min-h-[52px] px-4 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer disabled:cursor-default"
+                                    >
+                                      <div className="min-w-0">
+                                        <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                                          {maskIdentity ? MASK_STUDENT_NAME : item.student.name}
+                                        </div>
+                                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                                          Tổ {item.student.group}
+                                          {!maskIdentity && item.schoolPenalties.length > 0 ? ' · Có lỗi trường (x2)' : ''}
+                                        </div>
                                       </div>
-                                      <div className="text-xs text-slate-500 dark:text-slate-400">
-                                        Tổ {item.student.group}
-                                        {item.schoolPenalties.length > 0 ? ' · Có lỗi trường (x2)' : ''}
-                                      </div>
-                                    </div>
-                                    <span className="text-sm font-bold tabular-nums text-rose-600 dark:text-rose-400 shrink-0">
-                                      -{item.minus}đ
-                                    </span>
-                                  </button>
-                                ))}
+                                      <span className="text-sm font-bold tabular-nums text-rose-600 dark:text-rose-400 shrink-0">
+                                        -{item.minus}đ
+                                      </span>
+                                    </button>
+                                  );
+                                })}
                               </div>
                             </section>
                           )}
@@ -2369,29 +2326,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                         </h3>
                       </div>
 
-                      {!currentUser ? (
-                        <div className="p-4 text-center space-y-2.5">
-                          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-                            <Lock className="w-4 h-4 text-amber-600 shrink-0" />
-                            <span>Danh sách cá nhân yêu cầu đăng nhập Phụ huynh (PHHS)</span>
-                          </div>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Chế độ Khách chỉ xem được thứ hạng 4 Tổ phía trên.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onOpenLogin(
-                                'Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) hoặc Quản lý để xem Top học sinh trong tháng.'
-                              )
-                            }
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold cursor-pointer"
-                          >
-                            <LogIn className="w-3.5 h-3.5" />
-                            <span>Đăng nhập xem chi tiết</span>
-                          </button>
-                        </div>
-                      ) : isCurrentMonthHidden ? (
+                      {isCurrentMonthHidden ? (
                         <div className="p-4 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
                           <Lock className="w-4 h-4 text-amber-600 shrink-0" />
                           <span>Bảng xếp hạng {activeMonthInfo.label} đang được tạm ẩn.</span>
@@ -2399,12 +2334,13 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       ) : (
                         <div className="divide-y divide-slate-100 dark:divide-slate-800">
                           {monthlyData.topStudents.map((item, idx) => {
-                            const hideOther = isPhhs && !isMyChild(item.student);
+                            const myChildRow = Boolean(currentUser) && isMyChild(item.student);
+                            const maskIdentity = !currentUser || (isPhhs && !myChildRow);
                             return (
                               <button
                                 key={item.student.id}
                                 type="button"
-                                disabled={hideOther}
+                                disabled={maskIdentity}
                                 onClick={() => openStudentInPersonalTab(item.student)}
                                 className="w-full min-h-[52px] px-4 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer disabled:cursor-default"
                               >
@@ -2414,16 +2350,15 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                   </span>
                                   <div className="min-w-0">
                                     <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                                      {hideOther ? MASK_STUDENT_NAME : item.student.name}
+                                      {maskIdentity ? MASK_STUDENT_NAME : item.student.name}
                                     </div>
                                     <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                                      {hideOther ? 'Tổ ?' : `Tổ ${item.student.group}`}
-                                      {!hideOther && ` · +${item.plus} / -${item.minus}`}
+                                      {`Tổ ${item.student.group} · +${item.plus} / -${item.minus}`}
                                     </div>
                                   </div>
                                 </div>
                                 <span className="text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0">
-                                  {hideOther ? MASK_SCORE : `${item.total}đ`}
+                                  {`${item.total}đ`}
                                 </span>
                               </button>
                             );
@@ -2597,75 +2532,57 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
             {/* TAB 4: CÁ NHÂN & MA TRẬN 35 TUẦN                                */}
             {/* =============================================================== */}
             {activeMobileTab === 'student' && (
-              !currentUser ? (
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 text-center space-y-4">
-                  <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto border border-amber-200 dark:border-amber-800">
-                    <Lock className="w-6 h-6" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                      Chi tiết cá nhân &amp; Ma trận yêu cầu đăng nhập
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Ở Chế độ Khách, bạn chỉ xem được bảng điểm theo <strong>Tổ</strong> và <strong>Lớp</strong>. Đăng nhập tài khoản <strong>Phụ huynh (PHHS)</strong> hoặc <strong>Quản lý</strong> để xem chi tiết từng học sinh.
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenLogin(
-                          'Vui lòng đăng nhập tài khoản Phụ huynh (PHHS) để xem chi tiết điểm con em mình.'
-                        )
-                      }
-                      className="min-h-[44px] w-full px-4 rounded-xl bg-blue-600 text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <LogIn className="w-4 h-4" />
-                      <span>Đăng nhập Phụ huynh / Quản lý</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onNavigateTab('class_ranking')}
-                      className="min-h-[44px] w-full px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <Trophy className="w-4 h-4 text-amber-500" />
-                      <span>Xem Xếp hạng 4 Tổ &amp; Lớp</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
               <div className="space-y-4">
                 {/* Student Mode Toggle */}
-                <div className="grid grid-cols-2 gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-2xl">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectStudentProgressSubMode('detail');
-                      onNavigateTab('student_progress');
-                    }}
-                    className={`min-h-[44px] rounded-xl text-xs font-bold cursor-pointer transition ${
-                      studentSubMode === 'detail'
-                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    Hồ sơ &amp; Biểu đồ
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectStudentProgressSubMode('matrix');
-                      onNavigateTab('student_progress');
-                    }}
-                    className={`min-h-[44px] rounded-xl text-xs font-bold cursor-pointer transition ${
-                      studentSubMode === 'matrix'
-                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    Ma trận 36 HS
-                  </button>
-                </div>
+                {currentUser ? (
+                  <div className="grid grid-cols-2 gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-2xl">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectStudentProgressSubMode('detail');
+                        onNavigateTab('student_progress');
+                      }}
+                      className={`min-h-[44px] rounded-xl text-xs font-bold cursor-pointer transition ${
+                        studentSubMode === 'detail'
+                          ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      Hồ sơ &amp; Biểu đồ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectStudentProgressSubMode('matrix');
+                        onNavigateTab('student_progress');
+                      }}
+                      className={`min-h-[44px] rounded-xl text-xs font-bold cursor-pointer transition ${
+                        studentSubMode === 'matrix'
+                          ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      Ma trận 36 HS
+                    </button>
+                  </div>
+                ) : (
+                  <div className="rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 p-3 text-xs text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
+                      <Lock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                      <span>
+                        Chế độ Khách xem Ma trận điểm &amp; thứ hạng 36 HS với tên được ẩn danh.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenLogin('Đăng nhập để xem biểu đồ và tên học sinh.')}
+                      className="min-h-[36px] px-2.5 rounded-lg bg-blue-600 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    >
+                      <LogIn className="w-3.5 h-3.5" />
+                      <span>Đăng nhập</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* SUB-MODE A: PERSONAL PROGRESS & CHART */}
                 {studentSubMode === 'detail' && activePersonalStudent && personalStats && (
@@ -2941,12 +2858,18 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           type="text"
                           value={matrixSearch}
                           onChange={(e) => setMatrixSearch(e.target.value)}
-                          disabled={shouldHideGlobal}
-                          placeholder={shouldHideGlobal ? 'Ma trận đang tạm ẩn...' : 'Tìm tên trong 36 HS...'}
+                          disabled={!currentUser || shouldHideGlobal}
+                          placeholder={
+                            !currentUser
+                              ? 'Tìm kiếm ẩn danh ở Chế độ Khách...'
+                              : shouldHideGlobal
+                              ? 'Ma trận đang tạm ẩn...'
+                              : 'Tìm tên trong 36 HS...'
+                          }
                           className="w-full min-h-[44px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 pl-9 pr-3 text-sm outline-none disabled:opacity-60"
                         />
                       </div>
-                      {!shouldHideGlobal && (
+                      {Boolean(currentUser) && !shouldHideGlobal && (
                         <button
                           type="button"
                           onClick={handleExportMatrixCSV}
@@ -2977,21 +2900,14 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       <select
                         value={effectiveMatrixSortBy}
                         onChange={(e) => setMatrixSortBy(e.target.value as typeof matrixSortBy)}
-                        disabled={shouldHideGlobal || isPhhs}
+                        disabled={shouldHideGlobal}
                         className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold outline-none shrink-0 disabled:opacity-60"
                         aria-label="Sắp xếp ma trận"
                       >
-                        {shouldHideGlobal || isPhhs ? (
-                          <option value="name">Theo Tên ABC</option>
-                        ) : (
-                          <>
-                            <option value="rank">Theo Hạng</option>
-                            <option value="name">Theo Tên ABC</option>
-                            <option value="points_desc">Tổng điểm giảm</option>
-                            <option value="plus_desc">Điểm cộng cao</option>
-                            <option value="minus_desc">Điểm trừ cao</option>
-                          </>
-                        )}
+                        <option value="rank">Theo Hạng</option>
+                        <option value="points_desc">Tổng điểm giảm</option>
+                        <option value="plus_desc">Điểm cộng cao</option>
+                        <option value="minus_desc">Điểm trừ cao</option>
                       </select>
                     </div>
 
@@ -3026,35 +2942,41 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           </thead>
                           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                             {matrixData.rows.map((item) => {
-                              const hideOther = isPhhs && !isMyChild(item.student);
+                              const myChildRow = Boolean(currentUser) && isMyChild(item.student);
+                              const hideScore = shouldHideGlobal;
+                              const maskIdentity = hideScore || !currentUser || (isPhhs && !myChildRow);
                               return (
                                 <tr
                                   key={item.student.id}
                                   onClick={() => {
-                                    if (!hideOther) openStudentInPersonalTab(item.student);
+                                    if (!maskIdentity) openStudentInPersonalTab(item.student);
                                   }}
-                                  className={hideOther ? 'opacity-70' : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50'}
+                                  className={
+                                    maskIdentity
+                                      ? 'opacity-90'
+                                      : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                                  }
                                 >
                                   <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 px-3 py-2.5 font-bold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-100 dark:border-slate-800">
-                                    <div>{hideOther ? MASK_STUDENT_NAME : item.student.name}</div>
+                                    <div>{maskIdentity ? MASK_STUDENT_NAME : item.student.name}</div>
                                     <div className="text-[10px] font-normal text-slate-500">
-                                      {hideOther
+                                      {hideScore
                                         ? 'Tổ ? · Bảo mật'
                                         : `Tổ ${item.student.group} · +${item.totalPlus} / -${item.totalMinus}`}
                                     </div>
                                   </td>
                                   <td className="px-2.5 py-2.5 text-center font-bold text-amber-700 dark:text-amber-400">
-                                    {hideOther ? `#${MASK_RANK}` : `#${item.classRank}`}
+                                    {hideScore ? `#${MASK_RANK}` : `#${item.classRank}`}
                                   </td>
                                   <td className="px-2.5 py-2.5 text-right font-bold text-blue-700 dark:text-blue-400">
-                                    {hideOther ? MASK_SCORE : item.netScore}
+                                    {hideScore ? MASK_SCORE : item.netScore}
                                   </td>
                                   {matrixData.weeks.map((w) => (
                                     <td
                                       key={w}
                                       className="px-2 py-2.5 text-center text-slate-700 dark:text-slate-300"
                                     >
-                                      {hideOther || hiddenWeeksSet.has(w)
+                                      {hideScore || hiddenWeeksSet.has(w)
                                         ? MASK_SCORE
                                         : item.weeklyNets[w]}
                                     </td>
@@ -3069,7 +2991,6 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                   </div>
                 )}
               </div>
-              )
             )}
           </>
         )}
@@ -3118,7 +3039,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                 type="button"
                 onClick={() => {
                   if (id === 'student') {
-                    onSelectStudentProgressSubMode('detail');
+                    onSelectStudentProgressSubMode(currentUser ? 'detail' : 'matrix');
                   }
                   onNavigateTab(targetTab);
                 }}
