@@ -32,6 +32,7 @@ import { sortStudentsByABC } from '../utils/vietnameseSorting.ts';
 import { isWeekLocked } from '../services/db.ts';
 import {
   AlertTriangle,
+  ArrowLeft,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -64,6 +65,7 @@ interface PresentationControlViewProps {
   systemConfig: SchoolSystemConfig;
   selectedClass?: SchoolClass;
   weekLocks: Record<number, WeekLockConfig>;
+  onBackToDashboard?: () => void;
 }
 
 export const PresentationControlView: React.FC<PresentationControlViewProps> = ({
@@ -77,6 +79,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
   systemConfig,
   selectedClass,
   weekLocks,
+  onBackToDashboard,
 }) => {
   const controlIdRef = useRef(`ctrl_${Math.random().toString(36).slice(2, 9)}`);
   const channelRef = useRef<BroadcastChannel | null>(null);
@@ -382,6 +385,18 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {onBackToDashboard && (
+            <button
+              type="button"
+              onClick={onBackToDashboard}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+              title="Quay lại Bảng điều khiển"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Bảng điều khiển</span>
+            </button>
+          )}
+
           <a
             href={stageUrl}
             target="_blank"

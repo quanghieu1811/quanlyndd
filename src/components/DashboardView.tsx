@@ -771,7 +771,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className={`grid grid-cols-1 md:grid-cols-2 ${onOpenPresentation && isTeacherOrAdmin ? 'lg:grid-cols-3' : ''} gap-4`}>
             {/* Card 1: Khung điểm thi đua */}
             <div className="bg-white/5 hover:bg-white/[0.08] transition rounded-2xl p-4 sm:p-5 border border-white/10 flex flex-col justify-between backdrop-blur-xs">
               <div>
@@ -876,6 +876,55 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* Card 3: Trình Chiếu Điểm Sinh Hoạt Lớp (Extend Mode - Admin & GVCN) */}
+            {onOpenPresentation && isTeacherOrAdmin && (
+              <div className="bg-white/5 hover:bg-white/[0.08] transition rounded-2xl p-4 sm:p-5 border border-sky-400/20 flex flex-col justify-between backdrop-blur-xs">
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-300 flex items-center justify-center">
+                        <MonitorPlay className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-white">Trình Chiếu Điểm (Extend)</h3>
+                        <span className="text-xs text-sky-200/70">
+                          7 trang trình chiếu • Máy chiếu lớp
+                        </span>
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">
+                      GVCN &amp; Admin
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-slate-300 leading-relaxed mb-4">
+                    Mở bảng điều khiển trình chiếu giờ sinh hoạt lớp trên 2 màn hình: chiếu điểm 4 tổ, công bố thứ hạng theo bước, soi chi tiết và bổ sung điểm trực tiếp.
+                  </p>
+
+                  <div className="p-2.5 rounded-xl bg-black/20 border border-white/5 text-xs text-slate-300 space-y-1 mb-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-slate-400">Chế độ hiển thị:</span>
+                      <span className="font-bold text-sky-300">Extend (2 màn hình)</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-slate-400">Phạm vi tuần:</span>
+                      <span className="font-bold text-amber-300">Tuần {currentWeek}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-2">
+                  <button
+                    onClick={onOpenPresentation}
+                    className="flex-1 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-sky-600/30 transition cursor-pointer"
+                  >
+                    <MonitorPlay className="w-3.5 h-3.5" />
+                    <span>Mở trình chiếu điểm</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

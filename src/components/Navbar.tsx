@@ -42,7 +42,6 @@ import {
   MessageSquareHeart,
   Terminal,
   Unlink,
-  MonitorPlay,
 } from 'lucide-react';
 
 import { Student, SchoolClass, SchoolSystemConfig } from '../types.ts';
@@ -1103,7 +1102,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setClassMenuOpen(false);
               }}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer ${
-                activeTab === 'dashboard'
+                activeTab === 'dashboard' || activeTab === 'presentation_control'
                   ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700'
               }`}
@@ -1112,7 +1111,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>3. Bảng điều khiển</span>
               <span
                 className={`hidden sm:inline-block text-[9px] px-1.5 py-0.2 rounded-full font-bold uppercase ${
-                  activeTab === 'dashboard'
+                  activeTab === 'dashboard' || activeTab === 'presentation_control'
                     ? 'bg-indigo-800 text-indigo-100'
                     : 'bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
                 }`}
@@ -1139,28 +1138,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <Printer className="w-4 h-4 text-blue-400" />
                 <span>4. In &amp; Báo cáo</span>
-              </button>
-            </div>
-          )}
-
-          {/* TRÌNH CHIẾU ĐIỂM SINH HOẠT LỚP (EXTEND MODE - CHỈ ADMIN VÀ GVCN) */}
-          {isTeacherOrAdmin && (
-            <div>
-              <button
-                onClick={() => {
-                  setActiveTab('presentation_control');
-                  setGroupMenuOpen(false);
-                  setClassMenuOpen(false);
-                }}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer whitespace-nowrap shrink-0 ${
-                  activeTab === 'presentation_control'
-                    ? 'bg-sky-600 text-white border-sky-600 shadow-xs font-black'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700'
-                }`}
-                title="Trình chiếu điểm giờ sinh hoạt lớp (chỉ dành cho Admin và GVCN)"
-              >
-                <MonitorPlay className={`w-4 h-4 ${activeTab === 'presentation_control' ? 'text-white' : 'text-sky-600 dark:text-sky-400'}`} />
-                <span>Chiếu điểm</span>
               </button>
             </div>
           )}

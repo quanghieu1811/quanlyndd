@@ -1055,6 +1055,7 @@ function MainContent() {
               systemConfig={systemConfig}
               selectedClass={selectedClass}
               weekLocks={weekLocks}
+              onBackToDashboard={() => handleNavigateTab('dashboard')}
             />
           ) : (
             <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-200 dark:border-slate-800 text-center max-w-lg mx-auto my-12 space-y-4 shadow-xl">

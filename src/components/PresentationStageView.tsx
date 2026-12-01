@@ -488,7 +488,6 @@ export const PresentationStageView: React.FC<PresentationStageViewProps> = ({
 
   const renderGroupSlide = (groupNum: number) => {
     const groupRows = studentWeeklyRows.filter((r) => r.student.group === groupNum);
-    const groupSummary = groupWeeklyRankings.find((g) => g.group === groupNum);
 
     return (
       <div className={`flex-1 flex flex-col ${scaleConfig.gap} min-h-0`}>
@@ -502,25 +501,6 @@ export const PresentationStageView: React.FC<PresentationStageViewProps> = ({
               Bảng Điểm Thành Viên Tổ {groupNum} — {activeClass.name}
             </h1>
           </div>
-
-          {groupSummary && (
-            <div className="flex items-center gap-5 tabular-nums shrink-0">
-              <div className="text-right">
-                <div className={`${scaleConfig.small} ${palette.muted}`}>Điểm cộng / trừ</div>
-                <div className={`${scaleConfig.body} font-bold`}>
-                  <span className={palette.emeraldText}>+{groupSummary.plus}</span>
-                  {' / '}
-                  <span className={palette.roseText}>-{groupSummary.minus}</span>
-                </div>
-              </div>
-              <div className={`rounded-xl border px-4 py-2 text-right ${palette.surfaceAlt}`}>
-                <div className={`${scaleConfig.small} ${palette.muted}`}>Điểm TB Tổ {groupNum}</div>
-                <div className={`${scaleConfig.sectionTitle} font-extrabold ${palette.accentText}`}>
-                  {groupSummary.averageScore}đ
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Group Roster Table */}
