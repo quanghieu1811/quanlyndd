@@ -8,6 +8,10 @@ body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+:root {
+  --ndd-css-ready: 1;
+}
+
 html.dark {
   color-scheme: dark;
 }

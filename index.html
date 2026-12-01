@@ -57,8 +57,8 @@
           return Promise.all(tasks);
         }
 
-        function attemptBootRecovery() {
-          if (window.__APP_MOUNTED__ || recoveredTriggered) return;
+        function attemptBootRecovery(force) {
+          if ((!force && window.__APP_MOUNTED__) || recoveredTriggered) return;
           recoveredTriggered = true;
           var now = Date.now();
           var lastTry = 0;
@@ -66,7 +66,7 @@
             lastTry = Number(sessionStorage.getItem(RECOVERY_KEY) || '0');
           } catch (e) {}
 
-          if (now - lastTry > 30000) {
+          if (now - lastTry > 20000) {
             try { sessionStorage.setItem(RECOVERY_KEY, String(now)); } catch (e) {}
             clearCachesAndSw().finally(function() {
               window.location.reload();
@@ -75,19 +75,21 @@
         }
 
         window.addEventListener('error', function(e) {
-          if (window.__APP_MOUNTED__) return;
           var target = e && e.target;
-          if (target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK')) {
+          if (!target) return;
+          var isScript = target.tagName === 'SCRIPT';
+          var isStylesheet = target.tagName === 'LINK' && target.rel === 'stylesheet';
+          if (isScript || isStylesheet) {
             var src = target.src || target.href || '';
             if (src.indexOf('/src/') !== -1 || src.indexOf('/assets/') !== -1) {
-              attemptBootRecovery();
+              attemptBootRecovery(true);
             }
           }
         }, true);
 
         setTimeout(function() {
           if (!window.__APP_MOUNTED__) {
-            attemptBootRecovery();
+            attemptBootRecovery(false);
           }
         }, 12000);
       })();
