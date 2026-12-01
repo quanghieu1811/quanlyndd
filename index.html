@@ -20,6 +20,33 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+      @keyframes ndd-spin { to { transform: rotate(360deg); } }
+      .ndd-boot-shell {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 24px;
+        background: #f8fafc;
+        color: #334155;
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        text-align: center;
+      }
+      @media (prefers-color-scheme: dark) {
+        .ndd-boot-shell { background: #020617; color: #e2e8f0; }
+      }
+      .ndd-boot-spinner {
+        width: 32px;
+        height: 32px;
+        border: 3px solid rgba(37, 99, 235, 0.2);
+        border-top-color: #2563eb;
+        border-radius: 9999px;
+        animation: ndd-spin 0.8s linear infinite;
+      }
+    </style>
     <script>
       (function() {
         // Pre-boot lock on right click and devtools shortcuts
@@ -31,12 +58,98 @@
             return false;
           }
         }, true);
+
+        // Boot watchdog: auto-recover from stale Service Worker / missing chunk blank pages
+        var RECOVERY_KEY = 'ndd_boot_recover_ts';
+        var recoveredTriggered = false;
+
+        function clearCachesAndSw() {
+          var tasks = [];
+          try {
+            if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+              tasks.push(
+                navigator.serviceWorker.getRegistrations().then(function(regs) {
+                  return Promise.all(regs.map(function(r) { return r.unregister(); }));
+                }).catch(function() {})
+              );
+            }
+            if ('caches' in window && caches.keys) {
+              tasks.push(
+                caches.keys().then(function(keys) {
+                  return Promise.all(keys.map(function(k) { return caches.delete(k); }));
+                }).catch(function() {})
+              );
+            }
+          } catch (e) {}
+          return Promise.all(tasks);
+        }
+
+        function showRecoveryFallback() {
+          var rootEl = document.getElementById('root');
+          if (!rootEl || window.__APP_MOUNTED__) return;
+          rootEl.innerHTML =
+            '<div class="ndd-boot-shell">' +
+              '<div style="max-width:380px;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:20px;padding:24px;box-shadow:0 10px 25px rgba(15,23,42,0.08)">' +
+                '<div style="font-weight:800;font-size:16px;margin-bottom:8px">Không thể tải trang do bộ nhớ đệm cũ</div>' +
+                '<div style="font-size:13px;color:#475569;line-height:1.5;margin-bottom:16px">Hệ thống vừa được cập nhật phiên bản mới hoặc kết nối bị gián đoạn. Bấm nút bên dưới để làm mới trang.</div>' +
+                '<button id="ndd-force-reload-btn" type="button" style="width:100%;padding:10px 16px;border:none;border-radius:12px;background:#2563eb;color:#fff;font-weight:700;font-size:13px;cursor:pointer">Tải lại trang ngay</button>' +
+              '</div>' +
+            '</div>';
+          var btn = document.getElementById('ndd-force-reload-btn');
+          if (btn) {
+            btn.onclick = function() {
+              clearCachesAndSw().finally(function() {
+                window.location.reload();
+              });
+            };
+          }
+        }
+
+        function attemptBootRecovery() {
+          if (window.__APP_MOUNTED__ || recoveredTriggered) return;
+          recoveredTriggered = true;
+          var now = Date.now();
+          var lastTry = 0;
+          try {
+            lastTry = Number(sessionStorage.getItem(RECOVERY_KEY) || '0');
+          } catch (e) {}
+
+          if (now - lastTry > 30000) {
+            try { sessionStorage.setItem(RECOVERY_KEY, String(now)); } catch (e) {}
+            clearCachesAndSw().finally(function() {
+              window.location.reload();
+            });
+          } else {
+            showRecoveryFallback();
+          }
+        }
+
+        window.addEventListener('error', function(e) {
+          if (window.__APP_MOUNTED__) return;
+          var target = e && e.target;
+          if (target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK')) {
+            var src = target.src || target.href || '';
+            if (src.indexOf('/src/') !== -1 || src.indexOf('/assets/') !== -1) {
+              attemptBootRecovery();
+            }
+          }
+        }, true);
+
+        setTimeout(function() {
+          if (!window.__APP_MOUNTED__) {
+            attemptBootRecovery();
+          }
+        }, 9000);
       })();
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="ndd-boot-shell">
+        <div class="ndd-boot-spinner"></div>
+        <div style="font-size:13px;font-weight:600;opacity:0.8">Đang tải hệ thống...</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

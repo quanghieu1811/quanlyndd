@@ -532,7 +532,7 @@ function MainContent() {
     }).then((fn) => {
       if (active) unsubFcm = fn;
       else fn();
-    });
+    }).catch(() => {});
     return () => {
       active = false;
       unsubFcm?.();

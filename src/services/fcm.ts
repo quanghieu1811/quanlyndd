@@ -288,7 +288,7 @@ export async function showLocalServiceWorkerNotification(opts: {
 export async function subscribeForegroundFcmMessages(
   callback: (payload: MessagePayload) => void
 ): Promise<() => void> {
-  if (typeof window === 'undefined' || !getFcmVapidKey()) {
+  if (typeof window === 'undefined' || typeof Notification === 'undefined' || !getFcmVapidKey()) {
     return () => {};
   }
   if (Notification.permission !== 'granted') {
