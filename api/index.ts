@@ -1304,6 +1304,11 @@ function enforceDataIsolation(
   const role = scope.role || 'guest';
 
   if (role === 'guest' || !scope.username) {
+    sanitized.classInfo = data?.classInfo;
+    sanitized.groupSummaries = data?.groupSummaries;
+    sanitized.classRankingSummary = data?.classRankingSummary;
+    sanitized.currentWeekHidden = data?.currentWeekHidden;
+    sanitized.hiddenWeeksRequested = data?.hiddenWeeksRequested;
     return sanitized;
   }
 
@@ -1323,6 +1328,8 @@ function enforceDataIsolation(
     sanitized.currentWeekHidden = data?.currentWeekHidden;
     sanitized.hiddenWeeksRequested = data?.hiddenWeeksRequested;
     sanitized.sliceMeta = data?.sliceMeta;
+    sanitized.groupSummaries = data?.groupSummaries;
+    sanitized.classRankingSummary = data?.classRankingSummary;
 
     if (data?.recentRecords && (scope.studentId || scope.studentName)) {
       const targetName = scope.studentName?.trim().toLowerCase();
@@ -1569,6 +1576,18 @@ function formatCompactContext(data: AuthorizedDataContext, scope: UserScopePaylo
       .map((g) => `Tổ ${g.group}: +${g.totalPlus}/-${g.totalMinus} (TB: ${g.averageScore}đ)`)
       .join(' | ');
     sections.push(`[TIẾN ĐỘ 4 TỔ]: ${gList}`);
+  }
+
+  // 7.1 Class ranking summary (Bảng xếp hạng thi đua học sinh)
+  if (Array.isArray(data.classRankingSummary) && data.classRankingSummary.length > 0) {
+    const rankList = data.classRankingSummary
+      .slice(0, 15)
+      .map((item) => `#${item.rank} ${item.name} (Tổ ${item.group}): ${item.totalScore}đ`)
+      .join(' | ');
+    sections.push(`[BẢNG XẾP HẠNG THI ĐUA LỚP]: ${rankList}`);
+    if (data.classRankingSummary.length > 15) {
+      sections.push(`(Và ${data.classRankingSummary.length - 15} học sinh khác trong bảng xếp hạng thi đua lớp)`);
+    }
   }
 
   // 8. Weekly overview
@@ -3111,7 +3130,7 @@ function buildServerStudentMasking(
       realToAlias.set(cleanScopeName.toLowerCase(), matchedClientAlias);
       aliasToRealForPrompt.set(matchedClientAlias, cleanScopeName);
       usedAliases.add(matchedClientAlias);
-      if (!clientMasked) {
+      if (!clientMasked && scope.role !== 'guest') {
         serverUnmaskMap.set(matchedClientAlias, cleanScopeName);
       }
     }
@@ -3169,7 +3188,33 @@ function buildServerStudentMasking(
     const alias = allocateAlias();
     realToAlias.set(lower, alias);
     aliasToRealForPrompt.set(alias, realName);
-    serverUnmaskMap.set(alias, realName);
+
+    // Phân quyền unmasking nghiêm ngặt:
+    // - Admin, GVCN, Ban cán sự: xem đầy đủ tên học sinh lớp/trường
+    // - Tổ trưởng: chỉ xem tên các thành viên trong tổ mình phụ trách
+    // - PHHS: CHỈ unmask duy nhất tên con mình; mọi học sinh khác giữ nguyên mã HS01, HS02...
+    // - Khách tham quan: KHÔNG unmask bất kỳ học sinh nào (luôn giữ mã HS01, HS02...)
+    if (
+      scope.role === 'admin' ||
+      scope.role === 'gvcn' ||
+      scope.role === 'loptruong' ||
+      scope.role === 'loppho'
+    ) {
+      serverUnmaskMap.set(alias, realName);
+    } else if (scope.role?.startsWith('to')) {
+      const isInGroup = prunedData.groupSummary?.members?.some(
+        (m: any) => (m?.name || '').trim().toLowerCase() === lower
+      );
+      if (isInGroup) {
+        serverUnmaskMap.set(alias, realName);
+      }
+    } else if (scope.role === 'phhs') {
+      const isOwnChild =
+        scope.studentName && scope.studentName.trim().toLowerCase() === lower;
+      if (isOwnChild && !clientMasked) {
+        serverUnmaskMap.set(alias, realName);
+      }
+    }
   }
 
   const promptEntries: ServerMaskEntry[] = Array.from(aliasToRealForPrompt.entries())
@@ -3274,6 +3319,89 @@ function unmaskServerText(text: string, serverUnmaskMap: Map<string, string>): s
   });
 }
 
+function isServerOffTopicQuery(message: string): boolean {
+  const norm = normalizeServerMaskText(message || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!norm || norm.length < 2) return false;
+
+  // Greetings, basic courtesy, and self-identification questions are allowed
+  if (
+    /^(chao|xin chao|hi|hello|alo|hey|ban la ai|tro ly la ai|ban lam duoc gi|huong dan|giup gi)/i.test(norm) ||
+    /^(cam on|thanks|thank you|ok|tam biet)/i.test(norm)
+  ) {
+    return false;
+  }
+
+  // School domain keywords (nề nếp, thi đua, kỷ luật, quy chế, điểm số, học sinh, v.v.)
+  const schoolKeywords = [
+    'ne nep', 'thi dua', 'hoc sinh', 'lop', 'to 1', 'to 2', 'to 3', 'to 4', 'gvcn',
+    'giao vien', 'chu nhiem', 'sao do', 'co do', 'diem tru', 'diem cong', 'diem thuong',
+    'diem phat', 'vi pham', 'khen thuong', 'canh bao', 'xep hang', 'thu hang', 'bang diem',
+    'so diem', 'dong phuc', 'khan quang', 'di hoc muon', 'truc nhat', 'nghi hoc', 'xin phep',
+    'don xin', 'minh chung', 'giay khen', 'tam tu', 'hom thu', 'noi quy', 'quy che',
+    'thcs nguyen dang dao', 'nguyen dang dao', 'tuan', 'hoc ky', 'hk1', 'hk2', 'chuc nang',
+    'dang nhap', 'mat khau', 'tai khoan', 'bao cao', 'sai sot', 'khieu nai', 'phu huynh',
+    'ban can su', 'lop truong', 'lop pho', 'to truong', 'hs0', 'hs1', 'hs2', 'hs3', 'hs4'
+  ];
+
+  if (schoolKeywords.some((kw) => norm.includes(kw))) {
+    return false;
+  }
+
+  // Explicit off-topic categories
+  // 1. Coding / programming
+  if (
+    /\b(code|coding|python|javascript|typescript|c\+\+|java|html|css|sql|function|react|node|viet code|lap trinh|thuat toan|bug|fix bug)\b/i.test(norm)
+  ) {
+    return true;
+  }
+
+  // 2. Academic homework / essays unrelated to school discipline
+  if (
+    /\b(giai phuong trinh|dao ham|tich phan|hinh hoc|tam giac|dien tich|the tich|vat ly|hoa hoc|h2o|axit|viet doan van|viet bai van|phan tich bai tho|ta con cho|ta cay coi|dich tieng anh|thi qua khu|ngu phap)\b/i.test(norm)
+  ) {
+    return true;
+  }
+
+  // 3. Entertainment, Gaming, Pop stars, Celebrities
+  if (
+    /\b(game|choi game|lien quan|free fire|roblox|genshin|pubg|fifa|ca si|dien vien|bai hat|mv|son tung|blackpink|bts|tiktok|kenh youtube|rap viet|phim|rap chieu phim|anime|manga|doraemon|naruto|one piece)\b/i.test(norm)
+  ) {
+    return true;
+  }
+
+  // 4. Sports outside school
+  if (
+    /\b(ngoai hang anh|champions league|world cup|messi|ronaldo|mu|real madrid|barca|arsenal|chelsea|bong da the gioi)\b/i.test(norm)
+  ) {
+    return true;
+  }
+
+  // 5. News, Politics, Finance, Crypto
+  if (
+    /\b(thoi su|chinh tri|tong thong|gia vang|bitcoin|crypto|chung khoan|bat dong san|ty gia)\b/i.test(norm)
+  ) {
+    return true;
+  }
+
+  // 6. Medical, Lifestyle advice outside school
+  if (
+    /\b(thuoc tri|benh vien|kham benh|trieu chung benh|giam can|an kieng|mua sam|gia bao nhieu tien|o dau ban)\b/i.test(norm)
+  ) {
+    return true;
+  }
+
+  // 7. General non-school requests
+  if (
+    /\b(ke chuyen cuoi|ke chuyen ma|tho tinh|lam tho|tam su tinh yeu|boi toan|cung hoang dao)\b/i.test(norm)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 // AI Assistant endpoint registered at module level so Vercel serverless function can access it
 app.post('/api/ai-assistant', async (req: Request, res: Response) => {
   const startedAt = Date.now();
@@ -3285,6 +3413,33 @@ app.post('/api/ai-assistant', async (req: Request, res: Response) => {
 
     if (!message || typeof message !== 'string') {
       res.status(400).json({ error: 'Nội dung câu hỏi không hợp lệ.' });
+      return;
+    }
+
+    if (isServerOffTopicQuery(message)) {
+      const refusalText =
+        'Xin lỗi bạn / quý phụ huynh / thầy cô! Tớ là **Trợ lý AI Nề nếp & Thi đua Trường THCS Nguyễn Đăng Đạo**.\n\nTớ chỉ hỗ trợ giải đáp các vấn đề liên quan đến **nề nếp học đường, điểm thi đua, vi phạm, khen thưởng, nội quy và hướng dẫn sử dụng hệ thống** của nhà trường.\n\nCâu hỏi này nằm ngoài phạm vi chuyên trách của tớ, mong bạn / quý phụ huynh thông cảm ạ! 🌸';
+      if (stream) {
+        res.setHeader('Content-Type', 'text/event-stream');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('Connection', 'keep-alive');
+        res.write(`data: ${JSON.stringify({ text: refusalText })}\n\n`);
+        res.write(
+          `data: ${JSON.stringify({
+            done: true,
+            model: 'guardrail',
+            failoverUsed: false,
+            liveStatus: getAiLiveStatusSnapshot(),
+          })}\n\n`
+        );
+        res.end();
+        return;
+      }
+      res.json({
+        reply: refusalText,
+        model: 'guardrail',
+        liveStatus: getAiLiveStatusSnapshot(),
+      });
       return;
     }
 
@@ -3326,24 +3481,27 @@ app.post('/api/ai-assistant', async (req: Request, res: Response) => {
 
     let roleDescription = 'Khách tham quan (Chưa đăng nhập)';
     let permissionScopeText =
-      'Người dùng chưa đăng nhập. Chỉ được cung cấp thông tin nội quy chung, cẩm nang nề nếp, cơ chế tính điểm thưởng/phạt, và hướng dẫn sử dụng web. TUYỆT ĐỐI KHÔNG cung cấp điểm số hay thông tin cá nhân của bất kỳ học sinh nào; nếu được hỏi hãy nhắc người dùng đăng nhập tài khoản.';
+      'Người dùng chưa đăng nhập (Khách tham quan). Được tra cứu nội quy, cẩm nang nề nếp, cơ chế tính điểm thưởng/phạt, hướng dẫn hệ thống, tiến độ 4 tổ và bảng xếp hạng thi đua lớp với mã học sinh đã được ẩn danh (HS01, HS02...). TUYỆT ĐỐI KHÔNG tiết lộ tên thật hoặc thông tin cá nhân của học sinh. Nếu người dùng hỏi tên thật học sinh, hãy lịch sự từ chối và hướng dẫn đăng nhập tài khoản.';
 
     if (maskedScope.role === 'admin') {
       roleDescription = `Quản trị viên & Phụ trách CNTT (${maskedScope.displayName || maskedScope.username})`;
       permissionScopeText =
-        'Quản trị viên có toàn quyền quản lý toàn trường, tất cả các lớp, tất cả học sinh, quy chế và báo cáo vi phạm/khen thưởng.';
+        'Quản trị viên có toàn quyền quản lý toàn trường, tất cả các lớp, tất cả học sinh, quy chế, cấu hình hệ thống và báo cáo vi phạm/khen thưởng.';
     } else if (maskedScope.role === 'gvcn') {
       roleDescription = `Giáo viên chủ nhiệm (${maskedScope.displayName || maskedScope.username}) - ${maskedScope.classId || 'Lớp'}`;
-      permissionScopeText = `Giáo viên chủ nhiệm phụ trách lớp ${maskedScope.classId || ''}. Có quyền tra cứu toàn bộ danh sách học sinh, 4 tổ, các bản ghi điểm cộng/trừ, bảng xếp hạng và các đơn từ của lớp mình.`;
+      permissionScopeText = `Giáo viên chủ nhiệm phụ trách lớp ${maskedScope.classId || ''}. Có toàn quyền tra cứu mọi thông tin nề nếp, danh sách học sinh, 4 tổ, các bản ghi điểm cộng/trừ, bảng xếp hạng và các đơn từ của lớp mình.`;
     } else if (maskedScope.role === 'loptruong' || maskedScope.role === 'loppho') {
       roleDescription = `Ban cán sự lớp (${maskedScope.displayName || maskedScope.username}) - ${maskedScope.classId || 'Lớp'}`;
-      permissionScopeText = `Ban cán sự lớp ${maskedScope.classId || ''}. Có quyền xem tình hình thi đua, điểm số các tổ, các bạn trong lớp và nội quy lớp học.`;
+      permissionScopeText = `Ban cán sự lớp ${maskedScope.classId || ''}. Có quyền xem tình hình thi đua toàn diện của lớp, điểm số các tổ, danh sách xếp hạng học sinh trong lớp và nội quy lớp học.`;
     } else if (maskedScope.role?.startsWith('to')) {
       roleDescription = `Tổ trưởng Tổ ${maskedScope.assignedGroup || ''} (${maskedScope.displayName || maskedScope.username})`;
-      permissionScopeText = `Tổ trưởng phụ trách Tổ ${maskedScope.assignedGroup || ''} lớp ${maskedScope.classId || ''}. Có quyền xem chi tiết điểm cộng/trừ của các thành viên trong tổ mình và bảng xếp hạng chung của lớp.`;
+      permissionScopeText = `Tổ trưởng phụ trách Tổ ${maskedScope.assignedGroup || ''} lớp ${maskedScope.classId || ''}. Có quyền xem chi tiết điểm cộng/trừ của các thành viên trong tổ mình, tiến độ 4 tổ và bảng xếp hạng chung của lớp.`;
     } else if (maskedScope.role === 'phhs') {
       roleDescription = `Phụ huynh học sinh (${maskedScope.displayName || maskedScope.username}) - Con: ${maskedScope.studentName || 'Học sinh'} (Lớp ${maskedScope.classId || ''})`;
-      permissionScopeText = `QUYỀN RIÊNG TƯ TUYỆT ĐỐI: Đây là Phụ huynh của em "${maskedScope.studentName || ''}" (ID: ${maskedScope.studentId || ''}). PHỤ HUYNH CHỈ ĐƯỢC XEM DỮ LIỆU ĐIỂM, LỖI VI PHẠM, THƯỞNG VÀ XẾP HẠNG CỦA CON MÌNH (${maskedScope.studentName}). TUYỆT ĐỐI KHÔNG tiết lộ điểm số hay lỗi vi phạm của bất kỳ học sinh nào khác. Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì lý do bảo mật và bảo vệ quyền riêng tư học đường.`;
+      permissionScopeText = `Phụ huynh của em "${maskedScope.studentName || ''}" (ID: ${maskedScope.studentId || ''}):
+1. Được xem chi tiết đầy đủ tên, điểm cộng/trừ, vi phạm, thứ hạng và nhận xét của CON MÌNH (${maskedScope.studentName}).
+2. Được xem điểm cộng, điểm trừ, tổng điểm và thứ hạng của các học sinh khác trong bảng xếp hạng thi đua lớp để biết tương quan thi đua, NHƯNG TÊN HỌC SINH KHÁC PHẢI LUÔN BỊ ẨN DANH (dưới dạng mã HS01, HS02...).
+3. TUYỆT ĐỐI KHÔNG tiết lộ tên thật hoặc danh tính cá nhân của học sinh khác ngoài con mình. Nếu phụ huynh hỏi tên thật hoặc ai là HS01, HS02... hãy lịch sự từ chối vì chính sách bảo vệ quyền riêng tư học đường.`;
     }
 
     const hiddenWeeksNote =
@@ -3359,19 +3517,35 @@ app.post('/api/ai-assistant', async (req: Request, res: Response) => {
 
     const compactContextText = formatCompactContext(maskedPrunedData, maskedScope);
 
-    const systemInstruction = `Bạn là Trợ lý AI Nền nếp Học đường Trường THCS Nguyễn Đăng Đạo.
+    const systemInstruction = `Bạn là Trợ lý AI Nề nếp Học đường Trường THCS Nguyễn Đăng Đạo.
 - Người dùng: ${roleDescription}
 - Phân quyền: ${permissionScopeText}${privacyRuleNote}${hiddenWeeksNote}
 
 DỮ LIỆU ĐÃ XÁC THỰC CỦA HỆ THỐNG:
 ${compactContextText}
 
-NGUYÊN TẮC TRẢ LỜI:
-1. Giọng điệu: Tự nhiên, ân cần, đồng hành, tích cực giáo dục (xưng Tớ/Mình/Trợ lý; gọi Phụ huynh/Thầy Cô/Em).
-2. Độ dài: Trả lời rõ ràng, súc tích, trực diện vào câu hỏi (khoảng 100 - 300 từ, có thể chi tiết hơn nếu người dùng yêu cầu liệt kê đầy đủ).
-3. Trình bày: Dùng bullet points ngắn, Markdown rõ ràng, icon phù hợp (🌸, ⭐, ⏰, ⚠️).
-4. Bảo mật: Nghiêm túc tuân thủ quyền riêng tư học đường, không bịa thêm số liệu ngoài phạm vi.
-5. Ẩn danh dữ liệu (Data Masking): Giữ nguyên chính xác các mã định danh học sinh dạng HS01, HS02... xuất hiện trong dữ liệu và câu hỏi (không tự ý đổi định dạng mã).`;
+NGUYÊN TẮC BẮT BUỘC & PHẠM VI HỖ TRỢ:
+1. CHỈ TRẢ LỜI CÁC NỘI DUNG LIÊN QUAN ĐẾN:
+   - Nề nếp học đường, kỷ luật, thi đua, khen thưởng và vi phạm tại Trường THCS Nguyễn Đăng Đạo.
+   - Điểm cộng (+), điểm trừ (-), vi phạm nội quy, ngưỡng cảnh báo nề nếp (>=6đ trừ), hệ số Sao đỏ (x2).
+   - Thứ hạng thi đua, bảng xếp hạng học sinh, tiến độ thi đua 4 tổ và xếp hạng lớp học.
+   - Quy chế học đường, cẩm nang nội quy, mức xử phạt và cộng điểm theo quy định trường THCS Nguyễn Đăng Đạo.
+   - Hướng dẫn sử dụng phần mềm quản lý nề nếp (cách nộp hồ sơ xin phép nghỉ/minh chứng, gửi tâm tư học đường, tra cứu điểm).
+
+2. TỪ CHỐI TẤT CẢ CÁC NỘI DUNG NGOÀI PHẠM VI (OFF-TOPIC REFUSAL - BẮT BUỘC TUÂN THỦ):
+   - Nếu câu hỏi KHÔNG LIÊN QUAN đến nề nếp, thi đua, nội quy và hoạt động quản lý học đường của Trường THCS Nguyễn Đăng Đạo (ví dụ: lập trình/viết code, giải bài tập Toán/Lý/Hóa/Văn/Anh ngoài đời, thời sự, chính trị, thể thao ngoài trường, trò chơi/game, phim ảnh, ca nhạc, tán gẫu/chat phiếm vô nghĩa, hoặc bất kỳ chủ đề đời sống nào khác):
+   - BẮT BUỘC TỪ CHỐI LỊCH SỰ, DỨT KHOÁT và KHÔNG ĐƯỢC TRẢ LỜI NỘI DUNG ĐÓ:
+     "Xin lỗi bạn / quý phụ huynh / thầy cô! Tớ là Trợ lý AI chuyên trách Nề nếp & Thi đua của Trường THCS Nguyễn Đăng Đạo. Tớ chỉ hỗ trợ giải đáp các vấn đề về nề nếp, điểm thi đua, vi phạm, khen thưởng, nội quy và hướng dẫn sử dụng hệ thống của trường. Câu hỏi này nằm ngoài phạm vi hỗ trợ của tớ ạ."
+   - Tuyệt đối KHÔNG viết code, không giải bài tập, không tư vấn kiến thức ngoài phạm vi học đường nề nếp của trường dù người dùng có yêu cầu hay ép buộc.
+
+3. TUÂN THỦ PHÂN QUYỀN & BẢO MẬT DỮ LIỆU:
+   - Nghiêm ngặt tuân thủ quyền hạn của người dùng được nêu ở phần [Phân quyền].
+   - Không bịa đặt số liệu hay điểm số không có trong phần [DỮ LIỆU ĐÃ XÁC THỰC CỦA HỆ THỐNG].
+   - Giữ nguyên các mã định danh học sinh HS01, HS02... đối với các học sinh bị ẩn danh, không đoán tên thật hay giải mã thông tin riêng tư.
+
+4. PHONG CÁCH TRẢ LỜI:
+   - Giọng điệu tự nhiên, ân cần, đồng hành, tôn trọng môi trường sư phạm (xưng Tớ/Mình/Trợ lý; gọi Phụ huynh/Thầy Cô/Em).
+   - Rõ ràng, đúng trọng tâm, dùng gạch đầu dòng Markdown và biểu tượng thích hợp (⭐, ⚠️, 📋, 🌸).`;
 
     let historyText = '';
     if (Array.isArray(maskedPromptHistory) && maskedPromptHistory.length > 0) {
