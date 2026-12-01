@@ -612,13 +612,7 @@ function MainContent() {
     return () => clearInterval(interval);
   }, [allWeekLocks, weekLocks, selectedClassId]);
 
-  // Force re-render periodically to ensure "isLocked" dynamic checks in UI are always fresh 
-  // (Even before the sweeper writes back to Firestore)
-  const [ticker, setTicker] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setTicker((v) => v + 1), 10000);
-    return () => clearInterval(t);
-  }, []);
+  // Auto-lock state updates reactively via Firestore snapshot subscriptions above
 
 
   // Compute live ranking of the 4 groups for currentWeek in the active class
