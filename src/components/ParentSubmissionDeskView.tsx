@@ -43,6 +43,7 @@ import {
 
 import { SchoolClass } from '../types.ts';
 import { MASK_STUDENT_NAME } from '../utils/privacyMasking.ts';
+import { prepareDocumentForOcr, preprocessImageForOcr } from '../utils/imagePreprocessing.ts';
 
 interface ParentSubmissionDeskViewProps {
   students: Student[];
@@ -144,10 +145,13 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
   } | null> => {
     if (!fileUrlToScan) return null;
     try {
+      const prepared = await prepareDocumentForOcr(fileUrlToScan, true);
+      const imageForOcr = prepared.enhancedColorDataUrl || fileUrlToScan;
+
       let mimeType = 'image/jpeg';
-      if (fileUrlToScan.startsWith('data:image/png')) mimeType = 'image/png';
-      else if (fileUrlToScan.startsWith('data:image/webp')) mimeType = 'image/webp';
-      else if (fileUrlToScan.startsWith('data:application/pdf')) mimeType = 'application/pdf';
+      if (imageForOcr.startsWith('data:image/png')) mimeType = 'image/png';
+      else if (imageForOcr.startsWith('data:image/webp')) mimeType = 'image/webp';
+      else if (imageForOcr.startsWith('data:application/pdf')) mimeType = 'application/pdf';
 
       const resp = await fetch('/api/ocr-document', {
         method: 'POST',
@@ -156,10 +160,13 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
           'X-Telemetry-Id': getTelemetryClientId(),
         },
         body: JSON.stringify({
-          imageBase64: fileUrlToScan,
+          imageBase64: imageForOcr,
           mimeType,
           currentClassId: selectedClassId,
           studentList: studentList.map((s) => ({ id: s.id, name: s.name, group: s.group })),
+          tesseractText: prepared.tesseractText || '',
+          tesseractConfidence: prepared.tesseractConfidence,
+          preprocessed: prepared.applied,
         }),
       });
 
@@ -262,6 +269,14 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
     setSubmitting(true);
     setSubmittingStage('checking');
     try {
+      let moderationFileDataUrl: string | undefined = subFileUrl || undefined;
+      if (subFileUrl && subFileUrl.startsWith('data:image')) {
+        const preprocessedModeration = await preprocessImageForOcr(subFileUrl);
+        if (preprocessedModeration.applied && preprocessedModeration.enhancedColorDataUrl) {
+          moderationFileDataUrl = preprocessedModeration.enhancedColorDataUrl;
+        }
+      }
+
       // 1. Kiểm duyệt hồ sơ rác bằng Gemini Decision 1 trước khi gửi lên GVCN (Chưa chạy OCR)
       const modResp = await fetch('/api/moderation/parent-submission', {
         method: 'POST',
@@ -280,7 +295,7 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
           notes: subNotes.trim(),
           fileName: subFileName || undefined,
           fileType: subFileUrl ? (subFileUrl.startsWith('data:image') ? 'image' : 'pdf') : undefined,
-          fileDataUrl: subFileUrl || undefined,
+          fileDataUrl: moderationFileDataUrl,
         }),
       });
 
@@ -1363,7 +1378,7 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
                           Tự động bóc tách chữ từ ảnh (AI OCR)
                         </span>
                         <span className="text-[10px] text-indigo-700/90 dark:text-indigo-300/80 leading-relaxed block">
-                          Ảnh minh chứng được giữ nguyên lúc tải lên. Quá trình bóc tách chữ sẽ tự động thực hiện <strong>sau khi nộp hồ sơ</strong> và <strong>sau khi Gemini Decision 1 duyệt hợp lệ</strong>.
+                          Ảnh minh chứng gốc được giữ nguyên lúc tải lên. Khi quét OCR (sau khi Gemini Decision 1 duyệt), hệ thống tự động tiền xử lý tăng tương phản, bù sáng và lọc nét chữ trước khi bóc tách văn bản.
                         </span>
                       </div>
                     </div>

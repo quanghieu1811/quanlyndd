@@ -1961,6 +1961,7 @@ app.post('/api/ocr-document', async (req: Request, res: Response) => {
       studentList = [],
       tesseractText = '',
       tesseractConfidence,
+      preprocessed = false,
     } = body;
 
     if (!imageBase64 || typeof imageBase64 !== 'string') {
@@ -2189,6 +2190,7 @@ Hãy phản hồi DUY NHẤT dưới dạng JSON thuần (không thêm markdown 
       },
       model: lastOcrModel,
       tesseractUsed: Boolean(cleanTesseractText),
+      preprocessed: Boolean(preprocessed),
       failoverUsed,
       liveStatus: getAiLiveStatusSnapshot(),
     });
