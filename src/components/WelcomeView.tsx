@@ -203,7 +203,11 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
                 className="px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/30 transition cursor-pointer active:scale-95"
               >
                 <Users className="w-4 h-4" />
-                <span>Vào Sổ Điểm Tổ {currentUser.assignedGroup} Ngay</span>
+                <span>
+                  {isPhhs
+                    ? `Xem Sổ Điểm Tổ ${currentUser.assignedGroup} (Con của bạn)`
+                    : `Vào Sổ Điểm Tổ ${currentUser.assignedGroup} Ngay`}
+                </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             ) : currentUser ? (

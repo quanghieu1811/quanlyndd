@@ -90,7 +90,11 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
   availableSubjects,
   defaultSubject = 'Toán',
 }) => {
-  const { currentUser, isTeacherOrAdmin, isAllPermitted, canManageClass } = useAuth();
+  const { currentUser, isAllPermitted, canManageGroup, canManageClass } = useAuth();
+  const isPhhs = currentUser?.role === 'phhs';
+  const canAccessAddPoint = Boolean(
+    currentUser && !isPhhs && canManageGroup(currentGroup, classId)
+  );
   const leaderEntryStatus = getGroupLeaderEntryStatus(weekLockConfig, currentWeek);
   const hasSupplementalGrant = Boolean(
     activeSupplementalGrant &&
@@ -214,6 +218,33 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
 
   if (!isOpen) return null;
 
+  if (!canAccessAddPoint) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+        <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            Không Có Quyền Nhập Điểm
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            {isPhhs
+              ? 'Tài khoản Phụ huynh chỉ có quyền theo dõi điểm thi đua của con em mình, không được phép nhập hoặc chỉnh sửa điểm.'
+              : `Bạn không có quyền nhập điểm cho Tổ ${currentGroup} Lớp ${classId}.`}
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
+          >
+            Đóng
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const currentStudent = sortedStudentsInGroup.find((s) => s.id === selectedStudentId);
 
   const handleSelectRule = (rule: RuleItem) => {
@@ -314,6 +345,10 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
 
   // Add current form item(s) to the queue
   const handleAddToQueue = () => {
+    if (!canAccessAddPoint) {
+      setError('Tài khoản này không có quyền nhập điểm.');
+      return;
+    }
     if (!validateForm() || !currentStudent) return;
 
     let category: PointRecord['category'] = 'custom';
@@ -372,6 +407,11 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setError(null);
+
+    if (!canAccessAddPoint) {
+      setError('Tài khoản này không có quyền nhập điểm thi đua.');
+      return;
+    }
 
     if (isLeaderBlocked || (isLocked && !isAllPermitted && !hasSupplementalGrant)) {
       setError(

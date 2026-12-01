@@ -235,7 +235,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
   const isWeekHidden = hiddenWeeksSet.has(currentWeek);
   const isGroupHidden = (gNum: number) => {
     if (isTeacherOrAdmin) return false;
-    if (canManageGroup(gNum)) return false;
+    if (!isPhhs && canManageGroup(gNum)) return false;
     return shouldHideGlobal || isWeekHidden;
   };
 
@@ -382,7 +382,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
     shouldHideGlobal || isMonthHidden2_2ForUser(selectedMonth, selectedClass, isTeacherOrAdmin);
 
   const isLeaderOfActiveGroup = Boolean(
-    currentUser && canManageGroup(activeGroup) && !isAllPermitted
+    currentUser && !isPhhs && canManageGroup(activeGroup) && !isAllPermitted
   );
 
   const activeSupplementalGrant = useMemo(
@@ -417,7 +417,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
   const isApprover = canApproveSupplementalRequests(currentUser?.role);
 
   const canEditGroup = (gNum: number) => {
-    if (!currentUser) return false;
+    if (!currentUser || isPhhs) return false;
     if (isAllPermitted) return true;
     const grant = getActiveSupplementalGrant(supplementalRequests, selectedClassId, currentWeek, gNum);
     return canManageGroup(gNum) && (leaderEntryStatus.canEnter || Boolean(grant));

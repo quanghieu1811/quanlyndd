@@ -97,7 +97,7 @@ export const RequestSupplementalScoreModal: React.FC<RequestSupplementalScoreMod
     );
   }, [existingRequests, effectiveClassId, week, group]);
 
-  if (!isOpen || !currentUser) return null;
+  if (!isOpen || !currentUser || currentUser.role === 'phhs') return null;
 
   const isSelectedWeekLocked = isWeekLocked(weekLocks[week]);
 
@@ -116,6 +116,7 @@ export const RequestSupplementalScoreModal: React.FC<RequestSupplementalScoreMod
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (currentUser.role === 'phhs') return;
 
     if (!reason.trim()) {
       setError('Vui lòng nhập lý do cần nhập điểm bổ sung.');

@@ -530,8 +530,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (currentUser.role === 'admin') return true;
     const currentClass = currentUser.classId || '8A1';
     if (targetClassId && targetClassId !== currentClass) return false;
+    if (currentUser.role === 'phhs') return false;
     if (currentUser.role === 'gvcn' || currentUser.role === 'loptruong' || currentUser.role === 'loppho') return true;
-    if (currentUser.role === `to${groupNumber}` || currentUser.assignedGroup === groupNumber) return true;
+    if (
+      currentUser.role === `to${groupNumber}` ||
+      (currentUser.role.startsWith('to') && currentUser.assignedGroup === groupNumber)
+    ) {
+      return true;
+    }
     return false;
   };
 

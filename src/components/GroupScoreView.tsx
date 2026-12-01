@@ -98,8 +98,10 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
 }) => {
   const { currentUser, canManageGroup, isAllPermitted, isTeacherOrAdmin } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
-  
-  const isCanManageThisGroup = Boolean(currentUser && canManageGroup(groupNumber));
+  const isPhhs = currentUser?.role === 'phhs';
+  const isMyChild = (stu?: Student | null) => isMyChildStudent(stu, currentUser);
+
+  const isCanManageThisGroup = Boolean(currentUser && !isPhhs && canManageGroup(groupNumber));
   const isWeekHidden = isWeekHiddenForUser(currentWeek, selectedClass, isTeacherOrAdmin);
   const shouldHideScores = (isGlobalRankingHidden(systemConfig, isTeacherOrAdmin) || isWeekHidden) && !isCanManageThisGroup;
   const shouldHideCrossWeekModal = isGlobalRankingHidden(systemConfig, isTeacherOrAdmin) || (isWeekHidden && !isCanManageThisGroup);
@@ -160,16 +162,14 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
     ).length;
   }, [supplementalRequests, isApprover, currentUser?.role, classId]);
 
-  const isLeaderOfThisGroup = Boolean(currentUser && canManageGroup(groupNumber) && !isAllPermitted);
+  const isLeaderOfThisGroup = Boolean(currentUser && !isPhhs && canManageGroup(groupNumber) && !isAllPermitted);
   const canEdit = Boolean(
     currentUser &&
+      !isPhhs &&
       (isAllPermitted ||
         (canManageGroup(groupNumber) &&
           (leaderEntryStatus.canEnter || Boolean(activeSupplementalGrant))))
   );
-
-  const isPhhs = currentUser?.role === 'phhs';
-  const isMyChild = (stu?: Student | null) => isMyChildStudent(stu, currentUser);
 
   // Filter students for this group - luôn sắp xếp chuẩn theo thứ tự ABC
   const groupStudents = useMemo(() => {
@@ -265,6 +265,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
   }, [studentRows, searchTerm, shouldHideScores, isPhhs, currentUser]);
 
   const handleOpenAddPoint = (student: Student) => {
+    if (!canEdit || isPhhs) return;
     setTargetStudentForAdd(student);
     setIsAddModalOpen(true);
   };

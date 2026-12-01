@@ -41,19 +41,20 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
         new Date(activeSupplementalGrant.expiresAt).getTime() > Date.now())
   );
 
+  const isPhhs = currentUser?.role === 'phhs';
   const targetGroupNum = targetStudent ? targetStudent.group : currentGroup;
-  const isLeaderOfTargetGroup = Boolean(currentUser && canManageGroup(targetGroupNum));
+  const isLeaderOfTargetGroup = Boolean(currentUser && !isPhhs && canManageGroup(targetGroupNum));
   const effectiveHideScores = shouldHideScores && !isLeaderOfTargetGroup;
 
   // Chỉ Ban quản lý (Admin/GVCN) luôn xóa được; tổ trưởng và cán bộ lớp được xóa khi chưa khóa sổ hoặc đang được cấp quyền nhập bổ sung
   const canEdit =
-    isTeacherOrAdmin ||
-    (canManageGroup(currentGroup) && (leaderEntryStatus.canEnter || hasSupplementalGrant));
+    !isPhhs &&
+    (isTeacherOrAdmin ||
+      (canManageGroup(currentGroup) && (leaderEntryStatus.canEnter || hasSupplementalGrant)));
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [recordToDelete, setRecordToDelete] = useState<PointRecord | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const isPhhs = currentUser?.role === 'phhs';
   const isMyChild = Boolean(
     targetStudent &&
     currentUser &&
@@ -138,6 +139,7 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
   const totalScore = totalPlus - totalMinus;
 
   const handleRequestDelete = (r: PointRecord) => {
+    if (!canEdit || isPhhs) return;
     if (!canManageClass(r.classId || '8A1')) {
       setFeedback({
         type: 'error',
@@ -149,7 +151,7 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
   };
 
   const confirmDeleteRecord = async () => {
-    if (!recordToDelete) return;
+    if (!recordToDelete || !canEdit || isPhhs) return;
     setDeletingId(recordToDelete.id);
     setFeedback(null);
     try {
