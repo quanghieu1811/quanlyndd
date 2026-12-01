@@ -629,8 +629,8 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
               const maskIdentity = !currentUser || (isPhhs && !isChild);
               return (
                 <div
-                  onClick={() => (!maskIdentity ? onOpenStudentDetail(top2.student.id) : null)}
-                  className={`bg-white/10 ${!maskIdentity ? 'hover:bg-white/15 cursor-pointer transform hover:-translate-y-1' : 'cursor-default opacity-95'} backdrop-blur-md rounded-2xl sm:rounded-3xl p-3 sm:p-4 text-center border border-white/15 transition shadow-md flex flex-col items-center ${isChild ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''}`}
+                  onClick={() => (currentUser ? onOpenStudentDetail(top2.student.id) : null)}
+                  className={`bg-white/10 ${currentUser ? 'hover:bg-white/15 cursor-pointer transform hover:-translate-y-1' : 'cursor-default opacity-95'} backdrop-blur-md rounded-2xl sm:rounded-3xl p-3 sm:p-4 text-center border border-white/15 transition shadow-md flex flex-col items-center ${isChild ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''}`}
                 >
                   <div className="relative mb-2">
                     <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-slate-400 to-slate-200 text-slate-900 font-black text-base sm:text-lg flex items-center justify-center shadow-lg">
@@ -663,8 +663,8 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
               const maskIdentity = !currentUser || (isPhhs && !isChild);
               return (
                 <div
-                  onClick={() => (!maskIdentity ? onOpenStudentDetail(top1.student.id) : null)}
-                  className={`bg-gradient-to-b from-amber-500/30 to-amber-600/20 ${!maskIdentity ? 'hover:from-amber-500/40 hover:to-amber-600/30 cursor-pointer transform hover:-translate-y-1.5' : 'cursor-default opacity-95'} backdrop-blur-md rounded-2xl sm:rounded-3xl p-3 sm:p-5 text-center border-2 border-amber-400/60 transition shadow-xl flex flex-col items-center relative -mt-3 ${isChild ? 'ring-4 ring-amber-300 shadow-amber-500/50' : ''}`}
+                  onClick={() => (currentUser ? onOpenStudentDetail(top1.student.id) : null)}
+                  className={`bg-gradient-to-b from-amber-500/30 to-amber-600/20 ${currentUser ? 'hover:from-amber-500/40 hover:to-amber-600/30 cursor-pointer transform hover:-translate-y-1.5' : 'cursor-default opacity-95'} backdrop-blur-md rounded-2xl sm:rounded-3xl p-3 sm:p-5 text-center border-2 border-amber-400/60 transition shadow-xl flex flex-col items-center relative -mt-3 ${isChild ? 'ring-4 ring-amber-300 shadow-amber-500/50' : ''}`}
                 >
                   <div className="absolute -top-3.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-amber-950 font-black text-[10px] shadow-sm flex items-center gap-1">
                     <span>👑</span>
@@ -701,8 +701,8 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
               const maskIdentity = !currentUser || (isPhhs && !isChild);
               return (
                 <div
-                  onClick={() => (!maskIdentity ? onOpenStudentDetail(top3.student.id) : null)}
-                  className={`bg-white/10 ${!maskIdentity ? 'hover:bg-white/15 cursor-pointer transform hover:-translate-y-1' : 'cursor-default opacity-95'} backdrop-blur-md rounded-2xl sm:rounded-3xl p-3 sm:p-4 text-center border border-white/15 transition shadow-md flex flex-col items-center ${isChild ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''}`}
+                  onClick={() => (currentUser ? onOpenStudentDetail(top3.student.id) : null)}
+                  className={`bg-white/10 ${currentUser ? 'hover:bg-white/15 cursor-pointer transform hover:-translate-y-1' : 'cursor-default opacity-95'} backdrop-blur-md rounded-2xl sm:rounded-3xl p-3 sm:p-4 text-center border border-white/15 transition shadow-md flex flex-col items-center ${isChild ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''}`}
                 >
                   <div className="relative mb-2">
                     <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-amber-700 to-amber-600 text-white font-black text-base sm:text-lg flex items-center justify-center shadow-lg">
@@ -847,13 +847,13 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                 return (
                   <tr
                     key={stu.id}
-                    onClick={() => (!maskIdentity ? onOpenStudentDetail(stu.id) : null)}
+                    onClick={() => (!hideScores && currentUser ? onOpenStudentDetail(stu.id) : null)}
                     className={`transition ${
                       isChild
-                        ? 'bg-amber-50/90 dark:bg-amber-950/40 ring-2 ring-amber-400 dark:ring-amber-500 font-medium'
-                        : maskIdentity
-                        ? 'bg-slate-50/30 dark:bg-slate-900/30 cursor-default'
-                        : 'hover:bg-amber-50/40 dark:hover:bg-slate-800/60 cursor-pointer'
+                        ? 'bg-amber-50/90 dark:bg-amber-950/40 ring-2 ring-amber-400 dark:ring-amber-500 font-medium cursor-pointer'
+                        : !hideScores && currentUser
+                        ? 'hover:bg-amber-50/40 dark:hover:bg-slate-800/60 cursor-pointer'
+                        : 'bg-slate-50/30 dark:bg-slate-900/30 cursor-default'
                     } group`}
                   >
                     {/* Hạng Tháng */}
@@ -1069,7 +1069,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                           <Lock className="w-3.5 h-3.5" />
                           <span>Bảo mật</span>
                         </span>
-                      ) : maskIdentity ? (
+                      ) : !currentUser ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700">
                           <Eye className="w-3.5 h-3.5" />
                           <span>Ẩn danh</span>

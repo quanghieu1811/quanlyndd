@@ -31,6 +31,7 @@ interface StudentMonthlyProgressCardProps {
   hiddenMonths2_3_2?: number[];
   hiddenWeeks2_1?: number[];
   isTeacherOrAdmin?: boolean;
+  maskIdentity?: boolean;
 }
 
 export const StudentMonthlyProgressCard: React.FC<StudentMonthlyProgressCardProps> = ({
@@ -43,8 +44,10 @@ export const StudentMonthlyProgressCard: React.FC<StudentMonthlyProgressCardProp
   hiddenMonths2_3_2 = [],
   hiddenWeeks2_1 = [],
   isTeacherOrAdmin = false,
+  maskIdentity = false,
 }) => {
   const { isDark } = useTheme();
+  const effectiveMaskIdentity = shouldHideScores || maskIdentity;
 
   const hiddenMonthsSet = useMemo(() => {
     if (isTeacherOrAdmin) return new Set<number>();
@@ -154,7 +157,7 @@ export const StudentMonthlyProgressCard: React.FC<StudentMonthlyProgressCardProp
         <div>
           <h3 className="text-base font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <Trophy className="w-5 h-5 text-amber-500" />
-            Xếp Hạng &amp; Thành Tích {shouldHideScores ? 'Của Học Sinh' : `Của ${student.name}`} Qua Từng Tháng
+            Xếp Hạng &amp; Thành Tích {effectiveMaskIdentity ? 'Của Học Sinh' : `Của ${student.name}`} Qua Từng Tháng
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Theo dõi thứ hạng lớp, thứ hạng tổ và điểm ròng thi đua qua 9 tháng năm học 2026-2027
@@ -211,7 +214,7 @@ export const StudentMonthlyProgressCard: React.FC<StudentMonthlyProgressCardProp
                 <Area
                   type="monotone"
                   dataKey="net"
-                  name={`Điểm ròng ${student.name}`}
+                  name={effectiveMaskIdentity ? 'Điểm ròng Học sinh' : `Điểm ròng ${student.name}`}
                   fill="url(#monthScoreGrad)"
                   stroke="#f59e0b"
                   strokeWidth={3}

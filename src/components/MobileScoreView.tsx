@@ -54,6 +54,7 @@ import {
   getHiddenWeeksSet,
   isMonthHidden2_2ForUser,
   isMyChildStudent,
+  sanitizeMaskedStudentText,
 } from '../utils/privacyMasking.ts';
 import {
   ResponsiveContainer,
@@ -309,10 +310,10 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
 
   const sortedStudentsList = useMemo(() => sortStudentsByABC(students), [students]);
   const [selectedStudentId, setSelectedStudentId] = useState<string>(() => {
-    if (isPhhs && myChild) return myChild.id;
     if (selectedStudentIdForProgress && students.some((s) => s.id === selectedStudentIdForProgress)) {
       return selectedStudentIdForProgress;
     }
+    if (isPhhs && myChild) return myChild.id;
     return students[0]?.id || '';
   });
   const [compareStudentId, setCompareStudentId] = useState<string>(() => students[1]?.id || students[0]?.id || '');
@@ -325,25 +326,19 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
   const [matrixSortBy, setMatrixSortBy] = useState<'rank' | 'points_desc' | 'plus_desc' | 'minus_desc'>('rank');
 
   useEffect(() => {
-    if (isPhhs && myChild && selectedStudentId !== myChild.id) {
-      setSelectedStudentId(myChild.id);
-    }
-  }, [isPhhs, myChild, selectedStudentId]);
-
-  useEffect(() => {
-    if (!isPhhs && selectedStudentIdForProgress && students.some((s) => s.id === selectedStudentIdForProgress)) {
+    if (selectedStudentIdForProgress && students.some((s) => s.id === selectedStudentIdForProgress)) {
       setSelectedStudentId(selectedStudentIdForProgress);
     }
-  }, [selectedStudentIdForProgress, students, isPhhs]);
+  }, [selectedStudentIdForProgress, students]);
 
   useEffect(() => {
-    if (!isPhhs && sortedStudentsList.length > 0 && !sortedStudentsList.some((s) => s.id === selectedStudentId)) {
-      setSelectedStudentId(sortedStudentsList[0].id);
+    if (sortedStudentsList.length > 0 && !sortedStudentsList.some((s) => s.id === selectedStudentId)) {
+      setSelectedStudentId(isPhhs && myChild ? myChild.id : sortedStudentsList[0].id);
     }
     if (sortedStudentsList.length > 1 && !sortedStudentsList.some((s) => s.id === compareStudentId)) {
       setCompareStudentId(sortedStudentsList[1].id);
     }
-  }, [sortedStudentsList, selectedStudentId, compareStudentId, isPhhs]);
+  }, [sortedStudentsList, selectedStudentId, compareStudentId, isPhhs, myChild]);
 
   // Sheets & Modals
   const [detailStudent, setDetailStudent] = useState<Student | null>(null);
@@ -685,8 +680,12 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
 
   // Personal student progress + Matrix + Head-to-Head comparison stats
   const activePersonalStudent = useMemo(() => {
-    if (isPhhs && myChild) return myChild;
-    return students.find((s) => s.id === selectedStudentId) || sortedStudentsList[0] || null;
+    return (
+      students.find((s) => s.id === selectedStudentId) ||
+      (isPhhs && myChild ? myChild : null) ||
+      sortedStudentsList[0] ||
+      null
+    );
   }, [isPhhs, myChild, students, selectedStudentId, sortedStudentsList]);
 
   const compareStudentB = useMemo(() => {
@@ -953,7 +952,6 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
 
   const pickerStudents = useMemo(() => {
     if (shouldHideGlobal) return [];
-    if (pickerTarget === 'personal' && isPhhs) return myChild ? [myChild] : [];
     const baseList =
       !currentUser || isPhhs
         ? matrixData.allRanked.map((item) => item.student)
@@ -971,13 +969,15 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
     studentPickerQuery,
     shouldHideGlobal,
     isPhhs,
-    myChild,
-    pickerTarget,
     currentUser,
   ]);
 
   const isPersonalHidden = Boolean(
-    activePersonalStudent && (shouldHideGlobal || (isPhhs && !isMyChild(activePersonalStudent)))
+    activePersonalStudent && (!currentUser || shouldHideGlobal)
+  );
+  const isPersonalIdentityMasked = Boolean(
+    activePersonalStudent &&
+      (shouldHideGlobal || !currentUser || (isPhhs && !isMyChild(activePersonalStudent)))
   );
 
   const summaryA = useMemo(() => computeStudentSummary(activePersonalStudent), [activePersonalStudent, records, classBaseScore]);
@@ -1461,7 +1461,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           <button
                             key={item.student.id}
                             type="button"
-                            disabled={maskIdentity}
+                            disabled={!currentUser}
                             onClick={() => setDetailStudent(item.student)}
                             className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer disabled:cursor-default"
                           >
@@ -1485,7 +1485,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                               <span className="text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                                 {`${item.total}đ`}
                               </span>
-                              {!maskIdentity && <ChevronRight className="w-4 h-4 text-slate-400" />}
+                              {Boolean(currentUser) && <ChevronRight className="w-4 h-4 text-slate-400" />}
                             </div>
                           </button>
                         );
@@ -1854,7 +1854,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     </button>
                   ) : null}
 
-                  {Boolean(currentUser) && !isGroupHidden(activeGroup) && !isPhhs && (
+                  {Boolean(currentUser) && !isGroupHidden(activeGroup) && (
                     <button
                       type="button"
                       onClick={() => {
@@ -1944,7 +1944,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           <button
                             key={row.student.id}
                             type="button"
-                            disabled={maskIdentity}
+                            disabled={!currentUser || hideScore}
                             onClick={() => setDetailStudent(row.student)}
                             className={`w-full min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 text-left transition cursor-pointer disabled:cursor-default ${
                               myChildRow
@@ -2022,7 +2022,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                   </div>
                                 </div>
                               )}
-                              {!maskIdentity && <ChevronRight className="w-4 h-4 text-slate-400" />}
+                              {Boolean(currentUser) && !hideScore && <ChevronRight className="w-4 h-4 text-slate-400" />}
                             </div>
                           </button>
                         );
@@ -2262,7 +2262,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                     <button
                                       key={item.student.id}
                                       type="button"
-                                      disabled={maskIdentity}
+                                      disabled={!currentUser}
                                       onClick={() => setDetailStudent(item.student)}
                                       className="w-full min-h-[52px] px-4 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer disabled:cursor-default"
                                     >
@@ -2374,7 +2374,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                               <button
                                 key={item.student.id}
                                 type="button"
-                                disabled={maskIdentity}
+                                disabled={!currentUser}
                                 onClick={() => openStudentInPersonalTab(item.student)}
                                 className="w-full min-h-[52px] px-4 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer disabled:cursor-default"
                               >
@@ -2446,15 +2446,12 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                         <div className="grid grid-cols-2 gap-2.5">
                           <button
                             type="button"
-                            disabled={isPhhs && Boolean(myChild)}
                             onClick={() => setPickerTarget('compareA')}
-                            className={`p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-left min-h-[60px] ${
-                              isPhhs && Boolean(myChild) ? 'cursor-default opacity-90' : 'cursor-pointer'
-                            }`}
+                            className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-left min-h-[60px] cursor-pointer"
                           >
                             <div className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 flex items-center justify-between">
                               <span>Học sinh A</span>
-                              {!(isPhhs && Boolean(myChild)) && <ChevronDown className="w-3.5 h-3.5" />}
+                              <ChevronDown className="w-3.5 h-3.5" />
                             </div>
                             <div className="text-sm font-bold text-slate-900 dark:text-white truncate mt-0.5">
                               {compareALabel}
@@ -2635,14 +2632,23 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           <div className="text-xs text-slate-500 dark:text-slate-400">
                             {isPersonalHidden
                               ? 'Hồ sơ cá nhân · Bảo mật'
+                              : isPersonalIdentityMasked
+                              ? `Hồ sơ cá nhân · Tổ ${activePersonalStudent.group} · Ẩn danh`
                               : `Hồ sơ cá nhân · Tổ ${activePersonalStudent.group} · STT #${getStudentCanonicalSTT(activePersonalStudent)}`}
                           </div>
-                          <h2 className="text-lg font-bold text-slate-900 dark:text-white truncate mt-0.5">
-                            {isPersonalHidden ? MASK_STUDENT_NAME : activePersonalStudent.name}
-                          </h2>
+                          <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                            <h2 className={`text-lg font-bold truncate ${isPersonalIdentityMasked ? 'text-slate-500 dark:text-slate-300 italic' : 'text-slate-900 dark:text-white'}`}>
+                              {isPersonalIdentityMasked ? MASK_STUDENT_NAME : activePersonalStudent.name}
+                            </h2>
+                            {isMyChild(activePersonalStudent) && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">
+                                Con của bạn
+                              </span>
+                            )}
+                          </div>
                         </div>
 
-                        {!isPhhs && !shouldHideGlobal && (
+                        {Boolean(currentUser) && !shouldHideGlobal && (
                           <button
                             type="button"
                             onClick={() => setPickerTarget('personal')}
@@ -2836,18 +2842,25 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           </div>
                         ) : (
                           <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {personalStats.filteredLog.slice(0, 40).map((rec) => (
+                            {personalStats.filteredLog.slice(0, 40).map((rec) => {
+                              const safeTitle = isPersonalIdentityMasked
+                                ? sanitizeMaskedStudentText(rec.faultOrReward || rec.ruleTitle, activePersonalStudent.name)
+                                : (rec.faultOrReward || rec.ruleTitle);
+                              const safeReason = isPersonalIdentityMasked
+                                ? sanitizeMaskedStudentText(rec.reason, activePersonalStudent.name)
+                                : rec.reason;
+                              return (
                               <div
                                 key={rec.id}
                                 className="px-4 py-3 flex items-start justify-between gap-3"
                               >
                                 <div className="min-w-0 space-y-0.5">
                                   <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                                    {rec.faultOrReward || rec.ruleTitle}
+                                    {safeTitle}
                                   </div>
-                                  {rec.reason && (
+                                  {safeReason && (
                                     <div className="text-xs text-slate-600 dark:text-slate-300">
-                                      {rec.reason}
+                                      {safeReason}
                                     </div>
                                   )}
                                   <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
@@ -2868,23 +2881,26 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                   {rec.type === 'plus' ? `+${rec.points}` : `-${rec.points}`}
                                 </span>
                               </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         )}
 
-                        <div className="p-3 border-t border-slate-100 dark:border-slate-800">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setTargetStudentForReport(activePersonalStudent);
-                              setIsReportModalOpen(true);
-                            }}
-                            className="w-full min-h-[44px] rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
-                          >
-                            <Flag className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-                            <span>Báo cáo sai sót về điểm số</span>
-                          </button>
-                        </div>
+                        {(!isPhhs || isMyChild(activePersonalStudent)) && (
+                          <div className="p-3 border-t border-slate-100 dark:border-slate-800">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTargetStudentForReport(activePersonalStudent);
+                                setIsReportModalOpen(true);
+                              }}
+                              className="w-full min-h-[44px] rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                              <Flag className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                              <span>Báo cáo sai sót về điểm số</span>
+                            </button>
+                          </div>
+                        )}
                       </section>
                     )}
                   </>
@@ -2991,12 +3007,12 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                 <tr
                                   key={item.student.id}
                                   onClick={() => {
-                                    if (!maskIdentity) openStudentInPersonalTab(item.student);
+                                    if (!hideScore && currentUser) openStudentInPersonalTab(item.student);
                                   }}
                                   className={
-                                    maskIdentity
-                                      ? 'opacity-90'
-                                      : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                                    !hideScore && currentUser
+                                      ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                                      : 'opacity-90'
                                   }
                                 >
                                   <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 px-3 py-2.5 font-bold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-100 dark:border-slate-800">
@@ -3102,7 +3118,11 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
       {/* =================================================================== */}
       {/* BOTTOM SHEET 1: STUDENT WEEK DETAIL                                 */}
       {/* =================================================================== */}
-      {Boolean(currentUser) && detailStudent && detailRow && !(isPhhs && !isMyChild(detailStudent)) && (
+      {Boolean(currentUser) && detailStudent && detailRow && (() => {
+        const maskDetailIdentity =
+          (isGroupHidden(detailStudent.group) && !isMyChild(detailStudent)) ||
+          (isPhhs && !isMyChild(detailStudent));
+        return (
         <div
           className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end justify-center"
           onClick={() => setDetailStudent(null)}
@@ -3118,12 +3138,12 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                 <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                   {isGroupHidden(detailStudent.group) && !isMyChild(detailStudent)
                     ? `Bảo mật · Tuần ${currentWeek}`
+                    : maskDetailIdentity
+                    ? `Tổ ${detailStudent.group} · Ẩn danh · Tuần ${currentWeek}`
                     : `Tổ ${detailStudent.group} · STT #${getStudentCanonicalSTT(detailStudent)} · Tuần ${currentWeek}`}
                 </div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
-                  {isGroupHidden(detailStudent.group) && !isMyChild(detailStudent)
-                    ? MASK_STUDENT_NAME
-                    : detailStudent.name}
+                <h3 className={`text-lg font-bold mt-0.5 ${maskDetailIdentity ? 'text-slate-600 dark:text-slate-300 italic' : 'text-slate-900 dark:text-white'}`}>
+                  {maskDetailIdentity ? MASK_STUDENT_NAME : detailStudent.name}
                 </h3>
               </div>
 
@@ -3185,18 +3205,25 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       </div>
                     ) : (
                       <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-                        {detailRow.records.map((rec) => (
+                        {detailRow.records.map((rec) => {
+                          const safeTitle = maskDetailIdentity
+                            ? sanitizeMaskedStudentText(rec.faultOrReward || rec.ruleTitle, detailStudent.name)
+                            : (rec.faultOrReward || rec.ruleTitle);
+                          const safeReason = maskDetailIdentity
+                            ? sanitizeMaskedStudentText(rec.reason, detailStudent.name)
+                            : rec.reason;
+                          return (
                           <div key={rec.id} className="p-3 flex items-start justify-between gap-3">
                             <div className="min-w-0 space-y-0.5">
                               <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                                 {rec.category === 'school_penalty' && (
                                   <ShieldAlert className="w-3.5 h-3.5 text-purple-600 shrink-0" />
                                 )}
-                                <span>{rec.faultOrReward || rec.ruleTitle}</span>
+                                <span>{safeTitle}</span>
                               </div>
-                              {rec.reason && (
+                              {safeReason && (
                                 <div className="text-xs text-slate-600 dark:text-slate-300">
-                                  {rec.reason}
+                                  {safeReason}
                                 </div>
                               )}
                               <div className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -3214,7 +3241,8 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                               {rec.type === 'plus' ? `+${rec.points}` : `-${rec.points}`}
                             </span>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -3273,7 +3301,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       <span>Tiến trình cả kỳ</span>
                     </button>
 
-                    {!isGroupHidden(detailStudent.group) && (
+                    {!isGroupHidden(detailStudent.group) && (!isPhhs || isMyChild(detailStudent)) && (
                       <button
                         type="button"
                         onClick={() => {
@@ -3294,7 +3322,8 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
             )}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* =================================================================== */}
       {/* BOTTOM SHEET 2: CLASS SWITCHER                                      */}
@@ -3355,7 +3384,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
       {/* =================================================================== */}
       {/* BOTTOM SHEET 3: STUDENT PICKER (PERSONAL / COMPARISON A / B)        */}
       {/* =================================================================== */}
-      {pickerTarget && !shouldHideGlobal && (pickerTarget !== 'personal' || (Boolean(currentUser) && !isPhhs)) && (
+      {pickerTarget && !shouldHideGlobal && (pickerTarget !== 'personal' || Boolean(currentUser)) && (
         <div
           className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end justify-center"
           onClick={() => setPickerTarget(null)}
@@ -3826,10 +3855,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
         isLocked={isLocked}
         weekLockConfig={currentWeekConfig}
         activeSupplementalGrant={activeSupplementalGrant}
-        shouldHideScores={
-          isGroupHidden(activeGroup) ||
-          (isPhhs && (!targetStudentForHistory || !isMyChild(targetStudentForHistory)))
-        }
+        shouldHideScores={isGroupHidden(activeGroup)}
         onOpenReportError={(stu) => {
           setIsHistoryModalOpen(false);
           setTargetStudentForReport(stu);

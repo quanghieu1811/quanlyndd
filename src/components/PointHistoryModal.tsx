@@ -2,6 +2,11 @@ import React, { useState } from 'react';
 import { PointRecord, Student, WeekLockConfig, SupplementalScoreRequest } from '../types.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import { deletePointRecord, getGroupLeaderEntryStatus } from '../services/db.ts';
+import {
+  isMyChildStudent,
+  MASK_STUDENT_NAME,
+  sanitizeMaskedStudentText,
+} from '../utils/privacyMasking.ts';
 import { X, Plus, Minus, Trash2, Calendar, User, Clock, ShieldAlert, AlertCircle, Lock, AlertTriangle, Check } from 'lucide-react';
 
 interface PointHistoryModalProps {
@@ -55,14 +60,10 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
   const [recordToDelete, setRecordToDelete] = useState<PointRecord | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const isMyChild = Boolean(
-    targetStudent &&
-    currentUser &&
-    isPhhs &&
-    ((currentUser.studentId && targetStudent.id === currentUser.studentId) ||
-      (currentUser.studentName && targetStudent.name?.trim().toLowerCase() === currentUser.studentName?.trim().toLowerCase()))
+  const isMyChild = isMyChildStudent(targetStudent, currentUser);
+  const maskTargetIdentity = Boolean(
+    effectiveHideScores || !currentUser || (isPhhs && !isMyChild)
   );
-  const isRestrictedPhhs = Boolean(isPhhs && (!targetStudent || !isMyChild));
 
   if (!isOpen) return null;
 
@@ -83,30 +84,6 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
               className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
             >
               Đóng
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (isRestrictedPhhs) {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-xs">
-        <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
-            <Lock className="w-6 h-6" />
-          </div>
-          <h3 className="text-base font-bold text-slate-800">Bảo Mật Thông Tin Học Sinh</h3>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Theo quy định bảo vệ quyền riêng tư học đường, tài khoản Phụ huynh chỉ có thể tra cứu lịch sử cộng/trừ điểm của con em mình (em <b>{currentUser?.studentName || 'học sinh'}</b>).
-          </p>
-          <div className="pt-2">
-            <button
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
-            >
-              Đã hiểu &amp; Đóng
             </button>
           </div>
         </div>
@@ -185,8 +162,10 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
                 Tuần {currentWeek} • Tổ {currentGroup}
               </span>
               <h3 className="text-base font-bold text-slate-800">
-                {targetStudent 
-                  ? (effectiveHideScores ? 'Chi tiết điểm: Học sinh' : `Chi tiết điểm: ${targetStudent.name}`) 
+                {targetStudent
+                  ? maskTargetIdentity
+                    ? `Chi tiết điểm: ${MASK_STUDENT_NAME}`
+                    : `Chi tiết điểm: ${targetStudent.name}`
                   : `Nhật ký điểm Tổ ${currentGroup}`}
               </h3>
             </div>
@@ -287,133 +266,155 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
               Chưa có mục cộng / trừ điểm nào trong tuần này.
             </div>
           ) : (
-            filteredRecords.map((r) => (
-              <div
-                key={r.id}
-                className={`p-3 rounded-xl border flex items-start justify-between gap-3 transition ${
-                  r.type === 'plus'
-                    ? 'border-emerald-100 bg-emerald-50/30 hover:bg-emerald-50/50'
-                    : 'border-rose-100 bg-rose-50/30 hover:bg-rose-50/50'
-                }`}
-              >
-                <div className="space-y-1 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {!targetStudent && (
-                      <span className="font-bold text-xs text-slate-900 dark:text-white bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
-                        {r.studentName}
-                      </span>
-                    )}
-                    <span className="font-semibold text-xs text-slate-800 dark:text-slate-100">{r.ruleTitle}</span>
-                    {r.isSupplemental && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
-                        Nhập bổ sung
-                      </span>
-                    )}
-                    {r.multiplier && r.multiplier > 1 && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-700/60 flex items-center gap-0.5">
-                        <ShieldAlert className="w-3 h-3" /> Lỗi trường x{r.multiplier}
-                      </span>
-                    )}
-                  </div>
+            filteredRecords.map((r) => {
+              const isRecordChild = isMyChildStudent(
+                { id: r.studentId, name: r.studentName },
+                currentUser
+              );
+              const maskRecordIdentity = Boolean(
+                effectiveHideScores ||
+                  !currentUser ||
+                  (isPhhs && (targetStudent ? !isMyChild : !isRecordChild))
+              );
+              const maskedNameToScrub = targetStudent?.name || r.studentName;
+              const displayRuleTitle = maskRecordIdentity
+                ? sanitizeMaskedStudentText(r.ruleTitle, maskedNameToScrub)
+                : r.ruleTitle;
+              const displayFaultOrReward = maskRecordIdentity
+                ? sanitizeMaskedStudentText(r.faultOrReward, maskedNameToScrub)
+                : r.faultOrReward;
+              const displayReason = maskRecordIdentity
+                ? sanitizeMaskedStudentText(r.reason, maskedNameToScrub)
+                : r.reason;
 
-                  {/* Lý do cụ thể chia theo 3 phần hoặc hiển thị đầy đủ */}
-                  <div className="text-xs text-slate-700 dark:text-slate-200 bg-white/80 dark:bg-slate-800/80 p-2 rounded-lg border border-slate-100 dark:border-slate-700 space-y-1">
-                    {r.dayOfWeek || r.subject ? (
-                      <div className="flex items-center gap-1.5 flex-wrap pb-0.5">
-                        {r.dayOfWeek && (
-                          <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 font-bold text-[10px]">
-                            {r.dayOfWeek}
-                          </span>
-                        )}
-                        {r.subject && (
-                          <span className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/60 font-bold text-[10px]">
-                            Môn: {r.subject}
-                          </span>
-                        )}
-                        {r.faultOrReward && (
-                          <span className="font-medium text-slate-800">
-                            {r.faultOrReward}
-                          </span>
-                        )}
-                      </div>
-                    ) : null}
-                    {(!r.faultOrReward || (!r.dayOfWeek && !r.subject)) && (
-                      <div>
-                        <span className="font-semibold text-slate-500">Lý do: </span>
-                        <span>{r.reason}</span>
-                      </div>
-                    )}
-                  </div>
+              return (
+                <div
+                  key={r.id}
+                  className={`p-3 rounded-xl border flex items-start justify-between gap-3 transition ${
+                    r.type === 'plus'
+                      ? 'border-emerald-100 bg-emerald-50/30 hover:bg-emerald-50/50'
+                      : 'border-rose-100 bg-rose-50/30 hover:bg-rose-50/50'
+                  }`}
+                >
+                  <div className="space-y-1 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {!targetStudent && (
+                        <span className={`font-bold text-xs bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 ${maskRecordIdentity ? 'text-slate-500 italic' : 'text-slate-900 dark:text-white'}`}>
+                          {maskRecordIdentity ? MASK_STUDENT_NAME : r.studentName}
+                        </span>
+                      )}
+                      <span className="font-semibold text-xs text-slate-800 dark:text-slate-100">{displayRuleTitle}</span>
+                      {r.isSupplemental && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                          Nhập bổ sung
+                        </span>
+                      )}
+                      {r.multiplier && r.multiplier > 1 && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-700/60 flex items-center gap-0.5">
+                          <ShieldAlert className="w-3 h-3" /> Lỗi trường x{r.multiplier}
+                        </span>
+                      )}
+                    </div>
 
-                  {/* Meta info: Người nhập & Thời gian */}
-                  <div className="flex items-center gap-3 text-[11px] text-slate-500 pt-0.5">
-                    <span className="flex items-center gap-1">
-                      <User className="w-3 h-3 text-slate-400" />
-                      Người nhập: <b className="text-slate-700">{r.creatorName}</b>
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-slate-400" />
-                      {new Date(r.createdAt).toLocaleString('vi-VN', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        day: '2-digit',
-                        month: '2-digit',
-                      })}
-                    </span>
-                  </div>
-                </div>
+                    {/* Lý do cụ thể chia theo 3 phần hoặc hiển thị đầy đủ */}
+                    <div className="text-xs text-slate-700 dark:text-slate-200 bg-white/80 dark:bg-slate-800/80 p-2 rounded-lg border border-slate-100 dark:border-slate-700 space-y-1">
+                      {r.dayOfWeek || r.subject ? (
+                        <div className="flex items-center gap-1.5 flex-wrap pb-0.5">
+                          {r.dayOfWeek && (
+                            <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 font-bold text-[10px]">
+                              {r.dayOfWeek}
+                            </span>
+                          )}
+                          {r.subject && (
+                            <span className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/60 font-bold text-[10px]">
+                              Môn: {r.subject}
+                            </span>
+                          )}
+                          {displayFaultOrReward && (
+                            <span className="font-medium text-slate-800">
+                              {displayFaultOrReward}
+                            </span>
+                          )}
+                        </div>
+                      ) : null}
+                      {(!displayFaultOrReward || (!r.dayOfWeek && !r.subject)) && (
+                        <div>
+                          <span className="font-semibold text-slate-500">Lý do: </span>
+                          <span>{displayReason}</span>
+                        </div>
+                      )}
+                    </div>
 
-                <div className="flex flex-col items-end gap-2 shrink-0">
-                  {r.category === 'school_penalty' ? (
-                    <div className="text-right">
-                      <span className="font-black text-xs px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 border border-purple-300 block text-center">
-                        Lỗi trường
+                    {/* Meta info: Người nhập & Thời gian */}
+                    <div className="flex items-center gap-3 text-[11px] text-slate-500 pt-0.5">
+                      <span className="flex items-center gap-1">
+                        <User className="w-3 h-3 text-slate-400" />
+                        Người nhập: <b className="text-slate-700">{r.creatorName}</b>
                       </span>
-                      <span className="text-[10px] text-purple-700 font-semibold block mt-0.5 max-w-[150px] truncate" title={r.faultOrReward || r.ruleTitle}>
-                        {r.faultOrReward || r.ruleTitle || 'Vi phạm nội quy trường'}
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-slate-400" />
+                        {new Date(r.createdAt).toLocaleString('vi-VN', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          day: '2-digit',
+                          month: '2-digit',
+                        })}
                       </span>
                     </div>
-                  ) : (
-                    <span
-                      className={`font-black text-sm px-2.5 py-1 rounded-lg ${
-                        r.type === 'plus'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-rose-100 text-rose-800'
-                      }`}
-                    >
-                      {r.type === 'plus' ? `+${r.points}` : `-${r.points}`} đ
-                    </span>
-                  )}
+                  </div>
 
-                  {canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => handleRequestDelete(r)}
-                      disabled={deletingId === r.id}
-                      title="Xóa bản ghi này nếu lỡ cộng hoặc trừ nhầm"
-                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-700 bg-white hover:bg-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 transition cursor-pointer shadow-2xs"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>{deletingId === r.id ? 'Đang xóa...' : 'Xóa điểm này'}</span>
-                    </button>
-                  )}
+                  <div className="flex flex-col items-end gap-2 shrink-0">
+                    {r.category === 'school_penalty' ? (
+                      <div className="text-right">
+                        <span className="font-black text-xs px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 border border-purple-300 block text-center">
+                          Lỗi trường
+                        </span>
+                        <span className="text-[10px] text-purple-700 font-semibold block mt-0.5 max-w-[150px] truncate" title={displayFaultOrReward || displayRuleTitle}>
+                          {displayFaultOrReward || displayRuleTitle || 'Vi phạm nội quy trường'}
+                        </span>
+                      </div>
+                    ) : (
+                      <span
+                        className={`font-black text-sm px-2.5 py-1 rounded-lg ${
+                          r.type === 'plus'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-rose-100 text-rose-800'
+                        }`}
+                      >
+                        {r.type === 'plus' ? `+${r.points}` : `-${r.points}`} đ
+                      </span>
+                    )}
 
-                  {onOpenReportError && targetStudent && (
-                    <button
-                      onClick={() => {
-                        onOpenReportError(targetStudent, r);
-                        onClose();
-                      }}
-                      title="Báo cáo trường hợp nhập sai điểm này tới Ban quản trị & Tổ trưởng"
-                      className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition cursor-pointer"
-                    >
-                      <AlertTriangle className="w-3 h-3" />
-                      <span>Báo cáo sai</span>
-                    </button>
-                  )}
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => handleRequestDelete(r)}
+                        disabled={deletingId === r.id}
+                        title="Xóa bản ghi này nếu lỡ cộng hoặc trừ nhầm"
+                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-700 bg-white hover:bg-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 transition cursor-pointer shadow-2xs"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{deletingId === r.id ? 'Đang xóa...' : 'Xóa điểm này'}</span>
+                      </button>
+                    )}
+
+                    {onOpenReportError && targetStudent && (!isPhhs || isMyChild) && (
+                      <button
+                        onClick={() => {
+                          onOpenReportError(targetStudent, r);
+                          onClose();
+                        }}
+                        title="Báo cáo trường hợp nhập sai điểm này tới Ban quản trị & Tổ trưởng"
+                        className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition cursor-pointer"
+                      >
+                        <AlertTriangle className="w-3 h-3" />
+                        <span>Báo cáo sai</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 

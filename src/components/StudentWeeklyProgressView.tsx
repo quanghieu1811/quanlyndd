@@ -64,6 +64,7 @@ import {
   isGlobalRankingHidden,
   getHiddenWeeksSet,
   isMyChildStudent,
+  sanitizeMaskedStudentText,
 } from '../utils/privacyMasking.ts';
 
 interface StudentWeeklyProgressViewProps {
@@ -144,26 +145,23 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
   // Selected student ID for detail view
   const [selectedStudentId, setSelectedStudentId] = useState<string>(() => {
-    if (isPhhs && myChild) return myChild.id;
     if (initialSelectedStudentId && students.some((s) => s.id === initialSelectedStudentId)) {
       return initialSelectedStudentId;
     }
+    if (isPhhs && myChild) return myChild.id;
     return students[0]?.id || 'hs_101';
   });
 
-  // Keep locked to myChild if user is PHHS
+  // Sync with initialSelectedStudentId or default to child/first student when class students change
   React.useEffect(() => {
-    if (isPhhs && myChild && selectedStudentId !== myChild.id) {
-      setSelectedStudentId(myChild.id);
+    if (initialSelectedStudentId && students.some((s) => s.id === initialSelectedStudentId)) {
+      setSelectedStudentId(initialSelectedStudentId);
+      return;
     }
-  }, [isPhhs, myChild, selectedStudentId]);
-
-  // Sync selectedStudentId if active class students change
-  React.useEffect(() => {
-    if (!isPhhs && students.length > 0 && !students.some((s) => s.id === selectedStudentId)) {
-      setSelectedStudentId(students[0].id);
+    if (students.length > 0 && !students.some((s) => s.id === selectedStudentId)) {
+      setSelectedStudentId(isPhhs && myChild ? myChild.id : students[0].id);
     }
-  }, [students, selectedStudentId, isPhhs]);
+  }, [initialSelectedStudentId, students, selectedStudentId, isPhhs, myChild]);
 
   // Second student ID for comparison mode
   const [compareStudentId, setCompareStudentId] = useState<string>(() => {
@@ -664,9 +662,6 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
   // Open detail view for a student
   const handleOpenStudentDetail = (studentId: string) => {
     if (!currentUser || shouldHideScores) return;
-    if (isPhhs && myChild && studentId !== myChild.id) {
-      return; // Block opening other student details for PHHS
-    }
     setSelectedStudentId(studentId);
     setViewMode('detail');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -674,22 +669,24 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
   // Navigate to previous or next student in detail view
   const handleSelectPrevStudent = () => {
-    if (isPhhs) return;
-    const currentIndex = students.findIndex((s) => s.id === selectedStudentId);
+    const navList = isPhhs ? cumulativeLeaderboard.map((x) => x.student) : students;
+    if (navList.length === 0) return;
+    const currentIndex = navList.findIndex((s) => s.id === selectedStudentId);
     if (currentIndex > 0) {
-      setSelectedStudentId(students[currentIndex - 1].id);
+      setSelectedStudentId(navList[currentIndex - 1].id);
     } else {
-      setSelectedStudentId(students[students.length - 1].id);
+      setSelectedStudentId(navList[navList.length - 1].id);
     }
   };
 
   const handleSelectNextStudent = () => {
-    if (isPhhs) return;
-    const currentIndex = students.findIndex((s) => s.id === selectedStudentId);
-    if (currentIndex < students.length - 1) {
-      setSelectedStudentId(students[currentIndex + 1].id);
+    const navList = isPhhs ? cumulativeLeaderboard.map((x) => x.student) : students;
+    if (navList.length === 0) return;
+    const currentIndex = navList.findIndex((s) => s.id === selectedStudentId);
+    if (currentIndex < navList.length - 1 && currentIndex >= 0) {
+      setSelectedStudentId(navList[currentIndex + 1].id);
     } else {
-      setSelectedStudentId(students[0].id);
+      setSelectedStudentId(navList[0].id);
     }
   };
 
@@ -739,7 +736,9 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
     window.print();
   };
 
-  const hideCurrentStudentDetail = !currentUser || shouldHideScores || (isPhhs && !isMyChild(currentStudent));
+  const hideCurrentStudentDetail = !currentUser || shouldHideScores;
+  const maskCurrentStudentIdentity =
+    hideCurrentStudentDetail || (isPhhs && !isMyChild(currentStudent));
 
   return (
     <div className="space-y-6">
@@ -782,7 +781,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
               <User className="w-4 h-4" />
               <span>
                 Chi Tiết Cá Nhân:{' '}
-                {hideCurrentStudentDetail ? MASK_STUDENT_NAME : (currentStudent?.name || 'Học sinh')}
+                {maskCurrentStudentIdentity ? MASK_STUDENT_NAME : (currentStudent?.name || 'Học sinh')}
               </span>
             </button>
           )}
@@ -1241,13 +1240,13 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                     return (
                       <tr
                         key={stu.id}
-                        onClick={() => (!maskIdentity ? handleOpenStudentDetail(stu.id) : null)}
+                        onClick={() => (!hideScores && currentUser ? handleOpenStudentDetail(stu.id) : null)}
                         className={`transition ${
                           isChild && !hideScores
-                            ? 'bg-amber-50/90 ring-2 ring-amber-400 font-medium'
-                            : maskIdentity
-                            ? 'bg-slate-50/40 cursor-default'
-                            : 'hover:bg-blue-50/50 cursor-pointer'
+                            ? 'bg-amber-50/90 ring-2 ring-amber-400 font-medium cursor-pointer'
+                            : !hideScores && currentUser
+                            ? 'hover:bg-blue-50/50 cursor-pointer'
+                            : 'bg-slate-50/40 cursor-default'
                         } group`}
                       >
                         {/* Hạng Lớp */}
@@ -1420,7 +1419,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                               <Lock className="w-3.5 h-3.5" />
                               <span>Bảo mật</span>
                             </button>
-                          ) : maskIdentity ? (
+                          ) : !currentUser ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-400 border border-slate-200">
                               <Eye className="w-3.5 h-3.5" />
                               <span>Ẩn danh</span>
@@ -1515,12 +1514,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
             {/* Quick Student Switcher */}
             <div className="flex items-center gap-2 flex-wrap">
-              {isPhhs ? (
-                <div className="px-3.5 py-1.5 rounded-xl bg-amber-50 text-amber-900 border border-amber-300 font-bold text-xs flex items-center gap-1.5 shadow-2xs">
-                  <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                  <span>Hồ sơ học sinh: <b>{myChild?.name || MASK_STUDENT_NAME}</b> (Con của bạn)</span>
-                </div>
-              ) : !shouldHideScores ? (
+              {!shouldHideScores ? (
                 <>
                   <div className="flex items-center gap-1">
                     <button
@@ -1537,11 +1531,22 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                       onChange={(e) => setSelectedStudentId(e.target.value)}
                       className="rounded-xl border border-blue-200 bg-blue-50/70 text-blue-900 font-bold text-xs py-2 px-3 outline-none focus:border-blue-500 cursor-pointer"
                     >
-                      {sortedStudentsList.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          STT #{s.stt || ''} • Tổ {s.group} • {s.name}
-                        </option>
-                      ))}
+                      {isPhhs
+                        ? cumulativeLeaderboard.map((entry) => {
+                            const isMine = isMyChild(entry.student);
+                            return (
+                              <option key={entry.student.id} value={entry.student.id}>
+                                {isMine
+                                  ? `★ ${entry.student.name} (Con của bạn • Hạng #${entry.classRank} • Tổ ${entry.student.group})`
+                                  : `Hạng #${entry.classRank} • Tổ ${entry.student.group} • ${MASK_STUDENT_NAME}`}
+                              </option>
+                            );
+                          })
+                        : sortedStudentsList.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              STT #{s.stt || ''} • Tổ {s.group} • {s.name}
+                            </option>
+                          ))}
                     </select>
 
                     <button
@@ -1598,28 +1603,37 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-black flex items-center justify-center text-xl shadow-lg shadow-blue-600/25 shrink-0">
-                  {currentStudent.name
-                    .split(' ')
-                    .slice(-1)[0]
-                    .slice(0, 2)
-                    .toUpperCase()}
+                  {maskCurrentStudentIdentity
+                    ? 'HS'
+                    : currentStudent.name
+                        .split(' ')
+                        .slice(-1)[0]
+                        .slice(0, 2)
+                        .toUpperCase()}
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                      {currentStudent.name}
+                    <h2 className={`text-xl sm:text-2xl font-black tracking-tight ${maskCurrentStudentIdentity ? 'text-slate-600 italic' : 'text-slate-900'}`}>
+                      {maskCurrentStudentIdentity ? MASK_STUDENT_NAME : currentStudent.name}
                     </h2>
+                    {isMyChild(currentStudent) && (
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-600 text-white">
+                        Con của bạn
+                      </span>
+                    )}
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
                       Tổ {currentStudent.group}
                     </span>
-                    {currentStudent.roleInGroup && (
+                    {!maskCurrentStudentIdentity && currentStudent.roleInGroup && (
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
                         {currentStudent.roleInGroup}
                       </span>
                     )}
-                    <span className="text-xs text-slate-400">
-                      Giới tính: <b>{currentStudent.gender}</b>
-                    </span>
+                    {!maskCurrentStudentIdentity && (
+                      <span className="text-xs text-slate-400">
+                        Giới tính: <b>{currentStudent.gender}</b>
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2 mt-1.5 flex-wrap">
@@ -1745,7 +1759,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-5 h-5 text-blue-600" />
                   <h3 className="font-black text-base text-slate-800">
-                    Biểu Đồ Diễn Biến Điểm Thi Đua Của {currentStudent.name} Qua Các Tuần
+                    Biểu Đồ Diễn Biến Điểm Thi Đua Của {maskCurrentStudentIdentity ? MASK_STUDENT_NAME : currentStudent.name} Qua Các Tuần
                   </h3>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -1808,7 +1822,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                     <Area
                       type="monotone"
                       dataKey="chartNet"
-                      name={`Điểm ròng ${currentStudent.name}`}
+                      name={`Điểm ròng ${maskCurrentStudentIdentity ? MASK_STUDENT_NAME : currentStudent.name}`}
                       fill="url(#studentScoreGradient)"
                       stroke="#2563eb"
                       strokeWidth={3}
@@ -1868,7 +1882,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
               <div>
                 <h3 className="text-sm sm:text-base font-black text-slate-800 flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-blue-600" />
-                  Bảng Điểm Thi Đua Từng Tuần Của {currentStudent.name}
+                  Bảng Điểm Thi Đua Từng Tuần Của {maskCurrentStudentIdentity ? MASK_STUDENT_NAME : currentStudent.name}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Thống kê chi tiết điểm cộng, điểm trừ, thứ hạng trong tổ và trong toàn lớp qua từng tuần
@@ -2036,35 +2050,43 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                             </span>
                           ) : w.records.length > 0 ? (
                             <div className="flex flex-wrap gap-1.5 max-w-md">
-                              {w.records.map((rec) => (
-                                <span
-                                  key={rec.id}
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-medium border ${
-                                    rec.type === 'plus'
-                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                      : rec.category === 'school_penalty'
-                                      ? 'bg-purple-100 text-purple-900 border-purple-300 font-bold'
-                                      : 'bg-rose-50 text-rose-800 border-rose-200'
-                                  }`}
-                                  title={`${rec.ruleTitle || rec.reason} • ${rec.dayOfWeek || ''} • Môn: ${rec.subject || 'Chung'}`}
-                                >
-                                  {rec.category === 'school_penalty' ? (
-                                    <>
-                                      <span className="px-1 py-0.2 rounded bg-purple-200 text-purple-950 text-[9px] font-black uppercase">
-                                        Lỗi trường
-                                      </span>
-                                      <span className="font-bold text-purple-900 truncate max-w-[180px]">
-                                        {rec.faultOrReward || rec.ruleTitle || rec.reason}
-                                      </span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <span>{rec.type === 'plus' ? '+' : '-'}{rec.points}đ</span>
-                                      <span className="truncate max-w-[120px]">{rec.ruleTitle || rec.reason}</span>
-                                    </>
-                                  )}
-                                </span>
-                              ))}
+                              {w.records.map((rec) => {
+                                const safeTitle = maskCurrentStudentIdentity
+                                  ? sanitizeMaskedStudentText(rec.ruleTitle || rec.reason, currentStudent.name)
+                                  : (rec.ruleTitle || rec.reason);
+                                const safeFault = maskCurrentStudentIdentity
+                                  ? sanitizeMaskedStudentText(rec.faultOrReward || rec.ruleTitle || rec.reason, currentStudent.name)
+                                  : (rec.faultOrReward || rec.ruleTitle || rec.reason);
+                                return (
+                                  <span
+                                    key={rec.id}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-medium border ${
+                                      rec.type === 'plus'
+                                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                        : rec.category === 'school_penalty'
+                                        ? 'bg-purple-100 text-purple-900 border-purple-300 font-bold'
+                                        : 'bg-rose-50 text-rose-800 border-rose-200'
+                                    }`}
+                                    title={`${safeTitle} • ${rec.dayOfWeek || ''} • Môn: ${rec.subject || 'Chung'}`}
+                                  >
+                                    {rec.category === 'school_penalty' ? (
+                                      <>
+                                        <span className="px-1 py-0.2 rounded bg-purple-200 text-purple-950 text-[9px] font-black uppercase">
+                                          Lỗi trường
+                                        </span>
+                                        <span className="font-bold text-purple-900 truncate max-w-[180px]">
+                                          {safeFault}
+                                        </span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <span>{rec.type === 'plus' ? '+' : '-'}{rec.points}đ</span>
+                                        <span className="truncate max-w-[120px]">{safeTitle}</span>
+                                      </>
+                                    )}
+                                  </span>
+                                );
+                              })}
                             </div>
                           ) : (
                             <span className="text-slate-400 italic text-[11px]">Không có vi phạm / khen thưởng</span>
@@ -2089,6 +2111,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
             hiddenMonths2_3_2={isTeacherOrAdmin ? [] : (selectedClass?.hiddenMonths2_3_2 || [])}
             hiddenWeeks2_1={isTeacherOrAdmin ? [] : (selectedClass?.hiddenWeeks2_1 || [])}
             isTeacherOrAdmin={isTeacherOrAdmin}
+            maskIdentity={maskCurrentStudentIdentity}
           />
 
           {/* ACTIVITY LOG (LỊCH SỬ SỰ VỤ CHI TIẾT CẢ NĂM CỦA HỌC SINH) */}
@@ -2097,7 +2120,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
               <div>
                 <h3 className="text-base font-black text-slate-800 flex items-center gap-2">
                   <Clock className="w-5 h-5 text-indigo-600" />
-                  Nhật Ký Sự Vụ Thi Đua Của {currentStudent.name} ({filteredActivityRecords.length} lượt)
+                  Nhật Ký Sự Vụ Thi Đua Của {maskCurrentStudentIdentity ? MASK_STUDENT_NAME : currentStudent.name} ({filteredActivityRecords.length} lượt)
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Chi tiết từng lần ghi nhận điểm cộng, điểm trừ, thứ trong tuần, môn học và cán bộ theo dõi
@@ -2141,7 +2164,14 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
             {/* Records List */}
             <div className="divide-y divide-slate-100">
               {filteredActivityRecords.length > 0 ? (
-                filteredActivityRecords.map((rec) => (
+                filteredActivityRecords.map((rec) => {
+                  const safeActivityTitle = maskCurrentStudentIdentity
+                    ? sanitizeMaskedStudentText(rec.ruleTitle || rec.reason, currentStudent.name)
+                    : (rec.ruleTitle || rec.reason);
+                  const safeActivityFault = maskCurrentStudentIdentity
+                    ? sanitizeMaskedStudentText(rec.faultOrReward || rec.ruleTitle || 'Vi phạm nội quy trường', currentStudent.name)
+                    : (rec.faultOrReward || rec.ruleTitle || 'Vi phạm nội quy trường');
+                  return (
                   <div key={rec.id} className="py-3 flex items-start justify-between gap-3 text-xs">
                     <div className="flex items-start gap-3">
                       <div
@@ -2156,7 +2186,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-bold text-slate-800">
-                            {rec.ruleTitle || rec.reason}
+                            {safeActivityTitle}
                           </span>
                           <span className="px-2 py-0.2 rounded text-[10px] font-bold bg-slate-100 text-slate-600">
                             Tuần {rec.week}
@@ -2190,8 +2220,8 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                           <span className="text-xs font-black text-purple-900 bg-purple-100 px-2 py-0.5 rounded-lg border border-purple-300 block text-center">
                             Lỗi trường
                           </span>
-                          <span className="text-[10px] text-purple-700 font-semibold block mt-0.5 max-w-[170px] truncate" title={rec.faultOrReward || rec.ruleTitle}>
-                            {rec.faultOrReward || rec.ruleTitle || 'Vi phạm nội quy trường'}
+                          <span className="text-[10px] text-purple-700 font-semibold block mt-0.5 max-w-[170px] truncate" title={safeActivityFault}>
+                            {safeActivityFault}
                           </span>
                         </div>
                       ) : (
@@ -2205,7 +2235,8 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                       )}
                     </div>
                   </div>
-                ))
+                  );
+                })
               ) : (
                 <div className="text-center py-8 text-slate-400">
                   <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-500 opacity-60 mb-2" />
@@ -2262,13 +2293,13 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                 <span>← Quay lại Bảng Ma Trận 36 học sinh</span>
               </button>
 
-              {Boolean(currentUser) && !maskCompareA && (
+              {Boolean(currentUser) && (
                 <button
                   onClick={() => setViewMode('detail')}
                   className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 text-blue-700 font-bold text-xs hover:bg-blue-100 transition cursor-pointer"
                 >
                   <User className="w-3.5 h-3.5" />
-                  <span>Xem chi tiết {currentStudent.name}</span>
+                  <span>Xem chi tiết {maskCompareA ? MASK_STUDENT_NAME : currentStudent.name}</span>
                 </button>
               )}
             </div>
@@ -2297,8 +2328,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                   <select
                     value={selectedStudentId}
                     onChange={(e) => setSelectedStudentId(e.target.value)}
-                    disabled={isPhhs && Boolean(myChild)}
-                    className="w-full rounded-xl border border-blue-300 bg-white text-slate-900 font-bold text-xs py-2 px-3 outline-none disabled:opacity-75"
+                    className="w-full rounded-xl border border-blue-300 bg-white text-slate-900 font-bold text-xs py-2 px-3 outline-none"
                   >
                     {selectorItems.map((item) => (
                       <option key={item.id} value={item.id}>

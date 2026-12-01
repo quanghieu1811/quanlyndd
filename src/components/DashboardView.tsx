@@ -401,11 +401,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       .filter((item) => item.minus > 0 || item.schoolErrors > 0);
 
     list.sort((a, b) => b.minus - a.minus);
-    if (isPhhs) {
-      list = list.filter((item) => isMyChild(item.student));
-    }
     return list;
-  }, [students, activeRecords, isPhhs, currentUser]);
+  }, [students, activeRecords]);
 
   // Recent scores feed (last 8 visible records)
   const recentRecords = useMemo(() => {
@@ -543,7 +540,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 onClick={() =>
                   onViewStudentProgress(
-                    isScopeHidden || isPhhs ? students[0] : (topStudents[0]?.student || students[0])
+                    isScopeHidden
+                      ? students[0]
+                      : isPhhs
+                      ? students.find((s) => isMyChild(s)) || topStudents[0]?.student || students[0]
+                      : topStudents[0]?.student || students[0]
                   )
                 }
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition cursor-pointer"
@@ -1199,7 +1200,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div
                     key={item.student.id}
                     onClick={() => {
-                      if (!maskIdentity) {
+                      if (currentUser) {
                         setSelectedStudentForProgress(item.student);
                         setIsProgressModalOpen(true);
                       }
@@ -1207,11 +1208,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     className={`flex items-center justify-between p-3 rounded-2xl border text-xs transition ${
                       isChild 
                         ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 ring-1 ring-amber-400 cursor-pointer' 
-                        : maskIdentity
-                        ? 'bg-slate-50/60 dark:bg-slate-800/40 border-slate-100 dark:border-slate-800 cursor-default opacity-95'
-                        : 'bg-slate-50/80 hover:bg-slate-100 border-slate-100 cursor-pointer'
+                        : currentUser
+                        ? 'bg-slate-50/80 hover:bg-slate-100 border-slate-100 cursor-pointer'
+                        : 'bg-slate-50/60 dark:bg-slate-800/40 border-slate-100 dark:border-slate-800 cursor-default opacity-95'
                     }`}
-                    title={maskIdentity ? 'Ẩn danh tên học sinh để bảo vệ quyền riêng tư' : 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần'}
+                    title={currentUser ? 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần' : 'Ẩn danh tên học sinh để bảo vệ quyền riêng tư'}
                   >
                     <div className="flex items-center gap-3">
                       <div
@@ -1294,19 +1295,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div
                       key={item.student.id}
                       onClick={() => {
-                        if (!maskIdentity) {
+                        if (currentUser) {
                           setSelectedStudentForProgress(item.student);
                           setIsProgressModalOpen(true);
                         }
                       }}
                       className={`flex items-center justify-between p-3 rounded-2xl border text-xs transition ${
-                        maskIdentity
+                        !currentUser
                           ? 'bg-slate-50/80 border-slate-100 cursor-default'
                           : item.isPenaltyWarning
                           ? 'bg-rose-50/60 border-rose-200 cursor-pointer hover:border-rose-300'
                           : 'bg-slate-50/80 border-slate-100 cursor-pointer hover:border-rose-300'
                       }`}
-                      title={maskIdentity ? 'Ẩn danh tên học sinh để bảo vệ quyền riêng tư' : 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần'}
+                      title={currentUser ? 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần' : 'Ẩn danh tên học sinh để bảo vệ quyền riêng tư'}
                     >
                       <div className="flex items-center gap-3">
                         <div

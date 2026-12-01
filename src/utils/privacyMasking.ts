@@ -78,6 +78,18 @@ export function isMyChildStudent(
   return false;
 }
 
+export function sanitizeMaskedStudentText(
+  text?: string | null,
+  studentName?: string | null
+): string {
+  const raw = text || '';
+  const cleanName = (studentName || '').trim();
+  if (!raw || !cleanName) return raw;
+  const escaped = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rx = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu');
+  return raw.replace(rx, MASK_STUDENT_NAME);
+}
+
 export interface StudentMaskingEntry {
   alias: string;
   realName: string;

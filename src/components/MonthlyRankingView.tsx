@@ -833,7 +833,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                 <div
                   key={item.student.id}
                   onClick={() => {
-                    if (!maskIdentity) {
+                    if (currentUser) {
                       setSelectedStudentForProgress(item.student);
                       setIsProgressModalOpen(true);
                     }
@@ -842,8 +842,8 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                     myChild
                       ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 ring-1 ring-emerald-400'
                       : 'bg-slate-50 hover:bg-slate-100/80 border-slate-100'
-                  } ${!maskIdentity ? 'cursor-pointer hover:border-blue-200' : ''}`}
-                  title={maskIdentity ? 'Tên học sinh được ẩn danh' : 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần'}
+                  } ${currentUser ? 'cursor-pointer hover:border-blue-200' : ''}`}
+                  title={currentUser ? 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần' : 'Tên học sinh được ẩn danh'}
                 >
                   <div className="flex items-center gap-3">
                     <span

@@ -667,7 +667,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                   <div
                     key={item.student.id}
                     onClick={() => {
-                      if (!maskIdentity) {
+                      if (currentUser) {
                         setSelectedStudentForProgress(item.student);
                         setIsProgressModalOpen(true);
                       }
@@ -676,8 +676,8 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                       myChild
                         ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/40 ring-1 ring-emerald-400'
                         : 'border-slate-100 hover:border-emerald-200 bg-slate-50/50'
-                    } ${!maskIdentity ? 'cursor-pointer hover:bg-emerald-50/30' : ''}`}
-                    title={maskIdentity ? 'Tên học sinh được ẩn danh' : 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần'}
+                    } ${currentUser ? 'cursor-pointer hover:bg-emerald-50/30' : ''}`}
+                    title={currentUser ? 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần' : 'Tên học sinh được ẩn danh'}
                   >
                     <div className="flex items-center gap-2.5">
                       <span
@@ -784,15 +784,15 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                   <div
                     key={item.student.id}
                     onClick={() => {
-                      if (!maskIdentity) {
+                      if (currentUser) {
                         setSelectedStudentForProgress(item.student);
                         setIsProgressModalOpen(true);
                       }
                     }}
                     className={`p-2.5 rounded-xl border border-rose-200 bg-rose-50/40 flex items-start justify-between gap-3 transition ${
-                      !maskIdentity ? 'cursor-pointer hover:bg-rose-100/50' : ''
+                      currentUser ? 'cursor-pointer hover:bg-rose-100/50' : ''
                     }`}
-                    title={maskIdentity ? 'Tên học sinh được ẩn danh' : 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần'}
+                    title={currentUser ? 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần' : 'Tên học sinh được ẩn danh'}
                   >
                     <div>
                       <div className="flex items-center gap-1.5 flex-wrap">

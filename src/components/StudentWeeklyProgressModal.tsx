@@ -67,7 +67,7 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
 
   const isPhhs = currentUser?.role === 'phhs';
   const isMyChild = isMyChildStudent(student, currentUser);
-  const isRestrictedPhhs = Boolean(isPhhs && (!student || !isMyChild));
+  const maskIdentity = effectiveHideScores || !currentUser || (isPhhs && !isMyChild);
 
   const maxActiveWeek = useMemo(() => {
     const recordedWeeks = records.map((r) => r.week);
@@ -178,30 +178,6 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
     );
   }
 
-  if (isRestrictedPhhs) {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
-        <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-100 dark:border-slate-800 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
-            <Lock className="w-6 h-6" />
-          </div>
-          <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Quyền Riêng Tư Học Đường</h3>
-          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            Điểm số và tiến trình rèn luyện của học sinh này được bảo mật. Tài khoản Phụ huynh chỉ có thể xem tiến trình của con em mình (em <b>{currentUser?.studentName || 'học sinh'}</b>).
-          </p>
-          <div className="pt-2">
-            <button
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
-            >
-              Đã hiểu &amp; Đóng
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-xs animate-in fade-in duration-150">
       <div className="w-full max-w-2xl max-h-[90vh] rounded-3xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-100 dark:border-slate-800 flex flex-col overflow-hidden">
@@ -209,14 +185,19 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/60">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-blue-600 text-white font-black flex items-center justify-center text-base shadow-md shadow-blue-500/20">
-              {effectiveHideScores ? 'HS' : student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
+              {maskIdentity ? 'HS' : student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-base font-black text-slate-800 dark:text-slate-100">
-                  {effectiveHideScores ? MASK_STUDENT_NAME : student.name}
+                <h3 className={`text-base font-black ${maskIdentity ? 'text-slate-600 dark:text-slate-300 italic' : 'text-slate-800 dark:text-slate-100'}`}>
+                  {maskIdentity ? MASK_STUDENT_NAME : student.name}
                 </h3>
-                {!effectiveHideScores && (
+                {isMyChild && !effectiveHideScores && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white">
+                    Con của bạn
+                  </span>
+                )}
+                {!maskIdentity && (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                     STT #{getStudentCanonicalSTT(student)}
                   </span>
@@ -224,7 +205,7 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                   {effectiveHideScores ? 'Tổ ?' : `Tổ ${student.group}`}
                 </span>
-                {!effectiveHideScores && student.roleInGroup && (
+                {!maskIdentity && student.roleInGroup && (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                     {student.roleInGroup}
                   </span>
@@ -341,7 +322,7 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
                     <Area
                       type="monotone"
                       dataKey="net"
-                      name="Điểm của bạn"
+                      name={maskIdentity ? 'Điểm của học sinh' : 'Điểm của bạn'}
                       fill="url(#modalScoreGrad)"
                       stroke="#2563eb"
                       strokeWidth={2.5}
