@@ -2546,35 +2546,52 @@ export function subscribeParentSubmissions(
  * PHHS nộp hồ sơ, giấy tờ hoặc minh chứng
  */
 export async function addParentSubmission(
-  subData: Omit<ParentSubmission, 'id' | 'submittedAt' | 'updatedAt' | 'status'>
+  subData: Omit<ParentSubmission, 'id' | 'submittedAt' | 'updatedAt' | 'status'> & {
+    status?: ParentSubmissionStatus;
+    skipCadreNotification?: boolean;
+  }
 ): Promise<string> {
   const now = new Date().toISOString();
   const classId = subData.classId || '8A1';
-  const payload: Omit<ParentSubmission, 'id'> = {
-    ...subData,
+  const { skipCadreNotification, status: requestedStatus, ...restSubData } = subData;
+  const effectiveStatus: ParentSubmissionStatus = requestedStatus || 'pending';
+
+  const rawPayload: Record<string, any> = {
+    ...restSubData,
     classId,
-    status: 'pending',
+    status: effectiveStatus,
     submittedAt: now,
     updatedAt: now,
   };
+  if (effectiveStatus === 'rejected' && !rawPayload.reviewedAt) {
+    rawPayload.reviewedAt = now;
+  }
+
+  // Strip undefined values before writing to Firestore
+  const payload = Object.fromEntries(
+    Object.entries(rawPayload).filter(([, value]) => value !== undefined)
+  ) as Omit<ParentSubmission, 'id'>;
+
   const docRef = await addDoc(collection(db, PARENT_SUBMISSIONS_COLL), payload);
 
-  // Gửi thông báo đến GVCN & Admin
-  try {
-    await addDoc(collection(db, NOTIFICATIONS_COLL), {
-      type: 'system',
-      classId,
-      targetAudience: 'cadre',
-      title: `📎 [HỒ SƠ PHHS MỚI] ${subData.studentName} (Tổ ${subData.group} - Lớp ${classId})`,
-      message: `PHHS em ${subData.studentName} đã nộp "${subData.requirementTitle}". Lời nhắn: "${subData.notes || 'Không có ghi chú'}"`,
-      createdAt: now,
-      creatorUsername: subData.parentUsername,
-      creatorName: subData.parentName || `PHHS ${subData.studentName}`,
-      isImportant: false,
-      readBy: [],
-    });
-  } catch (e) {
-    console.warn('Failed to send submission notification:', e);
+  // Chỉ gửi thông báo đến GVCN & Admin nếu hồ sơ không bị tự động từ chối (skipCadreNotification !== true)
+  if (!skipCadreNotification && effectiveStatus !== 'rejected') {
+    try {
+      await addDoc(collection(db, NOTIFICATIONS_COLL), {
+        type: 'system',
+        classId,
+        targetAudience: 'cadre',
+        title: `📎 [HỒ SƠ PHHS MỚI] ${subData.studentName} (Tổ ${subData.group} - Lớp ${classId})`,
+        message: `PHHS em ${subData.studentName} đã nộp "${subData.requirementTitle}". Lời nhắn: "${subData.notes || 'Không có ghi chú'}"`,
+        createdAt: now,
+        creatorUsername: subData.parentUsername,
+        creatorName: subData.parentName || `PHHS ${subData.studentName}`,
+        isImportant: false,
+        readBy: [],
+      });
+    } catch (e) {
+      console.warn('Failed to send submission notification:', e);
+    }
   }
 
   return docRef.id;

@@ -7,6 +7,7 @@ import {
   replyToStudentConfession,
   deleteStudentConfession,
 } from '../services/db.ts';
+import { getTelemetryClientId } from '../services/aiAssistant.ts';
 import {
   Heart,
   MessageSquareHeart,
@@ -64,6 +65,7 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
   const [authorName, setAuthorName] = useState('');
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [submittingStage, setSubmittingStage] = useState<'checking' | 'saving' | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Toast feedback (iFrame-safe replacement for window.alert)
@@ -217,9 +219,56 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
     }
 
     setSubmitting(true);
+    setSubmittingStage('checking');
     setErrorMsg(null);
     try {
       const stu = authorType === 'named' ? students.find((s) => s.id === selectedStudentId) : undefined;
+
+      // Kiểm tra an toàn nội dung bằng Gemini Decision 1 trước khi đăng lên Tâm tư
+      const modResp = await fetch('/api/moderation/confession', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Telemetry-Id': getTelemetryClientId(),
+        },
+        body: JSON.stringify({
+          classId: selectedClassId,
+          title: title.trim(),
+          content: content.trim(),
+          mood,
+          visibility,
+          authorType,
+          authorName: authorType === 'named' ? authorName.trim() : undefined,
+        }),
+      });
+
+      const modRaw = await modResp.text().catch(() => '');
+      let modData: any = null;
+      if (modRaw.trim()) {
+        try {
+          modData = JSON.parse(modRaw);
+        } catch {
+          modData = null;
+        }
+      }
+
+      if (!modResp.ok || !modData?.success) {
+        throw new Error(
+          modData?.error ||
+            'Hệ thống kiểm duyệt an toàn Gemini Decision 1 đang tạm gián đoạn. Vui lòng thử lại sau giây lát.'
+        );
+      }
+
+      if (modData.approved !== true) {
+        setErrorMsg(
+          `Bài viết chưa đủ điều kiện an toàn để đăng lên mục Tâm tư: ${
+            modData.reason || 'Nội dung chưa phù hợp với môi trường học đường.'
+          } Em hãy điều chỉnh lại ngôn từ tích cực, tôn trọng trước khi gửi lại nhé.`
+        );
+        return;
+      }
+
+      setSubmittingStage('saving');
 
       const payload: Omit<StudentConfession, 'id' | 'likesCount' | 'createdAt'> = {
         classId: selectedClassId,
@@ -258,7 +307,7 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
       } else {
         setToast({
           type: 'success',
-          text: `Tâm sự của em đã được đăng lên Bảng Tin ${className} thành công!`,
+          text: `Tâm sự của em đã vượt qua kiểm duyệt an toàn và được đăng lên Bảng Tin ${className}!`,
         });
         setActiveTab('public');
       }
@@ -267,6 +316,7 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
       setErrorMsg(err?.message || 'Lỗi khi gửi tâm sự. Vui lòng thử lại.');
     } finally {
       setSubmitting(false);
+      setSubmittingStage(null);
     }
   };
 
@@ -984,7 +1034,11 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
                   className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 text-white font-black transition shadow-md shadow-rose-600/20 cursor-pointer disabled:opacity-50"
                 >
                   <Send className="w-4 h-4" />
-                  {submitting ? 'Đang gửi tâm sự...' : 'Gửi Tâm Sự Ngay'}
+                  {submittingStage === 'checking'
+                    ? 'Gemini Decision đang kiểm duyệt an toàn...'
+                    : submitting
+                    ? 'Đang gửi tâm sự...'
+                    : 'Gửi Tâm Sự Ngay'}
                 </button>
               </div>
             </form>

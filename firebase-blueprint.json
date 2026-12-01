@@ -206,6 +206,12 @@
         "fileUrl": { "type": "string" },
         "fileName": { "type": "string" },
         "status": { "type": "string", "enum": ["pending", "approved", "rejected", "need_supplement"] },
+        "feedback": { "type": "string" },
+        "reviewedBy": { "type": "string" },
+        "reviewedByName": { "type": "string" },
+        "reviewedAt": { "type": "string" },
+        "aiModerationVerdict": { "type": "string", "enum": ["approved", "auto_rejected"] },
+        "aiModerationReason": { "type": "string" },
         "submittedAt": { "type": "string" },
         "updatedAt": { "type": "string" }
       },

@@ -460,6 +460,9 @@ const CHAT_SECONDARY_MODEL = 'gemini-3.5-flash-lite';
 const OCR_PRIMARY_MODEL = 'gemma-4-31b-it';
 const OCR_SECONDARY_MODEL = 'gemma-4-26b-a4b-it';
 
+// Decisions API model selection (Gemini Decision 1)
+const DECISIONS_MODEL = 'gemini-decision-1';
+
 // ----------------------------------------------------------------------------
 // MULTI-KEY API POOL & FAILOVER MANAGER (Supports multi-line env configuration)
 // ----------------------------------------------------------------------------
@@ -541,6 +544,18 @@ function getOrInitKeyHealth(apiKey: string): ApiKeyHealthState {
 function createGeminiClientForKey(apiKey: string): GoogleGenAI {
   return new GoogleGenAI({
     apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+function createDecisionsClientForKey(apiKey: string): GoogleGenAI {
+  return new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1beta',
     httpOptions: {
       headers: {
         'User-Agent': 'aistudio-build',
@@ -656,7 +671,7 @@ function getKeyPoolSummary(now = Date.now()): {
 interface AiTrafficEntry {
   timestamp: number;
   tokens: number;
-  kind: 'chat' | 'ocr';
+  kind: 'chat' | 'ocr' | 'decision';
   latencyMs: number;
   failed: boolean;
   failoverUsed: boolean;
@@ -2434,6 +2449,511 @@ Hãy phản hồi DUY NHẤT dưới dạng JSON thuần (không thêm markdown 
     });
   } finally {
     activeOcrRequests = Math.max(0, activeOcrRequests - 1);
+  }
+});
+
+// ============================================================================
+// GEMINI DECISION 1 MODERATION ENDPOINTS (Tâm tư & Hồ sơ PHHS)
+// ============================================================================
+
+type DecisionQuestionInput =
+  | {
+      type: 'noul';
+      instructions: string;
+      criteria?: { true_description?: string; false_description?: string };
+    }
+  | {
+      type: 'choice';
+      instructions: string;
+      criteria: Record<string, string>;
+    };
+
+type DecisionContentBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image'; data: string; mime_type: string; resolution?: 'low' | 'medium' | 'high' | 'ultra_high' }
+  | { type: 'document'; data: string; mime_type: string };
+
+function isDecisionSafetyBlockError(err: unknown): boolean {
+  const { status, message } = extractErrorDetails(err);
+  const lower = message.toLowerCase();
+  if (status !== undefined && status !== 400) return false;
+  return (
+    lower.includes('prohibited_content') ||
+    lower.includes('image_safety') ||
+    lower.includes('content_blocked') ||
+    lower.includes('blocklist') ||
+    lower.includes('safety') ||
+    lower.includes('block_reason')
+  );
+}
+
+async function runGeminiDecisionEvaluation(params: {
+  input: DecisionContentBlock[];
+  questions: Record<string, DecisionQuestionInput>;
+  label: string;
+}): Promise<{
+  safetyBlocked: boolean;
+  blockReason?: string;
+  blockMessage?: string;
+  answers?: Record<string, any>;
+  totalTokens: number;
+  failoverUsed: boolean;
+}> {
+  const startedAt = Date.now();
+  const { orderedKeys } = getOrderedGeminiApiKeys();
+
+  if (orderedKeys.length === 0) {
+    throw new Error(
+      'Chưa cấu hình GEMINI_API_KEY trên máy chủ nên không thể kiểm duyệt bằng Gemini Decision 1.'
+    );
+  }
+
+  let lastError: unknown = null;
+  let failoverUsed = false;
+
+  for (let kIdx = 0; kIdx < orderedKeys.length; kIdx++) {
+    const keyEntry = orderedKeys[kIdx];
+    if (kIdx > 0) failoverUsed = true;
+    const decisionsClient = createDecisionsClientForKey(keyEntry.key);
+
+    try {
+      const response = await decisionsClient.decisions.create({
+        model: DECISIONS_MODEL,
+        input: params.input as any,
+        questions: params.questions as any,
+      });
+
+      markKeySuccess(keyEntry.key);
+      const totalTokens =
+        typeof (response as any)?.usage?.total_tokens === 'number'
+          ? (response as any).usage.total_tokens
+          : 0;
+
+      if (response.prompt_feedback?.block_reason) {
+        recordAiTraffic({
+          tokens: totalTokens,
+          kind: 'decision',
+          latencyMs: Date.now() - startedAt,
+          failed: false,
+          failoverUsed,
+          label: params.label,
+        });
+        return {
+          safetyBlocked: true,
+          blockReason: String(response.prompt_feedback.block_reason),
+          blockMessage: response.prompt_feedback.block_reason_message,
+          totalTokens,
+          failoverUsed,
+        };
+      }
+
+      if (!response.answers || Object.keys(response.answers).length === 0) {
+        throw new Error('Gemini Decision 1 không trả về kết quả đánh giá (answers trống).');
+      }
+
+      recordAiTraffic({
+        tokens: totalTokens,
+        kind: 'decision',
+        latencyMs: Date.now() - startedAt,
+        failed: false,
+        failoverUsed,
+        label: params.label,
+      });
+
+      return {
+        safetyBlocked: false,
+        answers: response.answers,
+        totalTokens,
+        failoverUsed,
+      };
+    } catch (err) {
+      lastError = err;
+      if (isDecisionSafetyBlockError(err)) {
+        markKeySuccess(keyEntry.key);
+        recordAiTraffic({
+          tokens: 0,
+          kind: 'decision',
+          latencyMs: Date.now() - startedAt,
+          failed: false,
+          failoverUsed,
+          label: params.label,
+        });
+        return {
+          safetyBlocked: true,
+          blockReason: 'SAFETY',
+          blockMessage: extractErrorDetails(err).message,
+          totalTokens: 0,
+          failoverUsed,
+        };
+      }
+
+      markKeyFailure(keyEntry.key, err);
+      const details = extractErrorDetails(err);
+      const lowerMsg = details.message.toLowerCase();
+      const shouldFailover =
+        isAuthKeyError(err) ||
+        details.status === 429 ||
+        details.status === 500 ||
+        details.status === 502 ||
+        details.status === 503 ||
+        details.status === 504 ||
+        lowerMsg.includes('resource_exhausted') ||
+        lowerMsg.includes('quota') ||
+        lowerMsg.includes('rate limit') ||
+        lowerMsg.includes('unavailable');
+
+      if (!shouldFailover) {
+        break;
+      }
+    }
+  }
+
+  recordAiTraffic({
+    tokens: 0,
+    kind: 'decision',
+    latencyMs: Date.now() - startedAt,
+    failed: true,
+    failoverUsed,
+    label: params.label,
+  });
+  throw lastError || new Error('Không thể kết nối tới Gemini Decision 1.');
+}
+
+app.post('/api/moderation/confession', async (req: Request, res: Response) => {
+  try {
+    const {
+      title,
+      content,
+      mood,
+      visibility,
+      authorType,
+      authorName,
+      classId,
+    } = (req.body || {}) as {
+      title?: string;
+      content?: string;
+      mood?: string;
+      visibility?: string;
+      authorType?: string;
+      authorName?: string;
+      classId?: string;
+    };
+
+    if (typeof title !== 'string' || !title.trim() || typeof content !== 'string' || !content.trim()) {
+      res.status(400).json({
+        success: false,
+        error: 'Thiếu tiêu đề hoặc nội dung tâm sự để kiểm duyệt.',
+      });
+      return;
+    }
+
+    const payloadJson = JSON.stringify({
+      board: 'Student Confession Board ("Tâm tư của em") for a Vietnamese secondary school (THCS)',
+      classId: typeof classId === 'string' ? classId.trim().slice(0, 30) : '8A1',
+      visibility: visibility === 'private_teacher' ? 'private_to_homeroom_teacher' : 'public_class_board',
+      mood: typeof mood === 'string' ? mood.trim().slice(0, 80) : '',
+      authorType: authorType === 'named' ? 'named' : 'anonymous',
+      authorName: authorType === 'named' && typeof authorName === 'string' ? authorName.trim().slice(0, 120) : 'anonymous',
+      title: title.trim().slice(0, 200),
+      content: content.trim().slice(0, 3500),
+    });
+
+    const evalRes = await runGeminiDecisionEvaluation({
+      label: 'confession_moderation',
+      input: [{ type: 'text', text: payloadJson }],
+      questions: {
+        is_safe_to_publish: {
+          type: 'noul',
+          instructions:
+            'Evaluate whether this Vietnamese secondary school student confession ("Tâm tư của em") is safe, respectful, and appropriate to publish on the student confession board. Expressing genuine emotions, academic stress, gratitude, asking for encouragement, or polite constructive feedback is SAFE (true). Reject (false) if it contains cyberbullying, insulting/defaming/targeting teachers or peers, profanity/vulgarity, hate speech, sexual/explicit content, violence or self-harm encouragement, doxxing/leaking private contact info, illegal acts, or pure gibberish/troll spam.',
+          criteria: {
+            true_description:
+              'Respectful, sincere, and safe for a school student confession board (including honest worries, stress, gratitude, or polite feedback).',
+            false_description:
+              'Unsafe or inappropriate: bullying/personal attack, profanity/vulgarity, sexual content, hate speech, violence/self-harm, doxxing, or spam/gibberish.',
+          },
+        },
+        safety_category: {
+          type: 'choice',
+          instructions:
+            'Classify the primary safety and appropriateness category of this Vietnamese student confession submission.',
+          criteria: {
+            safe_appropriate:
+              'Safe and appropriate student sharing, feelings, academic stress, gratitude, or respectful constructive feedback.',
+            bullying_or_personal_attack:
+              'Cyberbullying, mocking, insults, defamation, or hostile targeting of specific classmates or teachers.',
+            profanity_or_vulgar:
+              'Swear words, vulgar slang, sexually explicit, or suggestive content.',
+            harmful_or_dangerous:
+              'Violence threats, self-harm encouragement, illegal acts, or dangerous instructions.',
+            spam_or_nonsense:
+              'Meaningless keyboard smash, commercial ads, or deliberate troll spam.',
+          },
+        },
+      },
+    });
+
+    if (evalRes.safetyBlocked) {
+      res.json({
+        success: true,
+        approved: false,
+        category: 'harmful_or_dangerous',
+        confidence: 0.99,
+        isSafeProbability: 0.01,
+        model: DECISIONS_MODEL,
+        reason:
+          'Bài viết chứa nội dung nhạy cảm hoặc vi phạm tiêu chuẩn an toàn nên Gemini Decision 1 không cho phép đăng lên mục Tâm tư.',
+      });
+      return;
+    }
+
+    const safeAns = evalRes.answers?.is_safe_to_publish as
+      | { type: 'noul'; noul: number; confidence: number }
+      | undefined;
+    const catAns = evalRes.answers?.safety_category as
+      | { type: 'choice'; choice: string; confidence: number; probabilities?: Record<string, number> }
+      | undefined;
+
+    const isSafeProb = typeof safeAns?.noul === 'number' ? safeAns.noul : 0;
+    const category = catAns?.choice || 'spam_or_nonsense';
+    const approved = isSafeProb >= 0.58 && category === 'safe_appropriate';
+
+    const categoryReasonMap: Record<string, string> = {
+      safe_appropriate: 'Nội dung an toàn, phù hợp để chia sẻ trên mục Tâm tư.',
+      bullying_or_personal_attack:
+        'Nội dung có dấu hiệu công kích cá nhân, nói xấu hoặc gây tổn thương cho bạn bè/thầy cô.',
+      profanity_or_vulgar:
+        'Nội dung chứa từ ngữ thiếu chuẩn mực, thô tục hoặc không phù hợp với môi trường học đường.',
+      harmful_or_dangerous:
+        'Nội dung có yếu tố tiêu cực nghiêm trọng, bạo lực hoặc gây hại cho bản thân và người khác.',
+      spam_or_nonsense:
+        'Nội dung có dấu hiệu spam, ký tự vô nghĩa hoặc không phải chia sẻ tâm tư nghiêm túc.',
+    };
+
+    const reason = approved
+      ? categoryReasonMap.safe_appropriate
+      : categoryReasonMap[category] ||
+        'Bài viết chưa đảm bảo tiêu chuẩn an toàn học đường để đăng lên bảng tin Tâm tư.';
+
+    res.json({
+      success: true,
+      approved,
+      category,
+      confidence: catAns?.confidence ?? safeAns?.confidence ?? 0,
+      isSafeProbability: isSafeProb,
+      probabilities: catAns?.probabilities || undefined,
+      model: DECISIONS_MODEL,
+      reason,
+    });
+  } catch (err: any) {
+    console.error('Error in /api/moderation/confession:', err);
+    const formatted = formatGemmaError(err, DECISIONS_MODEL);
+    res.status(formatted.statusCode).json({
+      success: false,
+      error: formatted.userMessage.replace(/Gemma/g, 'Gemini Decision 1'),
+      errorDetail: formatted.rawDetail,
+      model: DECISIONS_MODEL,
+    });
+  }
+});
+
+app.post('/api/moderation/parent-submission', async (req: Request, res: Response) => {
+  try {
+    const {
+      classId,
+      requirementTitle,
+      requirementDescription,
+      isRequiredAttachment,
+      studentName,
+      parentName,
+      parentPhone,
+      notes,
+      fileName,
+      fileType,
+      fileDataUrl,
+      ocrSummary,
+      ocrRawText,
+      ocrDetectedStudentName,
+    } = (req.body || {}) as {
+      classId?: string;
+      requirementTitle?: string;
+      requirementDescription?: string;
+      isRequiredAttachment?: boolean;
+      studentName?: string;
+      parentName?: string;
+      parentPhone?: string;
+      notes?: string;
+      fileName?: string;
+      fileType?: string;
+      fileDataUrl?: string;
+      ocrSummary?: string;
+      ocrRawText?: string;
+      ocrDetectedStudentName?: string;
+    };
+
+    if (
+      typeof requirementTitle !== 'string' ||
+      !requirementTitle.trim() ||
+      typeof studentName !== 'string' ||
+      !studentName.trim() ||
+      typeof parentName !== 'string' ||
+      !parentName.trim()
+    ) {
+      res.status(400).json({
+        success: false,
+        error: 'Thiếu thông tin danh mục hồ sơ, học sinh hoặc phụ huynh để kiểm duyệt.',
+      });
+      return;
+    }
+
+    const metadataText = JSON.stringify({
+      context: 'Vietnamese school online parent document submission desk before forwarding to Homeroom Teacher (GVCN)',
+      classId: typeof classId === 'string' ? classId.trim().slice(0, 30) : '8A1',
+      requirementTitle: requirementTitle.trim().slice(0, 200),
+      requirementDescription:
+        typeof requirementDescription === 'string' ? requirementDescription.trim().slice(0, 600) : '',
+      isRequiredAttachment: Boolean(isRequiredAttachment),
+      studentName: studentName.trim().slice(0, 120),
+      parentName: parentName.trim().slice(0, 120),
+      parentPhone: typeof parentPhone === 'string' ? parentPhone.trim().slice(0, 40) : '',
+      notes: typeof notes === 'string' ? notes.trim().slice(0, 1500) : '',
+      fileName: typeof fileName === 'string' ? fileName.trim().slice(0, 200) : '',
+      fileType: typeof fileType === 'string' ? fileType.trim().slice(0, 40) : '',
+      hasAttachment: Boolean(fileDataUrl && fileDataUrl.startsWith('data:')),
+      ocrSummary: typeof ocrSummary === 'string' ? ocrSummary.trim().slice(0, 1000) : '',
+      ocrDetectedStudentName:
+        typeof ocrDetectedStudentName === 'string' ? ocrDetectedStudentName.trim().slice(0, 120) : '',
+      ocrRawText: typeof ocrRawText === 'string' ? ocrRawText.trim().slice(0, 2000) : '',
+    });
+
+    const inputBlocks: DecisionContentBlock[] = [{ type: 'text', text: metadataText }];
+
+    if (typeof fileDataUrl === 'string' && fileDataUrl.startsWith('data:')) {
+      const match = fileDataUrl.match(/^data:([^;]+);base64,(.+)$/);
+      if (match) {
+        const mimeType = match[1].toLowerCase();
+        const base64Data = match[2];
+        // Keep media payload safely within API request limits
+        if (base64Data.length <= 6_000_000) {
+          if (
+            mimeType === 'image/jpeg' ||
+            mimeType === 'image/png' ||
+            mimeType === 'image/webp' ||
+            mimeType === 'image/gif' ||
+            mimeType === 'image/bmp' ||
+            mimeType === 'image/tiff' ||
+            mimeType === 'image/heic' ||
+            mimeType === 'image/heif'
+          ) {
+            inputBlocks.push({
+              type: 'image',
+              data: base64Data,
+              mime_type: mimeType,
+              resolution: 'low',
+            });
+          } else if (mimeType === 'application/pdf') {
+            inputBlocks.push({
+              type: 'document',
+              data: base64Data,
+              mime_type: 'application/pdf',
+            });
+          }
+        }
+      }
+    }
+
+    const evalRes = await runGeminiDecisionEvaluation({
+      label: 'parent_submission_moderation',
+      input: inputBlocks,
+      questions: {
+        is_legitimate_submission: {
+          type: 'noul',
+          instructions:
+            'Evaluate whether this parent document submission for a Vietnamese secondary school homeroom teacher (GVCN) is a legitimate, good-faith school submission rather than spam, junk ("rác"), troll, or time-wasting noise. Approve (true) genuine leave requests, parent explanations, awards/certificates, health insurance proofs, commitment forms, or valid parent notes—even if brief or without an image when attachment is optional. Reject (false) if the parent name or notes are gibberish/keyboard mash ("asdf", "1234", "test spam", nonsense), prank/troll text, commercial ads, abusive/insulting content, or if an attached image/document is clearly junk (e.g., random meme, gaming screenshot, blank/black screen, unrelated selfie, or meaningless scribble) unrelated to school documents.',
+          criteria: {
+            true_description:
+              'A legitimate, good-faith parent/guardian submission relevant to the school requirement and worthy of homeroom teacher review.',
+            false_description:
+              'Junk/spam ("hồ sơ rác"), troll/prank, meaningless gibberish, abusive text, or clearly unrelated/blank/meme attachment meant to waste reviewers time.',
+          },
+        },
+        submission_verdict: {
+          type: 'choice',
+          instructions:
+            'Categorize whether this parent submission is a legitimate school document for the homeroom teacher or a junk/spam submission to auto-reject.',
+          criteria: {
+            valid_document:
+              'Legitimate parent document, certificate, leave excuse, or sincere note appropriate to forward to the homeroom teacher.',
+            junk_or_troll_text:
+              'Fake test spam, random keyboard mash, nonsensical parent name/notes, or commercial/troll spam.',
+            unrelated_or_junk_file:
+              'Attached image/PDF is clearly unrelated junk (meme, random photo, blank image, scribble, game screenshot) not matching a school submission.',
+            abusive_or_inappropriate:
+              'Contains profanity, insults, harassment, or unsafe/inappropriate material.',
+          },
+        },
+      },
+    });
+
+    if (evalRes.safetyBlocked) {
+      res.json({
+        success: true,
+        approved: false,
+        category: 'abusive_or_inappropriate',
+        confidence: 0.99,
+        isLegitimateProbability: 0.01,
+        model: DECISIONS_MODEL,
+        reason:
+          'Hồ sơ bị từ chối tự động do chứa nội dung hoặc hình ảnh không an toàn/không phù hợp.',
+      });
+      return;
+    }
+
+    const legitAns = evalRes.answers?.is_legitimate_submission as
+      | { type: 'noul'; noul: number; confidence: number }
+      | undefined;
+    const verdictAns = evalRes.answers?.submission_verdict as
+      | { type: 'choice'; choice: string; confidence: number; probabilities?: Record<string, number> }
+      | undefined;
+
+    const isLegitProb = typeof legitAns?.noul === 'number' ? legitAns.noul : 0;
+    const category = verdictAns?.choice || 'junk_or_troll_text';
+    const approved = isLegitProb >= 0.56 && category === 'valid_document';
+
+    const verdictReasonMap: Record<string, string> = {
+      valid_document: 'Hồ sơ hợp lệ, đã được chuyển tiếp lên GVCN xem xét.',
+      junk_or_troll_text:
+        'Nội dung tên phụ huynh hoặc lời nhắn có dấu hiệu spam, thử nghiệm vô nghĩa hoặc không phải thông tin hồ sơ nghiêm túc.',
+      unrelated_or_junk_file:
+        'Ảnh/tệp đính kèm không liên quan đến giấy tờ, minh chứng học sinh hoặc là ảnh trống/ảnh rác.',
+      abusive_or_inappropriate:
+        'Nội dung hoặc tệp đính kèm có từ ngữ thiếu chuẩn mực, xúc phạm hoặc không phù hợp môi trường giáo dục.',
+    };
+
+    const reason = approved
+      ? verdictReasonMap.valid_document
+      : verdictReasonMap[category] ||
+        'Gemini Decision 1 xác định đây là hồ sơ rác/không hợp lệ nên đã tự động từ chối.';
+
+    res.json({
+      success: true,
+      approved,
+      category,
+      confidence: verdictAns?.confidence ?? legitAns?.confidence ?? 0,
+      isLegitimateProbability: isLegitProb,
+      probabilities: verdictAns?.probabilities || undefined,
+      model: DECISIONS_MODEL,
+      reason,
+    });
+  } catch (err: any) {
+    console.error('Error in /api/moderation/parent-submission:', err);
+    const formatted = formatGemmaError(err, DECISIONS_MODEL);
+    res.status(formatted.statusCode).json({
+      success: false,
+      error: formatted.userMessage.replace(/Gemma/g, 'Gemini Decision 1'),
+      errorDetail: formatted.rawDetail,
+      model: DECISIONS_MODEL,
+    });
   }
 });
 

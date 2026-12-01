@@ -86,7 +86,9 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
   const [subFileUrl, setSubFileUrl] = useState<string>('');
   const [subFileName, setSubFileName] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
+  const [submittingStage, setSubmittingStage] = useState<'checking' | 'saving' | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [deskToast, setDeskToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // OCR Document Scanning States
   const [ocrScanning, setOcrScanning] = useState(false);
@@ -331,7 +333,7 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
     if (!file) return;
 
     if (file.size > 10 * 1024 * 1024) {
-      alert('Tệp quá lớn. Vui lòng chọn ảnh hoặc tài liệu dưới 10MB.');
+      setSubmitError('Tệp quá lớn. Vui lòng chọn ảnh hoặc tài liệu dưới 10MB.');
       return;
     }
 
@@ -380,7 +382,91 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
     }
 
     setSubmitting(true);
+    setSubmittingStage('checking');
     try {
+      // Kiểm duyệt hồ sơ rác bằng Gemini Decision 1 trước khi gửi lên GVCN
+      const modResp = await fetch('/api/moderation/parent-submission', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Telemetry-Id': getTelemetryClientId(),
+        },
+        body: JSON.stringify({
+          classId: targetStudent.classId || selectedClassId || '8A1',
+          requirementTitle: targetReq.title,
+          requirementDescription: targetReq.description,
+          isRequiredAttachment: Boolean(targetReq.isRequired),
+          studentName: targetStudent.name,
+          parentName: subParentName.trim(),
+          parentPhone: subParentPhone.trim(),
+          notes: subNotes.trim(),
+          fileName: subFileName || undefined,
+          fileType: subFileUrl ? (subFileUrl.startsWith('data:image') ? 'image' : 'pdf') : undefined,
+          fileDataUrl: subFileUrl || undefined,
+          ocrSummary: ocrResult?.reasonOrSummary || undefined,
+          ocrRawText: ocrResult?.rawText || undefined,
+          ocrDetectedStudentName: ocrResult?.studentName || undefined,
+        }),
+      });
+
+      const modRaw = await modResp.text().catch(() => '');
+      let modData: any = null;
+      if (modRaw.trim()) {
+        try {
+          modData = JSON.parse(modRaw);
+        } catch {
+          modData = null;
+        }
+      }
+
+      if (!modResp.ok || !modData?.success) {
+        throw new Error(
+          modData?.error ||
+            'Hệ thống kiểm duyệt Gemini Decision 1 đang tạm gián đoạn. Vui lòng thử lại sau giây lát.'
+        );
+      }
+
+      setSubmittingStage('saving');
+
+      const rejectionReason =
+        modData.reason ||
+        'Gemini Decision 1 xác định hồ sơ có dấu hiệu spam/hồ sơ rác hoặc nội dung không hợp lệ.';
+
+      if (modData.approved !== true) {
+        // Tự động từ chối hồ sơ rác và KHÔNG gửi thông báo lên GVCN
+        await addParentSubmission({
+          classId: targetStudent.classId || selectedClassId || '8A1',
+          requirementId: targetReq.id,
+          requirementTitle: targetReq.title,
+          studentId: targetStudent.id,
+          studentName: targetStudent.name,
+          group: targetStudent.group,
+          parentUsername: currentUser?.username || 'anonymous_parent',
+          parentName: subParentName.trim(),
+          parentPhone: subParentPhone.trim(),
+          notes: subNotes.trim(),
+          fileName: subFileName || undefined,
+          fileType: subFileUrl ? (subFileUrl.startsWith('data:image') ? 'image' : 'pdf') : undefined,
+          ocrSummary: ocrResult?.reasonOrSummary || undefined,
+          ocrRawText: ocrResult?.rawText || undefined,
+          ocrDetectedStudentName: ocrResult?.studentName || undefined,
+          status: 'rejected',
+          skipCadreNotification: true,
+          reviewedBy: 'gemini_decision_1',
+          reviewedByName: 'Gemini Decision 1 (Kiểm duyệt tự động)',
+          feedback: `[Tự động từ chối] ${rejectionReason}`,
+          aiModerationVerdict: 'auto_rejected',
+          aiModerationReason: rejectionReason,
+        });
+
+        setIsSubmitModalOpen(false);
+        setDeskToast({
+          type: 'error',
+          text: `Hồ sơ "${targetReq.title}" cho em ${targetStudent.name} đã bị Gemini Decision 1 TỰ ĐỘNG TỪ CHỐI và không gửi lên GVCN: ${rejectionReason}`,
+        });
+        return;
+      }
+
       await addParentSubmission({
         classId: targetStudent.classId || selectedClassId || '8A1',
         requirementId: targetReq.id,
@@ -398,15 +484,21 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
         ocrSummary: ocrResult?.reasonOrSummary || undefined,
         ocrRawText: ocrResult?.rawText || undefined,
         ocrDetectedStudentName: ocrResult?.studentName || undefined,
+        aiModerationVerdict: 'approved',
+        aiModerationReason: modData.reason || 'Hồ sơ hợp lệ.',
       });
 
       setIsSubmitModalOpen(false);
-      alert(`Đã nộp thành công "${targetReq.title}" cho em ${targetStudent.name}! GVCN và Admin sẽ sớm duyệt hồ sơ.`);
+      setDeskToast({
+        type: 'success',
+        text: `Hồ sơ "${targetReq.title}" cho em ${targetStudent.name} đã vượt qua kiểm duyệt Gemini Decision 1 và được chuyển tới GVCN/Admin xem xét!`,
+      });
     } catch (err: any) {
       console.error('Error submitting parent doc:', err);
       setSubmitError(err.message || 'Lỗi khi gửi hồ sơ. Vui lòng thử lại.');
     } finally {
       setSubmitting(false);
+      setSubmittingStage(null);
     }
   };
 
@@ -524,6 +616,32 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
 
   return (
     <div className="space-y-4">
+      {deskToast && (
+        <div
+          className={`p-3.5 rounded-2xl border flex items-start justify-between gap-3 text-xs font-semibold shadow-sm ${
+            deskToast.type === 'success'
+              ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+              : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+          }`}
+        >
+          <div className="flex items-start gap-2">
+            {deskToast.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            )}
+            <span>{deskToast.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDeskToast(null)}
+            className="text-slate-400 hover:text-slate-600 shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-purple-800 via-indigo-800 to-blue-800 text-white p-5 sm:p-6 rounded-3xl shadow-md relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -996,11 +1114,25 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
                           </div>
                         )}
 
-                        {/* Review feedback note if teacher reviewed */}
+                        {/* Review feedback note if teacher or Gemini Decision 1 reviewed */}
                         {sub.feedback && (
-                          <div className="text-xs bg-amber-50 dark:bg-amber-950/30 p-2.5 rounded-xl border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200">
-                            <span className="font-bold block text-[11px] text-amber-700 dark:text-amber-400 mb-0.5">
-                              Phản hồi từ Thầy/Cô ({sub.reviewedByName || 'GVCN'}):
+                          <div
+                            className={`text-xs p-2.5 rounded-xl border ${
+                              sub.reviewedBy === 'gemini_decision_1'
+                                ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+                                : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+                            }`}
+                          >
+                            <span
+                              className={`font-bold block text-[11px] mb-0.5 ${
+                                sub.reviewedBy === 'gemini_decision_1'
+                                  ? 'text-rose-700 dark:text-rose-400'
+                                  : 'text-amber-700 dark:text-amber-400'
+                              }`}
+                            >
+                              {sub.reviewedBy === 'gemini_decision_1'
+                                ? `Kiểm duyệt tự động (${sub.reviewedByName || 'Gemini Decision 1'}):`
+                                : `Phản hồi từ Thầy/Cô (${sub.reviewedByName || 'GVCN'}):`}
                             </span>
                             {sub.feedback}
                           </div>
@@ -1435,7 +1567,11 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
                   className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black transition shadow-md shadow-purple-600/20 cursor-pointer disabled:opacity-50"
                 >
                   <UploadCloud className="w-4 h-4" />
-                  {submitting ? 'Đang gửi hồ sơ...' : 'Nộp Hồ Sơ Ngay'}
+                  {submittingStage === 'checking'
+                    ? 'Gemini Decision đang kiểm duyệt hồ sơ...'
+                    : submitting
+                    ? 'Đang gửi hồ sơ...'
+                    : 'Nộp Hồ Sơ Ngay'}
                 </button>
               </div>
             </form>

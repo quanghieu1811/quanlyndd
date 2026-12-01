@@ -295,6 +295,8 @@ export interface ParentSubmission {
   ocrSummary?: string; // Tóm tắt nội dung trích xuất bằng AI OCR
   ocrRawText?: string; // Toàn bộ văn bản AI OCR quét được
   ocrDetectedStudentName?: string; // Tên học sinh AI nhận diện được trong đơn
+  aiModerationVerdict?: 'approved' | 'auto_rejected'; // Kết quả sàng lọc từ Gemini Decision 1
+  aiModerationReason?: string; // Lý do duyệt / từ chối tự động từ Gemini Decision 1
 }
 
 // ==========================================
