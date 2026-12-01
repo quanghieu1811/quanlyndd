@@ -290,10 +290,10 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
       return 'monthly_leaderboard';
     }
     if (activeTab === 'student_progress' && studentProgressSubMode === 'comparison') {
-      return isPhhs || shouldHideGlobal ? 'week' : 'comparison';
+      return shouldHideGlobal ? 'week' : 'comparison';
     }
     return 'week';
-  }, [activeTab, studentProgressSubMode, isPhhs, shouldHideGlobal]);
+  }, [activeTab, studentProgressSubMode, shouldHideGlobal]);
 
   const [weeklyScope, setWeeklyScope] = useState<'current_week' | 'all_weeks'>('current_week');
   const [selectedMonth, setSelectedMonth] = useState<number>(() =>
@@ -953,11 +953,28 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
 
   const pickerStudents = useMemo(() => {
     if (shouldHideGlobal) return [];
-    if (isPhhs) return myChild ? [myChild] : [];
+    if (pickerTarget === 'personal' && isPhhs) return myChild ? [myChild] : [];
+    const baseList =
+      !currentUser || isPhhs
+        ? matrixData.allRanked.map((item) => item.student)
+        : sortedStudentsList;
     const q = studentPickerQuery.trim().toLowerCase();
-    if (!q) return sortedStudentsList;
-    return sortedStudentsList.filter((s) => s.name.toLowerCase().includes(q));
-  }, [sortedStudentsList, studentPickerQuery, shouldHideGlobal, isPhhs, myChild]);
+    if (!q) return baseList;
+    if (!currentUser) return [];
+    if (isPhhs) {
+      return baseList.filter((s) => isMyChild(s) && s.name.toLowerCase().includes(q));
+    }
+    return baseList.filter((s) => s.name.toLowerCase().includes(q));
+  }, [
+    sortedStudentsList,
+    matrixData.allRanked,
+    studentPickerQuery,
+    shouldHideGlobal,
+    isPhhs,
+    myChild,
+    pickerTarget,
+    currentUser,
+  ]);
 
   const isPersonalHidden = Boolean(
     activePersonalStudent && (shouldHideGlobal || (isPhhs && !isMyChild(activePersonalStudent)))
@@ -965,6 +982,23 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
 
   const summaryA = useMemo(() => computeStudentSummary(activePersonalStudent), [activePersonalStudent, records, classBaseScore]);
   const summaryB = useMemo(() => computeStudentSummary(compareStudentB), [compareStudentB, records, classBaseScore]);
+
+  const maskCompareA = Boolean(
+    activePersonalStudent && (!currentUser || (isPhhs && !isMyChild(activePersonalStudent)))
+  );
+  const maskCompareB = Boolean(
+    compareStudentB && (!currentUser || (isPhhs && !isMyChild(compareStudentB)))
+  );
+  const compareALabel = activePersonalStudent
+    ? maskCompareA
+      ? `${MASK_STUDENT_NAME} A (Hạng #${personalStats?.classRank ?? 0} · Tổ ${activePersonalStudent.group})`
+      : activePersonalStudent.name
+    : '';
+  const compareBLabel = compareStudentB
+    ? maskCompareB
+      ? `${MASK_STUDENT_NAME} B (Hạng #${personalStats?.compareBRank ?? 0} · Tổ ${compareStudentB.group})`
+      : compareStudentB.name
+    : '';
 
   const moduleTitleMap: Partial<Record<AppTab, string>> = {
     dashboard: '3. Bảng điều khiển Admin',
@@ -1504,7 +1538,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       </div>
                     </button>
 
-                    {Boolean(currentUser) && !isPhhs && !shouldHideGlobal && (
+                    {!shouldHideGlobal && (
                       <button
                         type="button"
                         onClick={() => {
@@ -2007,7 +2041,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                 {/* Ranking Sub-mode Switcher */}
                 <div
                   className={`grid gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-2xl ${
-                    !currentUser || isPhhs || shouldHideGlobal ? 'grid-cols-3' : 'grid-cols-4'
+                    shouldHideGlobal ? 'grid-cols-3' : 'grid-cols-4'
                   }`}
                 >
                   <button
@@ -2046,7 +2080,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                   >
                     36 HS Tháng
                   </button>
-                  {Boolean(currentUser) && !isPhhs && !shouldHideGlobal && (
+                  {!shouldHideGlobal && (
                     <button
                       type="button"
                       onClick={() => {
@@ -2390,8 +2424,6 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
 
                 {/* MODE 3.4: HEAD-TO-HEAD COMPARISON */}
                 {rankingSubMode === 'comparison' &&
-                  Boolean(currentUser) &&
-                  !isPhhs &&
                   !shouldHideGlobal &&
                   activePersonalStudent &&
                   compareStudentB &&
@@ -2400,22 +2432,32 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                   summaryB && (
                     <div className="space-y-4">
                       <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
-                        <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                          So sánh đối đầu 2 học sinh
-                        </h2>
+                        <div className="flex items-center justify-between gap-2">
+                          <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                            So sánh đối đầu 2 học sinh
+                          </h2>
+                          {(!currentUser || isPhhs) && (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                              Ẩn danh tên HS khác
+                            </span>
+                          )}
+                        </div>
 
                         <div className="grid grid-cols-2 gap-2.5">
                           <button
                             type="button"
+                            disabled={isPhhs && Boolean(myChild)}
                             onClick={() => setPickerTarget('compareA')}
-                            className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-left cursor-pointer min-h-[60px]"
+                            className={`p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-left min-h-[60px] ${
+                              isPhhs && Boolean(myChild) ? 'cursor-default opacity-90' : 'cursor-pointer'
+                            }`}
                           >
                             <div className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 flex items-center justify-between">
                               <span>Học sinh A</span>
-                              <ChevronDown className="w-3.5 h-3.5" />
+                              {!(isPhhs && Boolean(myChild)) && <ChevronDown className="w-3.5 h-3.5" />}
                             </div>
                             <div className="text-sm font-bold text-slate-900 dark:text-white truncate mt-0.5">
-                              {activePersonalStudent.name}
+                              {compareALabel}
                             </div>
                           </button>
 
@@ -2429,7 +2471,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                               <ChevronDown className="w-3.5 h-3.5" />
                             </div>
                             <div className="text-sm font-bold text-slate-900 dark:text-white truncate mt-0.5">
-                              {compareStudentB.name}
+                              {compareBLabel}
                             </div>
                           </button>
                         </div>
@@ -2494,7 +2536,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                               <Line
                                 type="monotone"
                                 dataKey="diemBan"
-                                name={activePersonalStudent.name}
+                                name={compareALabel}
                                 stroke="#2563eb"
                                 strokeWidth={2.5}
                                 dot={{ r: 3 }}
@@ -2503,7 +2545,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                               <Line
                                 type="monotone"
                                 dataKey="diemB"
-                                name={compareStudentB.name}
+                                name={compareBLabel}
                                 stroke="#9333ea"
                                 strokeWidth={2.5}
                                 dot={{ r: 3 }}
@@ -3313,7 +3355,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
       {/* =================================================================== */}
       {/* BOTTOM SHEET 3: STUDENT PICKER (PERSONAL / COMPARISON A / B)        */}
       {/* =================================================================== */}
-      {pickerTarget && !isPhhs && !shouldHideGlobal && (
+      {pickerTarget && !shouldHideGlobal && (pickerTarget !== 'personal' || (Boolean(currentUser) && !isPhhs)) && (
         <div
           className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end justify-center"
           onClick={() => setPickerTarget(null)}
@@ -3346,8 +3388,9 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                   type="text"
                   value={studentPickerQuery}
                   onChange={(e) => setStudentPickerQuery(e.target.value)}
-                  placeholder="Nhập tên học sinh..."
-                  className="w-full min-h-[44px] rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 pl-9 pr-3 text-sm outline-none"
+                  disabled={!currentUser}
+                  placeholder={!currentUser ? 'Tìm kiếm ẩn danh ở Chế độ Khách...' : 'Nhập tên học sinh...'}
+                  className="w-full min-h-[44px] rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 pl-9 pr-3 text-sm outline-none disabled:opacity-60"
                 />
               </div>
             </div>
@@ -3358,6 +3401,9 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                   pickerTarget === 'compareB'
                     ? stu.id === compareStudentB?.id
                     : stu.id === activePersonalStudent?.id;
+                const isChildRow = Boolean(currentUser) && isMyChild(stu);
+                const maskRow = !currentUser || (isPhhs && !isChildRow);
+                const stuRank = matrixData.allRanked.find((x) => x.student.id === stu.id)?.classRank ?? 0;
                 return (
                   <button
                     key={stu.id}
@@ -3367,7 +3413,9 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                         setCompareStudentId(stu.id);
                       } else {
                         setSelectedStudentId(stu.id);
-                        onSelectStudentForProgress(stu.id);
+                        if (pickerTarget === 'personal') {
+                          onSelectStudentForProgress(stu.id);
+                        }
                       }
                       setPickerTarget(null);
                     }}
@@ -3376,9 +3424,13 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     }`}
                   >
                     <div>
-                      <div className="text-sm font-bold">{stu.name}</div>
+                      <div className="text-sm font-bold">
+                        {maskRow ? MASK_STUDENT_NAME : isChildRow ? `★ ${stu.name} (Con của bạn)` : stu.name}
+                      </div>
                       <div className="text-xs text-slate-500 dark:text-slate-400">
-                        Tổ {stu.group} · STT #{getStudentCanonicalSTT(stu)}
+                        {maskRow
+                          ? `Hạng #${stuRank} · Tổ ${stu.group}`
+                          : `Tổ ${stu.group} · STT #${getStudentCanonicalSTT(stu)}`}
                       </div>
                     </div>
                     {selected && <CheckCircle2 className="w-5 h-5 text-blue-600 shrink-0" />}

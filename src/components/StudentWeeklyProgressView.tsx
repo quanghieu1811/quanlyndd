@@ -118,11 +118,11 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
   // Mode: 'matrix' (Default) | 'monthly_leaderboard' | 'detail' | 'comparison'
   const [viewMode, setViewMode] = useState<'matrix' | 'monthly_leaderboard' | 'detail' | 'comparison'>(() => {
     if (initialViewMode) {
-      if (!currentUser && (initialViewMode === 'detail' || initialViewMode === 'comparison')) {
+      if (!currentUser && initialViewMode === 'detail') {
         return 'matrix';
       }
-      if ((isPhhs || shouldHideScores) && initialViewMode === 'comparison') {
-        return isPhhs ? 'detail' : 'matrix';
+      if (shouldHideScores && initialViewMode === 'comparison') {
+        return 'matrix';
       }
       return initialViewMode;
     }
@@ -132,15 +132,15 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
   // Sync with initialViewMode when user clicks from Navbar sub-options
   React.useEffect(() => {
     if (initialViewMode) {
-      if (!currentUser && (initialViewMode === 'detail' || initialViewMode === 'comparison')) {
+      if (!currentUser && initialViewMode === 'detail') {
         setViewMode('matrix');
-      } else if ((isPhhs || shouldHideScores) && initialViewMode === 'comparison') {
-        setViewMode(isPhhs ? 'detail' : 'matrix');
+      } else if (shouldHideScores && initialViewMode === 'comparison') {
+        setViewMode('matrix');
       } else {
         setViewMode(initialViewMode);
       }
     }
-  }, [initialViewMode, isPhhs, shouldHideScores, currentUser]);
+  }, [initialViewMode, shouldHideScores, currentUser]);
 
   // Selected student ID for detail view
   const [selectedStudentId, setSelectedStudentId] = useState<string>(() => {
@@ -509,19 +509,19 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
     return weeksData;
   }, [compareStudent, maxActiveWeek, classCrossWeekStats, hiddenWeeksSet]);
 
-  // Combined Chart Data for Comparison
+  // Combined Chart Data for Comparison (stable keys prevent label collisions when anonymized)
   const comparisonChartData = useMemo(() => {
     return studentWeeklyData.map((wData, index) => {
       const cData = compareStudentWeeklyData[index];
       return {
         weekName: wData.weekName,
         week: wData.week,
-        [currentStudent.name]: wData.isHidden ? null : wData.net,
-        [compareStudent.name]: wData.isHidden ? null : (cData ? cData.net : null),
+        studentA: wData.isHidden ? null : wData.net,
+        studentB: wData.isHidden ? null : (cData ? cData.net : null),
         'TB Lớp': wData.isHidden ? null : wData.classAverage,
       };
     });
-  }, [studentWeeklyData, compareStudentWeeklyData, currentStudent, compareStudent]);
+  }, [studentWeeklyData, compareStudentWeeklyData]);
 
   // Key KPI summary for selected student
   const studentProfileKPI = useMemo(() => {
@@ -787,7 +787,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
             </button>
           )}
 
-          {!isPhhs && !shouldHideScores && (
+          {!shouldHideScores && (
             <button
               onClick={() => setViewMode('comparison')}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
@@ -2222,108 +2222,155 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
       {/* ========================================================================= */}
       {/* SO SÁNH 2 HỌC SINH (COMPARISON MODE)                                      */}
       {/* ========================================================================= */}
-      {viewMode === 'comparison' && currentStudent && compareStudent && (
-        <div className="space-y-6 animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <button
-              onClick={() => setViewMode('matrix')}
-              className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs transition cursor-pointer active:scale-95 self-start"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>← Quay lại Bảng Ma Trận 36 học sinh</span>
-            </button>
+      {viewMode === 'comparison' && !shouldHideScores && currentStudent && compareStudent && (() => {
+        const maskCompareA = !currentUser || (isPhhs && !isMyChild(currentStudent));
+        const maskCompareB = !currentUser || (isPhhs && !isMyChild(compareStudent));
+        const rankCompareA =
+          cumulativeLeaderboard.find((x) => x.student.id === currentStudent.id)?.classRank ?? 0;
+        const rankCompareB =
+          cumulativeLeaderboard.find((x) => x.student.id === compareStudent.id)?.classRank ?? 0;
+        const compareALabel = maskCompareA
+          ? `${MASK_STUDENT_NAME} 1 (Hạng #${rankCompareA} • Tổ ${currentStudent.group})`
+          : currentStudent.name;
+        const compareBLabel = maskCompareB
+          ? `${MASK_STUDENT_NAME} 2 (Hạng #${rankCompareB} • Tổ ${compareStudent.group})`
+          : compareStudent.name;
+        const isAnonymizedList = !currentUser || isPhhs;
+        const selectorItems = isAnonymizedList
+          ? cumulativeLeaderboard.map((entry) => {
+              const isMine = Boolean(currentUser) && isMyChild(entry.student);
+              return {
+                id: entry.student.id,
+                label: isMine
+                  ? `★ ${entry.student.name} (Con của bạn • Hạng #${entry.classRank} • Tổ ${entry.student.group})`
+                  : `Hạng #${entry.classRank} • Tổ ${entry.student.group} • ${MASK_STUDENT_NAME}`,
+              };
+            })
+          : sortedStudentsList.map((s) => ({
+              id: s.id,
+              label: `STT #${s.stt || ''} • Tổ ${s.group} • ${s.name}`,
+            }));
 
-            <button
-              onClick={() => setViewMode('detail')}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 text-blue-700 font-bold text-xs hover:bg-blue-100 transition cursor-pointer"
-            >
-              <User className="w-3.5 h-3.5" />
-              <span>Xem chi tiết {currentStudent.name}</span>
-            </button>
-          </div>
+        return (
+          <div className="space-y-6 animate-in fade-in duration-150">
+            <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <button
+                onClick={() => setViewMode('matrix')}
+                className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs transition cursor-pointer active:scale-95 self-start"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>← Quay lại Bảng Ma Trận 36 học sinh</span>
+              </button>
 
-          <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs">
-            <h2 className="text-lg font-black text-slate-800 mb-4 flex items-center gap-2">
-              <Scale className="w-5 h-5 text-indigo-600" />
-              So Sánh Điểm Thi Đua Đối Đầu Qua Các Tuần
-            </h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200">
-                <label className="text-xs font-bold text-blue-900 block mb-1">Học sinh 1:</label>
-                <select
-                  value={selectedStudentId}
-                  onChange={(e) => setSelectedStudentId(e.target.value)}
-                  className="w-full rounded-xl border border-blue-300 bg-white text-slate-900 font-bold text-xs py-2 px-3 outline-none"
+              {Boolean(currentUser) && !maskCompareA && (
+                <button
+                  onClick={() => setViewMode('detail')}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 text-blue-700 font-bold text-xs hover:bg-blue-100 transition cursor-pointer"
                 >
-                  {sortedStudentsList.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      STT #{s.stt || ''} • Tổ {s.group} • {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-200">
-                <label className="text-xs font-bold text-indigo-900 block mb-1">Học sinh 2:</label>
-                <select
-                  value={compareStudentId}
-                  onChange={(e) => setCompareStudentId(e.target.value)}
-                  className="w-full rounded-xl border border-indigo-300 bg-white text-slate-900 font-bold text-xs py-2 px-3 outline-none"
-                >
-                  {sortedStudentsList.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      STT #{s.stt || ''} • Tổ {s.group} • {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  <User className="w-3.5 h-3.5" />
+                  <span>Xem chi tiết {currentStudent.name}</span>
+                </button>
+              )}
             </div>
 
-            {/* Comparison Chart */}
-            <div className="h-72 w-full pt-6">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={comparisonChartData} margin={{ top: 10, right: 20, left: -10, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#f1f5f9'} />
-                  <XAxis dataKey="weekName" tick={{ fontSize: 11 }} stroke="#94a3b8" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: isDark ? '#0f172a' : '#ffffff',
-                      borderRadius: '16px',
-                      fontSize: '12px',
-                    }}
-                    formatter={(val: any, name: any) => [`${val > 0 ? `+${val}` : val} điểm`, name]}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-                  <Line
-                    type="monotone"
-                    dataKey={currentStudent.name}
-                    stroke="#2563eb"
-                    strokeWidth={3}
-                    dot={{ r: 4 }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey={compareStudent.name}
-                    stroke="#8b5cf6"
-                    strokeWidth={3}
-                    dot={{ r: 4 }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="TB Lớp"
-                    stroke="#f59e0b"
-                    strokeDasharray="4 4"
-                    strokeWidth={2}
-                    dot={{ r: 2 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <h2 className="text-lg font-black text-slate-800 flex items-center gap-2">
+                  <Scale className="w-5 h-5 text-indigo-600" />
+                  So Sánh Điểm Thi Đua Đối Đầu Qua Các Tuần
+                </h2>
+                {isAnonymizedList && (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-xl self-start sm:self-auto">
+                    <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>
+                      {!currentUser
+                        ? 'Chế độ Khách: ẩn danh tên, giữ nguyên điểm & thứ hạng'
+                        : 'Chế độ PHHS: chỉ hiện tên con bạn, ẩn danh bạn khác'}
+                    </span>
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200">
+                  <label className="text-xs font-bold text-blue-900 block mb-1">Học sinh 1:</label>
+                  <select
+                    value={selectedStudentId}
+                    onChange={(e) => setSelectedStudentId(e.target.value)}
+                    disabled={isPhhs && Boolean(myChild)}
+                    className="w-full rounded-xl border border-blue-300 bg-white text-slate-900 font-bold text-xs py-2 px-3 outline-none disabled:opacity-75"
+                  >
+                    {selectorItems.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-200">
+                  <label className="text-xs font-bold text-indigo-900 block mb-1">Học sinh 2:</label>
+                  <select
+                    value={compareStudentId}
+                    onChange={(e) => setCompareStudentId(e.target.value)}
+                    className="w-full rounded-xl border border-indigo-300 bg-white text-slate-900 font-bold text-xs py-2 px-3 outline-none"
+                  >
+                    {selectorItems.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Comparison Chart */}
+              <div className="h-72 w-full pt-6">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={comparisonChartData} margin={{ top: 10, right: 20, left: -10, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#f1f5f9'} />
+                    <XAxis dataKey="weekName" tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                    <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                        borderRadius: '16px',
+                        fontSize: '12px',
+                      }}
+                      formatter={(val: any, name: any) => [`${val > 0 ? `+${val}` : val} điểm`, name]}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
+                    <Line
+                      type="monotone"
+                      dataKey="studentA"
+                      name={compareALabel}
+                      stroke="#2563eb"
+                      strokeWidth={3}
+                      dot={{ r: 4 }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="studentB"
+                      name={compareBLabel}
+                      stroke="#8b5cf6"
+                      strokeWidth={3}
+                      dot={{ r: 4 }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="TB Lớp"
+                      stroke="#f59e0b"
+                      strokeDasharray="4 4"
+                      strokeWidth={2}
+                      dot={{ r: 2 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 };
