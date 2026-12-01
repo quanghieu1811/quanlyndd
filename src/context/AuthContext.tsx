@@ -11,7 +11,7 @@ import {
   saveGoogleAccountLinks,
   deleteGoogleAccountLinks,
 } from '../services/db.ts';
-import { setInMemoryBearerToken, getInMemoryBearerToken } from '../utils/sessionTokenStore.ts';
+import { setInMemoryBearerToken } from '../utils/sessionTokenStore.ts';
 
 export interface PendingGoogleUser {
   uid: string;
@@ -30,9 +30,6 @@ interface AuthContextType {
   login: (
     username: string,
     password: string
-  ) => Promise<{ success: boolean; needsAdminSetup?: boolean; message?: string }>;
-  claimAdminPassword: (
-    newPassword: string
   ) => Promise<{ success: boolean; message?: string }>;
   loginWithGoogle: () => Promise<{
     success: boolean;
@@ -203,7 +200,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (
     username: string,
     pass: string
-  ): Promise<{ success: boolean; needsAdminSetup?: boolean; message?: string }> => {
+  ): Promise<{ success: boolean; message?: string }> => {
     const rawInput = username.trim();
     const rawPass = pass.trim();
     if (!rawInput || !rawPass) {
@@ -222,7 +219,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!resp.ok || !data?.success || !data?.token || !data?.user) {
         return {
           success: false,
-          needsAdminSetup: Boolean(data?.needsAdminSetup),
           message: data?.message || 'Tên đăng nhập hoặc mật khẩu không chính xác.',
         };
       }
@@ -235,40 +231,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err) {
       console.error('Login request failed:', err);
       return { success: false, message: 'Không thể kết nối máy chủ xác thực. Vui lòng thử lại.' };
-    }
-  };
-
-  const claimAdminPassword = async (
-    newPassword: string
-  ): Promise<{ success: boolean; message?: string }> => {
-    const cleanPass = newPassword.trim();
-    if (cleanPass.length < 6) {
-      return { success: false, message: 'Mật khẩu Admin mới phải có ít nhất 6 ký tự.' };
-    }
-    if (cleanPass === '12345678') {
-      return { success: false, message: 'Không được sử dụng mật khẩu mặc định 12345678.' };
-    }
-
-    try {
-      const resp = await fetch('/api/auth/claim-admin-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ newPassword: cleanPass }),
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok || !data?.success || !data?.token || !data?.user) {
-        return {
-          success: false,
-          message: data?.message || 'Không thể thiết lập mật khẩu Admin.',
-        };
-      }
-      setInMemoryBearerToken(data.token);
-      setPendingGoogleUser(null);
-      setLinkedGoogleEmail(null);
-      setCurrentUser(mapServerUser(data.user));
-      return { success: true, message: data.message };
-    } catch {
-      return { success: false, message: 'Lỗi kết nối máy chủ khi thiết lập mật khẩu Admin.' };
     }
   };
 
@@ -422,7 +384,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const changePassword = async (
-    oldPass: string,
+    _oldPass: string,
     newPass: string
   ): Promise<{ success: boolean; message?: string }> => {
     if (!currentUser) return { success: false, message: 'Chưa đăng nhập.' };
@@ -431,48 +393,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false, message: 'Mật khẩu mới phải có ít nhất 6 ký tự.' };
     }
 
-    if (currentUser.role === 'admin') {
-      const token = getInMemoryBearerToken();
-      if (!token) {
-        return {
-          success: false,
-          message: 'Phiên đăng nhập Admin chưa có mã xác thực máy chủ. Vui lòng đăng nhập lại.',
-        };
-      }
-      try {
-        const resp = await fetch('/api/auth/change-admin-password', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ oldPassword: oldPass, newPassword: newPass.trim() }),
-        });
-        const data = await resp.json().catch(() => ({}));
-        if (resp.ok && data?.success) {
-          if (data.token) {
-            setInMemoryBearerToken(data.token);
-          }
-          return {
-            success: true,
-            message: data.message || 'Đổi mật khẩu Admin thành công trên máy chủ!',
-          };
-        }
-        return {
-          success: false,
-          message: data?.message || 'Không thể đổi mật khẩu Admin.',
-        };
-      } catch {
-        return { success: false, message: 'Lỗi kết nối máy chủ khi đổi mật khẩu Admin.' };
-      }
-    }
-
-    // Non-admin password writes require verified Firebase Admin (blocked for unauthenticated/non-admin in Firestore rules)
+    // Password writes require verified Firebase Admin (blocked for unauthenticated/non-admin in Firestore rules)
     if (!isFirebaseAdminSignedIn()) {
       return {
         success: false,
         message:
-          'Để bảo mật chống ghi đè trái phép, việc đổi hoặc cấp lại mật khẩu tài khoản lớp do Quản trị viên (đã xác thực Google Admin) thực hiện.',
+          'Để bảo mật chống ghi đè trái phép, việc đổi hoặc cấp lại mật khẩu do Quản trị viên (đã xác thực Google Admin) thực hiện.',
       };
     }
 
@@ -493,10 +419,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         message: 'Vui lòng đăng nhập Admin bằng Google để thực hiện cấp lại mật khẩu trên Firestore.',
       };
     }
-    if (!targetUsername.trim() || targetUsername.trim().toLowerCase() === 'admin') {
+    if (!targetUsername.trim()) {
       return {
         success: false,
-        message: 'Mật khẩu tài khoản Admin được quản lý qua máy chủ, không ghi vào Firestore.',
+        message: 'Vui lòng chọn hoặc nhập tên tài khoản cần cập nhật mật khẩu.',
       };
     }
     if (!newPass || newPass.trim().length < 6) {
@@ -559,7 +485,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         pendingGoogleUser,
         linkedGoogleEmail,
         login,
-        claimAdminPassword,
         loginWithGoogle,
         loginWithGoogleAdmin: loginWithGoogle,
         linkGoogleToAccount,

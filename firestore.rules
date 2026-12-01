@@ -35,10 +35,6 @@ service cloud.firestore {
       );
     }
 
-    function isAdminUsername(username) {
-      return username.matches('^[aA][dD][mM][iI][nN]$');
-    }
-
     function isValidAccountCredential(data) {
       return data.keys().hasAll(['username', 'hash', 'salt'])
         && data.keys().hasOnly(['username', 'hash', 'salt', 'iterations', 'updatedAt'])
@@ -103,13 +99,11 @@ service cloud.firestore {
     }
 
     // 1. Account Credentials Collection (PBKDF2 Password Hashes & Salts)
-    // Strictest security:
     // - Listing/scraping is strictly FORBIDDEN.
     // - Unauthenticated or non-admin clients CANNOT create, update, or delete ANY credential document.
-    // - Admin credential document CANNOT even be read by non-admin callers.
     match /account_credentials/{username} {
       allow list: if false;
-      allow get: if isFirebaseAdmin() || (isValidId(username) && !isAdminUsername(username));
+      allow get: if isFirebaseAdmin() || isValidId(username);
       allow create, update: if isFirebaseAdmin()
         && isValidId(username)
         && isValidAccountCredential(incoming())

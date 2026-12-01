@@ -19,8 +19,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
 
   if (!isOpen || !currentUser) return null;
 
-  const isAdminUser = currentUser.role === 'admin';
-  const nonAdminAccounts = accounts.filter((a) => a.role !== 'admin');
+  const allAccounts = accounts;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,14 +121,14 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
           </div>
         )}
 
-        {!isAdminUser && !isFirebaseAdmin ? (
+        {!isFirebaseAdmin ? (
           <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 text-xs text-amber-900 dark:text-amber-200 space-y-2">
             <div className="flex items-center gap-2 font-bold">
               <Shield className="w-4 h-4 text-amber-600 shrink-0" />
               <span>Bảo vệ chống ghi đè mật khẩu trái phép</span>
             </div>
             <p className="leading-relaxed">
-              Hệ thống đã khóa quyền tự ghi đè dữ liệu xác thực từ trình duyệt để bảo vệ toàn bộ tài khoản. Nếu bạn cần đổi hoặc cấp lại mật khẩu, vui lòng liên hệ Quản trị viên (Admin đã xác thực Google) để cập nhật an toàn.
+              Hệ thống đã khóa quyền tự ghi đè dữ liệu xác thực từ trình duyệt để bảo vệ toàn bộ tài khoản. Nếu bạn cần đổi hoặc cấp lại mật khẩu, vui lòng đăng nhập bằng Google Quản trị viên (Admin) hoặc liên hệ Quản trị viên để cập nhật an toàn.
             </p>
             <div className="pt-2">
               <button
@@ -143,102 +142,84 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
           </div>
         ) : (
           <>
-            {isAdminUser && (
-              <form onSubmit={handleSubmit} className="space-y-3.5">
+            <form onSubmit={handleSubmit} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Mật khẩu mới
+                </label>
+                <input
+                  id="change-new-password"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Ít nhất 6 ký tự"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Xác nhận mật khẩu mới
+                </label>
+                <input
+                  id="change-confirm-password"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Nhập lại mật khẩu mới"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                  required
+                />
+              </div>
+
+              <div className="pt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 py-2.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  id="btn-confirm-change-password"
+                  type="submit"
+                  disabled={loading}
+                  className="flex-1 rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white shadow hover:bg-blue-700 transition disabled:opacity-50 cursor-pointer"
+                >
+                  {loading ? 'Đang lưu...' : 'Lưu mật khẩu mới'}
+                </button>
+              </div>
+            </form>
+
+            <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2 mb-3">
+                <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                  Cấp lại mật khẩu cho Tài khoản Hệ thống / Lớp / PHHS
+                </h4>
+              </div>
+              <form onSubmit={handleResetTargetAccount} className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Mật khẩu hiện tại {isFirebaseAdmin ? '(nếu đã đặt)' : ''}
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    Chọn hoặc nhập tên tài khoản
                   </label>
                   <input
-                    id="change-old-password"
-                    type="password"
-                    value={oldPassword}
-                    onChange={(e) => setOldPassword(e.target.value)}
-                    placeholder="Nhập mật khẩu hiện tại"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
-                    required={!isFirebaseAdmin}
+                    type="text"
+                    list="system-accounts-list"
+                    value={targetUsername}
+                    onChange={(e) => setTargetUsername(e.target.value)}
+                    placeholder="Ví dụ: admin, gvcn, loptruong, to1..."
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none"
                   />
+                  <datalist id="system-accounts-list">
+                    {allAccounts.map((acc) => (
+                      <option key={acc.username} value={acc.username}>
+                        {acc.displayName}
+                      </option>
+                    ))}
+                  </datalist>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Mật khẩu Admin mới
-                  </label>
-                  <input
-                    id="change-new-password"
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Ít nhất 6 ký tự"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Xác nhận mật khẩu mới
-                  </label>
-                  <input
-                    id="change-confirm-password"
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Nhập lại mật khẩu mới"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
-                    required
-                  />
-                </div>
-
-                <div className="pt-2 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 py-2.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
-                  >
-                    Hủy bỏ
-                  </button>
-                  <button
-                    id="btn-confirm-change-password"
-                    type="submit"
-                    disabled={loading}
-                    className="flex-1 rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white shadow hover:bg-blue-700 transition disabled:opacity-50 cursor-pointer"
-                  >
-                    {loading ? 'Đang lưu...' : 'Lưu mật khẩu Admin'}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {isFirebaseAdmin && (
-              <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800">
-                <div className="flex items-center gap-2 mb-3">
-                  <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                    Cấp lại mật khẩu cho Tài khoản Lớp / PHHS
-                  </h4>
-                </div>
-                <form onSubmit={handleResetTargetAccount} className="space-y-3">
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-                      Chọn hoặc nhập tên tài khoản
-                    </label>
-                    <input
-                      type="text"
-                      list="non-admin-accounts-list"
-                      value={targetUsername}
-                      onChange={(e) => setTargetUsername(e.target.value)}
-                      placeholder="Ví dụ: gvcn, loptruong, to1..."
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none"
-                    />
-                    <datalist id="non-admin-accounts-list">
-                      {nonAdminAccounts.map((acc) => (
-                        <option key={acc.username} value={acc.username}>
-                          {acc.displayName}
-                        </option>
-                      ))}
-                    </datalist>
-                  </div>
                   <div>
                     <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                       Mật khẩu mới cho tài khoản
@@ -258,9 +239,8 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
                   >
                     {loading ? 'Đang cập nhật...' : 'Cập nhật mật khẩu tài khoản này'}
                   </button>
-                </form>
-              </div>
-            )}
+              </form>
+            </div>
           </>
         )}
       </div>

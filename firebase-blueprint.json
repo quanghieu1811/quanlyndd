@@ -19,7 +19,7 @@
     },
     "AccountCredential": {
       "title": "AccountCredential",
-      "description": "Kho lưu trữ thông tin băm mật khẩu bảo mật (chỉ Admin xác thực Google mới có quyền ghi; tuyệt đối cấm đọc/ghi công khai tài khoản admin)",
+      "description": "Kho lưu trữ thông tin băm mật khẩu bảo mật (chỉ Admin xác thực Google mới có quyền ghi, cấm truy vấn danh sách)",
       "type": "object",
       "properties": {
         "username": { "type": "string", "maxLength": 128 },

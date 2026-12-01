@@ -566,7 +566,7 @@ export async function verifyAccountCredentials(
 }
 
 /**
- * Updates non-admin password in Firestore ONLY when signed in as verified Firebase Admin.
+ * Updates account password in Firestore ONLY when signed in as verified Firebase Admin.
  * Unauthenticated clients and non-admin callers are strictly rejected by Firestore Security Rules.
  */
 export async function updateAccountPassword(username: string, newPassword: string): Promise<boolean> {

@@ -50,7 +50,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     accounts,
     pendingGoogleUser,
     login,
-    claimAdminPassword,
     loginWithGoogle,
     linkGoogleToAccount,
     cancelGoogleLinking,
@@ -58,10 +57,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [adminNeedsSetup, setAdminNeedsSetup] = useState(false);
-  const [showAdminSetupForm, setShowAdminSetupForm] = useState(false);
-  const [setupAdminPassword, setSetupAdminPassword] = useState('');
-  const [setupAdminConfirm, setSetupAdminConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -81,20 +76,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       setError(null);
       setUnauthorizedDomain(null);
       setCopiedDomain(false);
-      setShowAdminSetupForm(false);
-      setSetupAdminPassword('');
-      setSetupAdminConfirm('');
       if (selectedClassId) {
         setClassFilter(selectedClassId);
       }
-      fetch('/api/auth/admin-setup-status')
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (data && typeof data.needsBootstrap === 'boolean') {
-            setAdminNeedsSetup(data.needsBootstrap);
-          }
-        })
-        .catch(() => {});
     }
   }, [isOpen, selectedClassId]);
 
@@ -192,46 +176,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     try {
       const res = await login(username.trim(), password);
       if (!res.success) {
-        if (res.needsAdminSetup) {
-          setAdminNeedsSetup(true);
-          setShowAdminSetupForm(true);
-        }
         setError(res.message || 'Đăng nhập thất bại.');
       } else {
-        if (onClose) onClose();
-      }
-    } catch (err: any) {
-      setError(err.message || 'Đã có lỗi xảy ra.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleClaimAdminPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-
-    if (setupAdminPassword.trim().length < 6) {
-      setError('Mật khẩu Admin mới phải có ít nhất 6 ký tự.');
-      return;
-    }
-    if (setupAdminPassword.trim() === '12345678') {
-      setError('Không được sử dụng mật khẩu mặc định 12345678 cho Admin.');
-      return;
-    }
-    if (setupAdminPassword !== setupAdminConfirm) {
-      setError('Mật khẩu xác nhận không khớp.');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const res = await claimAdminPassword(setupAdminPassword);
-      if (!res.success) {
-        setError(res.message || 'Không thể thiết lập mật khẩu Admin.');
-      } else {
-        setAdminNeedsSetup(false);
-        setShowAdminSetupForm(false);
         if (onClose) onClose();
       }
     } catch (err: any) {
@@ -554,73 +500,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               </button>
             </div>
           </form>
-        ) : showAdminSetupForm ? (
-          <form onSubmit={handleClaimAdminPassword} className="space-y-3.5">
-            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3 text-xs text-amber-900 dark:text-amber-200">
-              <span className="font-bold block">Thiết lập mật khẩu Admin lần đầu</span>
-              <p className="text-[11px] mt-0.5 leading-relaxed">
-                Hệ thống không sử dụng mật khẩu mặc định. Hãy đặt mật khẩu riêng cho tài khoản <b>admin</b> hoặc dùng nút đăng nhập bằng Google bên dưới.
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Mật khẩu Admin mới
-              </label>
-              <div className="relative">
-                <KeyRound className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
-                <input
-                  id="setup-admin-password-input"
-                  type="password"
-                  value={setupAdminPassword}
-                  onChange={(e) => setSetupAdminPassword(e.target.value)}
-                  placeholder="Ít nhất 6 ký tự (khác 12345678)"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2.5 pl-9 pr-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
-                  required
-                  autoFocus
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Xác nhận mật khẩu Admin
-              </label>
-              <div className="relative">
-                <KeyRound className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
-                <input
-                  id="setup-admin-confirm-input"
-                  type="password"
-                  value={setupAdminConfirm}
-                  onChange={(e) => setSetupAdminConfirm(e.target.value)}
-                  placeholder="Nhập lại mật khẩu Admin"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2.5 pl-9 pr-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAdminSetupForm(false);
-                  setError(null);
-                }}
-                className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
-              >
-                Quay lại
-              </button>
-              <button
-                id="btn-submit-claim-admin"
-                type="submit"
-                disabled={loading}
-                className="flex-1 rounded-xl py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-600/20 transition disabled:opacity-50 cursor-pointer"
-              >
-                {loading ? 'Đang lưu...' : 'Tạo mật khẩu & Đăng nhập'}
-              </button>
-            </div>
-          </form>
         ) : (
           <>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -642,22 +521,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   />
                 </div>
               </div>
-
-              {adminNeedsSetup && username.trim().toLowerCase() === 'admin' && (
-                <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-2.5 text-[11px] text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
-                  <span>Tài khoản Admin chưa có mật khẩu (đã bỏ pass mặc định).</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setError(null);
-                      setShowAdminSetupForm(true);
-                    }}
-                    className="shrink-0 font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                  >
-                    Thiết lập ngay
-                  </button>
-                </div>
-              )}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">

@@ -15,18 +15,6 @@ const SESSION_SECRET = process.env.SESSION_SECRET?.trim() || crypto.randomBytes(
 const GOOGLE_LINK_SECRET = process.env.GOOGLE_LINK_SECRET?.trim() || SESSION_SECRET;
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
-interface ServerAdminCred {
-  hash: string;
-  salt: string;
-}
-
-// One-time in-memory claimed admin password hash when process.env.ADMIN_PASSWORD is unset
-let claimedAdminCred: ServerAdminCred | null = null;
-
-function getConfiguredAdminPassword(): string {
-  return process.env.ADMIN_PASSWORD?.trim() || '';
-}
-
 function loadFirebaseConfigForServer() {
   let fileCfg: Record<string, any> = {};
   try {
@@ -70,86 +58,10 @@ function timingSafeStringEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(hashA, hashB);
 }
 
-function hashScryptPassword(password: string, salt: string): string {
-  return crypto.scryptSync(password, salt, 64).toString('hex');
-}
-
 function verifyPbkdf2Sha256(password: string, storedHash: string, salt: string, iterations = 100000): boolean {
   if (!password || !storedHash || !salt) return false;
   const derived = crypto.pbkdf2Sync(password, salt, iterations, 32, 'sha256').toString('hex');
   return timingSafeStringEqual(derived, storedHash);
-}
-
-async function hasFirestoreAdminCredential(): Promise<boolean> {
-  try {
-    const serverDb = getServerFirestoreDb();
-    const credSnap = await getDoc(doc(serverDb, 'account_credentials', 'admin'));
-    if (!credSnap.exists()) return false;
-    const cred = credSnap.data();
-    return Boolean(cred?.hash && cred?.salt);
-  } catch {
-    return false;
-  }
-}
-
-async function getAdminSetupStatus(): Promise<{
-  envConfigured: boolean;
-  needsBootstrap: boolean;
-}> {
-  const envPass = getConfiguredAdminPassword();
-  if (envPass) {
-    return { envConfigured: true, needsBootstrap: false };
-  }
-  if (claimedAdminCred) {
-    return { envConfigured: false, needsBootstrap: false };
-  }
-  const hasFsCred = await hasFirestoreAdminCredential();
-  return {
-    envConfigured: false,
-    needsBootstrap: !hasFsCred,
-  };
-}
-
-async function verifyAdminPassword(rawPassword: string): Promise<boolean> {
-  if (!rawPassword) return false;
-
-  // 1. Authoritative override: process.env.ADMIN_PASSWORD (when configured)
-  const envPass = getConfiguredAdminPassword();
-  if (envPass) {
-    return timingSafeStringEqual(rawPassword, envPass);
-  }
-
-  // Never accept the legacy default password '12345678' for Admin
-  if (rawPassword === '12345678') {
-    return false;
-  }
-
-  // 2. Check in-memory claimedAdminCred (set via first-run claim or change-admin-password)
-  if (claimedAdminCred) {
-    const computed = hashScryptPassword(rawPassword, claimedAdminCred.salt);
-    return timingSafeStringEqual(computed, claimedAdminCred.hash);
-  }
-
-  // 3. Check Firestore account_credentials/admin (if provisioned)
-  try {
-    const serverDb = getServerFirestoreDb();
-    const credSnap = await getDoc(doc(serverDb, 'account_credentials', 'admin'));
-    if (credSnap.exists()) {
-      const cred = credSnap.data();
-      if (cred?.hash && cred?.salt) {
-        return verifyPbkdf2Sha256(
-          rawPassword,
-          String(cred.hash),
-          String(cred.salt),
-          typeof cred.iterations === 'number' ? cred.iterations : 100000
-        );
-      }
-    }
-  } catch {
-    // Ignore read error
-  }
-
-  return false;
 }
 
 interface ServerSessionPayload {
@@ -368,7 +280,7 @@ function serverStudentNameToUsername(name: string, classId?: string): string {
   return classId ? `${base}${classId}` : base;
 }
 
-async function resolveNonAdminSystemAccount(
+async function resolveSystemAccount(
   rawUsername: string
 ): Promise<{ username: string; accountData: Record<string, any> } | null> {
   const clean = rawUsername.trim();
@@ -392,6 +304,17 @@ async function resolveNonAdminSystemAccount(
   );
   if (matched) {
     return { username: matched.id, accountData: matched.data() };
+  }
+
+  if (clean.toLowerCase() === 'admin') {
+    return {
+      username: 'admin',
+      accountData: {
+        username: 'admin',
+        displayName: 'Nguyễn Quang Hiếu (Phụ trách CNTT & Admin)',
+        role: 'admin',
+      },
+    };
   }
 
   // Fallback: check dynamically generated PHHS accounts from students collection
@@ -427,7 +350,7 @@ async function resolveNonAdminSystemAccount(
   return null;
 }
 
-async function verifyNonAdminSystemPassword(
+async function verifySystemPassword(
   resolvedUsername: string,
   accountData: Record<string, any>,
   rawPassword: string
@@ -1806,8 +1729,8 @@ app.post('/api/auth/google-login', async (req: Request, res: Response) => {
       return;
     }
 
-    const resolved = await resolveNonAdminSystemAccount(linkedUsername);
-    if (!resolved || resolved.accountData.role === 'admin') {
+    const resolved = await resolveSystemAccount(linkedUsername);
+    if (!resolved) {
       res.json({
         success: false,
         needsLinking: true,
@@ -1871,67 +1794,43 @@ app.post('/api/auth/link-google-account', async (req: Request, res: Response) =>
       return;
     }
 
-    let canonicalUsername = '';
-    let canonicalRole = '';
-    let userPayload: any = null;
-
-    if (rawUsername.toLowerCase() === 'admin') {
-      const validAdmin = await verifyAdminPassword(rawPassword);
-      if (!validAdmin) {
-        res.status(401).json({
-          success: false,
-          message: 'Mật khẩu tài khoản Admin không chính xác.',
-        });
-        return;
-      }
-
-      canonicalUsername = 'admin';
-      canonicalRole = 'admin';
-      userPayload = {
-        username: 'admin',
-        displayName: 'Nguyễn Quang Hiếu (Phụ trách CNTT & Admin)',
-        role: 'admin',
-        authMethod: 'google' as const,
-      };
-    } else {
-      const resolved = await resolveNonAdminSystemAccount(rawUsername);
-      if (!resolved) {
-        res.status(404).json({
-          success: false,
-          message: 'Tài khoản hệ thống được chọn không tồn tại.',
-        });
-        return;
-      }
-
-      const passwordValid = await verifyNonAdminSystemPassword(
-        resolved.username,
-        resolved.accountData,
-        rawPassword
-      );
-      if (!passwordValid) {
-        res.status(401).json({
-          success: false,
-          message: 'Mật khẩu của tài khoản hệ thống không chính xác.',
-        });
-        return;
-      }
-
-      canonicalUsername = String(resolved.accountData.username || resolved.username);
-      canonicalRole = String(resolved.accountData.role || 'phhs');
-      userPayload = {
-        username: canonicalUsername,
-        displayName: String(resolved.accountData.displayName || canonicalUsername),
-        role: canonicalRole,
-        authMethod: 'google' as const,
-        classId: resolved.accountData.classId ? String(resolved.accountData.classId) : undefined,
-        assignedGroup:
-          typeof resolved.accountData.assignedGroup === 'number'
-            ? resolved.accountData.assignedGroup
-            : undefined,
-        studentId: resolved.accountData.studentId ? String(resolved.accountData.studentId) : undefined,
-        studentName: resolved.accountData.studentName ? String(resolved.accountData.studentName) : undefined,
-      };
+    const resolved = await resolveSystemAccount(rawUsername);
+    if (!resolved) {
+      res.status(404).json({
+        success: false,
+        message: 'Tài khoản hệ thống được chọn không tồn tại.',
+      });
+      return;
     }
+
+    const passwordValid = await verifySystemPassword(
+      resolved.username,
+      resolved.accountData,
+      rawPassword
+    );
+    if (!passwordValid) {
+      res.status(401).json({
+        success: false,
+        message: 'Mật khẩu của tài khoản hệ thống không chính xác.',
+      });
+      return;
+    }
+
+    const canonicalUsername = String(resolved.accountData.username || resolved.username);
+    const canonicalRole = String(resolved.accountData.role || 'phhs');
+    const userPayload = {
+      username: canonicalUsername,
+      displayName: String(resolved.accountData.displayName || canonicalUsername),
+      role: canonicalRole,
+      authMethod: 'google' as const,
+      classId: resolved.accountData.classId ? String(resolved.accountData.classId) : undefined,
+      assignedGroup:
+        typeof resolved.accountData.assignedGroup === 'number'
+          ? resolved.accountData.assignedGroup
+          : undefined,
+      studentId: resolved.accountData.studentId ? String(resolved.accountData.studentId) : undefined,
+      studentName: resolved.accountData.studentName ? String(resolved.accountData.studentName) : undefined,
+    };
 
     // Enforce 1-to-1 lock: check if target username is already claimed by another Google UID
     const reverseLockRes = await firestoreRestGet('username_google_links', canonicalUsername, idToken);
@@ -2000,37 +1899,8 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       return;
     }
 
-    // 1. Admin login is verified STRICTLY on server (never via client-writable Firestore doc)
-    if (rawUsername.toLowerCase() === 'admin') {
-      const validAdmin = await verifyAdminPassword(rawPassword);
-      if (!validAdmin) {
-        const setupStatus = await getAdminSetupStatus();
-        if (setupStatus.needsBootstrap) {
-          res.status(401).json({
-            success: false,
-            needsAdminSetup: true,
-            message:
-              'Mật khẩu mặc định của Admin đã bị xóa. Vui lòng thiết lập mật khẩu Admin mới hoặc đăng nhập bằng Google (Gmail).',
-          });
-          return;
-        }
-        res.status(401).json({ success: false, message: 'Mật khẩu Admin không chính xác.' });
-        return;
-      }
-
-      const adminUser = {
-        username: 'admin',
-        displayName: 'Nguyễn Quang Hiếu (Phụ trách CNTT & Admin)',
-        role: 'admin',
-        authMethod: 'password' as const,
-      };
-      const token = signServerToken(adminUser);
-      res.json({ success: true, token, user: adminUser });
-      return;
-    }
-
-    // 2. Non-admin login: verify PBKDF2 hash from Firestore on server (never trust client check)
-    const resolved = await resolveNonAdminSystemAccount(rawUsername);
+    // Verify PBKDF2 hash from Firestore on server uniformly for all system accounts
+    const resolved = await resolveSystemAccount(rawUsername);
     if (!resolved) {
       res.status(404).json({ success: false, message: 'Tài khoản không tồn tại trên hệ thống.' });
       return;
@@ -2038,12 +1908,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 
     const { username: resolvedUsername, accountData: resolvedAccountData } = resolved;
 
-    if (resolvedAccountData.role === 'admin' || resolvedUsername.toLowerCase() === 'admin') {
-      res.status(403).json({ success: false, message: 'Tài khoản Admin phải đăng nhập qua xác thực Admin.' });
-      return;
-    }
-
-    const validPassword = await verifyNonAdminSystemPassword(
+    const validPassword = await verifySystemPassword(
       resolvedUsername,
       resolvedAccountData,
       rawPassword
@@ -2079,129 +1944,6 @@ app.post('/api/auth/verify-session', (req: Request, res: Response) => {
     return;
   }
   res.json({ valid: true, user: payload });
-});
-
-app.get('/api/auth/admin-setup-status', async (_req: Request, res: Response) => {
-  const status = await getAdminSetupStatus();
-  res.json(status);
-});
-
-app.post('/api/auth/claim-admin-password', async (req: Request, res: Response) => {
-  try {
-    const setupStatus = await getAdminSetupStatus();
-    if (setupStatus.envConfigured) {
-      res.status(403).json({
-        success: false,
-        message: 'Mật khẩu Admin đã được cấu hình cố định qua biến môi trường ADMIN_PASSWORD.',
-      });
-      return;
-    }
-    if (!setupStatus.needsBootstrap) {
-      res.status(409).json({
-        success: false,
-        message: 'Mật khẩu Admin đã được thiết lập trước đó. Vui lòng đăng nhập bình thường.',
-      });
-      return;
-    }
-
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
-    const newPassword = typeof body.newPassword === 'string' ? body.newPassword.trim() : '';
-
-    if (newPassword.length < 6 || newPassword.length > 128) {
-      res.status(400).json({ success: false, message: 'Mật khẩu Admin mới phải từ 6 đến 128 ký tự.' });
-      return;
-    }
-    if (newPassword === '12345678') {
-      res.status(400).json({
-        success: false,
-        message: 'Không được sử dụng mật khẩu mặc định 12345678 cho tài khoản Admin.',
-      });
-      return;
-    }
-
-    const newSalt = crypto.randomBytes(16).toString('hex');
-    const newHash = hashScryptPassword(newPassword, newSalt);
-    claimedAdminCred = { hash: newHash, salt: newSalt };
-
-    const adminUser = {
-      username: 'admin',
-      displayName: 'Nguyễn Quang Hiếu (Phụ trách CNTT & Admin)',
-      role: 'admin',
-      authMethod: 'password' as const,
-    };
-    const token = signServerToken(adminUser);
-    res.json({
-      success: true,
-      token,
-      user: adminUser,
-      message: 'Thiết lập mật khẩu Admin thành công!',
-    });
-  } catch {
-    res.status(400).json({ success: false, message: 'Lỗi khi thiết lập mật khẩu Admin.' });
-  }
-});
-
-app.post('/api/auth/change-admin-password', async (req: Request, res: Response) => {
-  try {
-    const token = extractBearerToken(req);
-    const session = verifyServerToken(token);
-    if (!session || session.role !== 'admin') {
-      res.status(401).json({ success: false, message: 'Phiên đăng nhập Admin không hợp lệ hoặc đã hết hạn.' });
-      return;
-    }
-
-    const envPass = getConfiguredAdminPassword();
-    if (envPass) {
-      res.status(400).json({
-        success: false,
-        message: 'Mật khẩu Admin đang được cấu hình cố định qua biến môi trường ADMIN_PASSWORD trên máy chủ.',
-      });
-      return;
-    }
-
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
-    const oldPassword = typeof body.oldPassword === 'string' ? body.oldPassword.trim() : '';
-    const newPassword = typeof body.newPassword === 'string' ? body.newPassword.trim() : '';
-
-    if (newPassword.length < 6 || newPassword.length > 128) {
-      res.status(400).json({ success: false, message: 'Mật khẩu mới phải từ 6 đến 128 ký tự.' });
-      return;
-    }
-    if (newPassword === '12345678') {
-      res.status(400).json({
-        success: false,
-        message: 'Không được sử dụng mật khẩu mặc định 12345678 cho tài khoản Admin.',
-      });
-      return;
-    }
-
-    if (session.authMethod !== 'google') {
-      const validCurrent = await verifyAdminPassword(oldPassword);
-      if (!validCurrent) {
-        res.status(401).json({ success: false, message: 'Mật khẩu hiện tại không đúng.' });
-        return;
-      }
-    }
-
-    const newSalt = crypto.randomBytes(16).toString('hex');
-    const newHash = hashScryptPassword(newPassword, newSalt);
-    claimedAdminCred = { hash: newHash, salt: newSalt };
-
-    const newToken = signServerToken({
-      username: 'admin',
-      displayName: 'Nguyễn Quang Hiếu (Phụ trách CNTT & Admin)',
-      role: 'admin',
-      authMethod: session.authMethod || 'password',
-    });
-
-    res.json({
-      success: true,
-      token: newToken,
-      message: 'Đổi mật khẩu Admin thành công trên máy chủ!',
-    });
-  } catch {
-    res.status(400).json({ success: false, message: 'Lỗi khi cập nhật mật khẩu Admin.' });
-  }
 });
 
 // AI Document & Handwriting OCR endpoint using Tesseract.js + Gemma 4 with Multi-Key Failover
