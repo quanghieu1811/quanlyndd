@@ -10,11 +10,11 @@ import { useAuth } from '../context/AuthContext.tsx';
 import {
   addParentSubmission,
   updateParentSubmissionStatus,
+  updateParentSubmissionOcr,
   deleteParentSubmission,
 } from '../services/db.ts';
 import { ParentDocConfigModal } from './ParentDocConfigModal.tsx';
 import { getTelemetryClientId } from '../services/aiAssistant.ts';
-import { createWorker } from 'tesseract.js';
 import {
   FolderCheck,
   Plus,
@@ -39,7 +39,6 @@ import {
   RotateCcw,
   Check,
   Loader2,
-  Wand2,
 } from 'lucide-react';
 
 import { SchoolClass } from '../types.ts';
@@ -86,27 +85,12 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
   const [subFileUrl, setSubFileUrl] = useState<string>('');
   const [subFileName, setSubFileName] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
-  const [submittingStage, setSubmittingStage] = useState<'checking' | 'saving' | null>(null);
+  const [submittingStage, setSubmittingStage] = useState<'checking' | 'ocr' | 'saving' | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [deskToast, setDeskToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // OCR Document Scanning States
-  const [ocrScanning, setOcrScanning] = useState(false);
-  const [ocrStageText, setOcrStageText] = useState<string>('');
-  const [ocrResult, setOcrResult] = useState<{
-    studentName?: string;
-    matchedStudentId?: string;
-    parentName?: string;
-    parentPhone?: string;
-    documentType?: string;
-    date?: string;
-    reasonOrSummary?: string;
-    rawText?: string;
-    modelUsed?: string;
-    tesseractUsed?: boolean;
-  } | null>(null);
-  const [ocrError, setOcrError] = useState<string | null>(null);
-  const [ocrAutoFilled, setOcrAutoFilled] = useState(false);
+  // On-demand OCR scanning state for specific submission (GVCN / Admin)
+  const [scanningSubId, setScanningSubId] = useState<string | null>(null);
 
   // Review Feedback Modal States (for Admin & GVCN)
   const [reviewingSub, setReviewingSub] = useState<ParentSubmission | null>(null);
@@ -132,10 +116,6 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
 
   const handleOpenSubmitModal = (preselectedReqId?: string) => {
     setSubmitError(null);
-    setOcrError(null);
-    setOcrResult(null);
-    setOcrScanning(false);
-    setOcrAutoFilled(false);
     setSubReqId(preselectedReqId || (requirements.find((r) => r.isActive)?.id || ''));
     if (currentChildStudent) {
       setSubStudentId(currentChildStudent.id);
@@ -151,75 +131,24 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
     setIsSubmitModalOpen(true);
   };
 
-  // Extract raw text on browser using Tesseract.js (non-blocking fallback if language download/timeout fails)
-  const extractWithTesseract = async (
-    imageDataUrl: string
-  ): Promise<{ text: string; confidence?: number }> => {
-    const workerRef: { current: Awaited<ReturnType<typeof createWorker>> | null } = {
-      current: null,
-    };
-    try {
-      const runOcr = async () => {
-        try {
-          workerRef.current = await createWorker('vie+eng', 1, {
-            logger: (m) => {
-              if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-                setOcrStageText(`Tesseract.js đang tách chữ ảnh (${Math.round(m.progress * 100)}%)...`);
-              }
-            },
-          });
-        } catch {
-          workerRef.current = await createWorker('eng', 1);
-        }
-        const result = await workerRef.current.recognize(imageDataUrl);
-        return {
-          text: (result?.data?.text || '').trim(),
-          confidence: typeof result?.data?.confidence === 'number' ? result.data.confidence : undefined,
-        };
-      };
-
-      const timeoutPromise = new Promise<{ text: string; confidence?: number }>((resolve) => {
-        setTimeout(() => resolve({ text: '' }), 15000);
-      });
-
-      return await Promise.race([runOcr(), timeoutPromise]);
-    } catch (tessErr) {
-      console.warn('Tesseract.js pre-OCR warning:', tessErr);
-      return { text: '' };
-    } finally {
-      if (workerRef.current) {
-        await workerRef.current.terminate().catch(() => {});
-      }
-    }
-  };
-
-  // Perform Hybrid OCR Scanning: Tesseract.js (client) + Gemma 4 (server)
-  const handleScanDocument = async (base64UrlOverride?: string) => {
-    const fileUrlToScan = base64UrlOverride || subFileUrl;
-    if (!fileUrlToScan) {
-      setOcrError('Vui lòng chọn hoặc tải lên ảnh trước khi quét OCR.');
-      return;
-    }
-    setOcrScanning(true);
-    setOcrError(null);
-    setOcrAutoFilled(false);
-
+  // Perform OCR Scanning via /api/ocr-document (Gemini / Gemma Vision models)
+  // Chỉ thực hiện sau khi hồ sơ đã vượt qua kiểm duyệt Gemini Decision 1 hoặc khi GVCN bấm quét trên thẻ
+  const performOcrExtraction = async (
+    fileUrlToScan: string,
+    studentList = students
+  ): Promise<{
+    studentName?: string;
+    documentType?: string;
+    reasonOrSummary?: string;
+    rawText?: string;
+  } | null> => {
+    if (!fileUrlToScan) return null;
     try {
       let mimeType = 'image/jpeg';
       if (fileUrlToScan.startsWith('data:image/png')) mimeType = 'image/png';
       else if (fileUrlToScan.startsWith('data:image/webp')) mimeType = 'image/webp';
       else if (fileUrlToScan.startsWith('data:application/pdf')) mimeType = 'application/pdf';
 
-      let tesseractText = '';
-      let tesseractConfidence: number | undefined = undefined;
-      if (fileUrlToScan.startsWith('data:image')) {
-        setOcrStageText('Tesseract.js đang quét và tách chữ từ hình ảnh...');
-        const tessResult = await extractWithTesseract(fileUrlToScan);
-        tesseractText = tessResult.text;
-        tesseractConfidence = tessResult.confidence;
-      }
-
-      setOcrStageText('Gemma 4 đang phân tích ngữ nghĩa & chuẩn hóa thông tin...');
       const resp = await fetch('/api/ocr-document', {
         method: 'POST',
         headers: {
@@ -230,101 +159,56 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
           imageBase64: fileUrlToScan,
           mimeType,
           currentClassId: selectedClassId,
-          studentList: students.map((s) => ({ id: s.id, name: s.name, group: s.group })),
-          tesseractText,
-          tesseractConfidence,
+          studentList: studentList.map((s) => ({ id: s.id, name: s.name, group: s.group })),
         }),
       });
 
-      const rawRespText = await resp.text().catch(() => '');
-      let resData: any = null;
-      if (rawRespText.trim()) {
-        try {
-          resData = JSON.parse(rawRespText);
-        } catch {
-          resData = null;
-        }
+      if (!resp.ok) return null;
+      const resData = await resp.json().catch(() => null);
+      if (resData?.success && resData?.data) {
+        return {
+          studentName: resData.data.studentName || resData.data.detectedStudentName || '',
+          documentType: resData.data.documentType || '',
+          reasonOrSummary: resData.data.reasonOrSummary || '',
+          rawText: resData.data.rawText || resData.data.fullText || '',
+        };
       }
-      if (!resp.ok || !resData?.success) {
-        const baseMsg =
-          resData?.error || 'Trợ lí AI đang trục trặc, vui lòng quay lại sau giây lát.';
-        const fallbackBody =
-          !resData?.errorDetail && rawRespText.trim()
-            ? `[HTTP ${resp.status}] ${rawRespText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600)}`
-            : '';
-        const detailText = resData?.errorDetail || fallbackBody;
-        const detailSuffix = detailText
-          ? `\nNội dung lỗi chi tiết từ Gemma: ${detailText}`
-          : '';
-        throw new Error(`${baseMsg}${detailSuffix}`);
-      }
+      return null;
+    } catch (err) {
+      console.warn('OCR extraction error:', err);
+      return null;
+    }
+  };
 
-      const rawExtracted = resData.data || {};
-      const extracted = {
-        ...rawExtracted,
-        studentName: rawExtracted.studentName || rawExtracted.detectedStudentName || '',
-        rawText: rawExtracted.rawText || rawExtracted.fullText || tesseractText || '',
-        date: rawExtracted.date || rawExtracted.documentDate || '',
-        modelUsed: resData.model,
-        tesseractUsed: Boolean(resData.tesseractUsed || tesseractText),
-      };
-      setOcrResult(extracted);
-
-      // Auto-fill values if available
-      if (extracted.parentName && (!subParentName || subParentName.startsWith('Phụ huynh em'))) {
-        setSubParentName(extracted.parentName);
-      }
-      if (extracted.parentPhone && !subParentPhone) {
-        setSubParentPhone(extracted.parentPhone);
-      }
-      if (extracted.reasonOrSummary && !subNotes) {
-        setSubNotes(extracted.reasonOrSummary);
-      }
-
-      // Try matching student ID or name with students in class
-      if ((!isPhhs || !currentChildStudent)) {
-        const matchedById = extracted.matchedStudentId
-          ? students.find((s) => s.id === extracted.matchedStudentId)
-          : undefined;
-        if (matchedById) {
-          setSubStudentId(matchedById.id);
-        } else if (extracted.studentName) {
-          const detected = extracted.studentName.trim().toLowerCase();
-          const matched = students.find((s) => {
-            const sName = s.name.trim().toLowerCase();
-            return sName === detected || sName.includes(detected) || detected.includes(sName);
-          });
-          if (matched) {
-            setSubStudentId(matched.id);
-          }
-        }
-      }
-
-      // Try matching document category
-      if (extracted.documentType && !subReqId) {
-        const docLower = extracted.documentType.toLowerCase();
-        const matchedReq = requirements.find((r) => {
-          const rLower = r.title.toLowerCase();
-          return (
-            rLower.includes(docLower) ||
-            docLower.includes(rLower) ||
-            (docLower.includes('nghỉ') && rLower.includes('nghỉ')) ||
-            (docLower.includes('khen') && rLower.includes('khen')) ||
-            (docLower.includes('bảo hiểm') && rLower.includes('bảo hiểm'))
-          );
+  // On-demand OCR trigger for GVCN / Admin on existing submission card
+  const handleScanExistingSubmission = async (sub: ParentSubmission) => {
+    if (!sub.fileUrl || !isTeacherOrAdmin) return;
+    setScanningSubId(sub.id);
+    try {
+      const ocrRes = await performOcrExtraction(sub.fileUrl);
+      if (ocrRes && (ocrRes.reasonOrSummary || ocrRes.rawText || ocrRes.studentName)) {
+        await updateParentSubmissionOcr(sub.id, {
+          ocrSummary: ocrRes.reasonOrSummary || undefined,
+          ocrRawText: ocrRes.rawText || undefined,
+          ocrDetectedStudentName: ocrRes.studentName || undefined,
         });
-        if (matchedReq) {
-          setSubReqId(matchedReq.id);
-        }
+        setDeskToast({
+          type: 'success',
+          text: `Đã trích xuất xong OCR cho hồ sơ của em ${sub.studentName}!`,
+        });
+      } else {
+        setDeskToast({
+          type: 'error',
+          text: 'Không trích xuất được nội dung từ ảnh (ảnh có thể bị mờ hoặc không có chữ).',
+        });
       }
-
-      setOcrAutoFilled(true);
-    } catch (err: any) {
-      console.error('OCR scanning error:', err);
-      setOcrError(err.message || 'Lỗi khi quét OCR tài liệu.');
+    } catch (e: any) {
+      setDeskToast({
+        type: 'error',
+        text: `Lỗi quét OCR: ${e.message || 'Vui lòng thử lại sau.'}`,
+      });
     } finally {
-      setOcrScanning(false);
-      setOcrStageText('');
+      setScanningSubId(null);
     }
   };
 
@@ -338,19 +222,13 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
     }
 
     setSubFileName(file.name);
-    setOcrResult(null);
-    setOcrError(null);
-    setOcrAutoFilled(false);
 
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = reader.result as string;
       setSubFileUrl(dataUrl);
-
-      // Automatically trigger AI OCR for image uploads
-      if (dataUrl.startsWith('data:image')) {
-        handleScanDocument(dataUrl);
-      }
+      // NOTE: Không chạy OCR ngay khi up ảnh!
+      // Quá trình tách chữ (OCR) chỉ chạy sau khi bấm nộp hồ sơ và sau khi Gemini Decision xử lý xong.
     };
     reader.readAsDataURL(file);
   };
@@ -384,7 +262,7 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
     setSubmitting(true);
     setSubmittingStage('checking');
     try {
-      // Kiểm duyệt hồ sơ rác bằng Gemini Decision 1 trước khi gửi lên GVCN
+      // 1. Kiểm duyệt hồ sơ rác bằng Gemini Decision 1 trước khi gửi lên GVCN (Chưa chạy OCR)
       const modResp = await fetch('/api/moderation/parent-submission', {
         method: 'POST',
         headers: {
@@ -403,9 +281,6 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
           fileName: subFileName || undefined,
           fileType: subFileUrl ? (subFileUrl.startsWith('data:image') ? 'image' : 'pdf') : undefined,
           fileDataUrl: subFileUrl || undefined,
-          ocrSummary: ocrResult?.reasonOrSummary || undefined,
-          ocrRawText: ocrResult?.rawText || undefined,
-          ocrDetectedStudentName: ocrResult?.studentName || undefined,
         }),
       });
 
@@ -426,14 +301,12 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
         );
       }
 
-      setSubmittingStage('saving');
-
       const rejectionReason =
         modData.reason ||
         'Gemini Decision 1 xác định hồ sơ có dấu hiệu spam/hồ sơ rác hoặc nội dung không hợp lệ.';
 
       if (modData.approved !== true) {
-        // Tự động từ chối hồ sơ rác và KHÔNG gửi thông báo lên GVCN
+        // Tự động từ chối hồ sơ rác và KHÔNG gửi thông báo lên GVCN. KHÔNG thực hiện OCR!
         await addParentSubmission({
           classId: targetStudent.classId || selectedClassId || '8A1',
           requirementId: targetReq.id,
@@ -447,9 +320,6 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
           notes: subNotes.trim(),
           fileName: subFileName || undefined,
           fileType: subFileUrl ? (subFileUrl.startsWith('data:image') ? 'image' : 'pdf') : undefined,
-          ocrSummary: ocrResult?.reasonOrSummary || undefined,
-          ocrRawText: ocrResult?.rawText || undefined,
-          ocrDetectedStudentName: ocrResult?.studentName || undefined,
           status: 'rejected',
           skipCadreNotification: true,
           reviewedBy: 'gemini_decision_1',
@@ -467,6 +337,27 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
         return;
       }
 
+      // 2. Gemini Decision 1 đã xử lý xong và DUYỆT HỢP LỆ!
+      // Giờ mới tiến hành tách chữ từ ảnh (AI OCR) nếu có ảnh đính kèm:
+      let extractedOcr: { summary?: string; rawText?: string; detectedStudentName?: string } | null = null;
+      if (subFileUrl && subFileUrl.startsWith('data:image')) {
+        setSubmittingStage('ocr');
+        try {
+          const ocrRes = await performOcrExtraction(subFileUrl);
+          if (ocrRes) {
+            extractedOcr = {
+              summary: ocrRes.reasonOrSummary || undefined,
+              rawText: ocrRes.rawText || undefined,
+              detectedStudentName: ocrRes.studentName || undefined,
+            };
+          }
+        } catch (ocrErr) {
+          console.warn('Post-decision OCR notice (non-fatal):', ocrErr);
+        }
+      }
+
+      // 3. Lưu hồ sơ và gửi thông báo lên GVCN
+      setSubmittingStage('saving');
       await addParentSubmission({
         classId: targetStudent.classId || selectedClassId || '8A1',
         requirementId: targetReq.id,
@@ -481,17 +372,17 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
         fileUrl: subFileUrl || undefined,
         fileName: subFileName || undefined,
         fileType: subFileUrl?.startsWith('data:image') ? 'image' : 'pdf',
-        ocrSummary: ocrResult?.reasonOrSummary || undefined,
-        ocrRawText: ocrResult?.rawText || undefined,
-        ocrDetectedStudentName: ocrResult?.studentName || undefined,
+        ocrSummary: extractedOcr?.summary || undefined,
+        ocrRawText: extractedOcr?.rawText || undefined,
+        ocrDetectedStudentName: extractedOcr?.detectedStudentName || undefined,
         aiModerationVerdict: 'approved',
-        aiModerationReason: modData.reason || 'Hồ sơ hợp lệ.',
+        aiModerationReason: modData.reason || 'Hồ sơ hợp lệ, đã vượt qua kiểm duyệt Gemini Decision 1.',
       });
 
       setIsSubmitModalOpen(false);
       setDeskToast({
         type: 'success',
-        text: `Hồ sơ "${targetReq.title}" cho em ${targetStudent.name} đã vượt qua kiểm duyệt Gemini Decision 1 và được chuyển tới GVCN/Admin xem xét!`,
+        text: `Hồ sơ "${targetReq.title}" cho em ${targetStudent.name} đã vượt qua kiểm duyệt Gemini Decision 1 và gửi thành công tới GVCN/Admin!${extractedOcr?.summary ? ' (Đã trích xuất nội dung OCR)' : ''}`,
       });
     } catch (err: any) {
       console.error('Error submitting parent doc:', err);
@@ -1182,6 +1073,29 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
                         {/* Admin / GVCN Review Actions */}
                         {isTeacherOrAdmin && (
                           <div className="flex items-center gap-1.5 flex-wrap">
+                            {sub.fileUrl && (sub.fileType === 'image' || sub.fileUrl.startsWith('data:image')) && (
+                              <button
+                                type="button"
+                                onClick={() => handleScanExistingSubmission(sub)}
+                                disabled={scanningSubId === sub.id}
+                                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200 text-[11px] font-semibold transition cursor-pointer disabled:opacity-50"
+                                title="Bóc tách lại chữ từ ảnh minh chứng này (AI OCR)"
+                              >
+                                {scanningSubId === sub.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600" />
+                                ) : (
+                                  <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                                )}
+                                <span>
+                                  {scanningSubId === sub.id
+                                    ? 'Đang OCR...'
+                                    : sub.ocrSummary
+                                    ? 'Quét lại OCR'
+                                    : 'Quét OCR'}
+                                </span>
+                              </button>
+                            )}
+
                             {sub.status !== 'approved' && (
                               <button
                                 onClick={() => handleQuickApprove(sub)}
@@ -1411,143 +1325,31 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleScanDocument()}
-                          disabled={ocrScanning}
-                          className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs transition cursor-pointer disabled:opacity-50"
-                          title="Quét lại OCR bằng Gemini"
-                        >
-                          {ocrScanning ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Wand2 className="w-3.5 h-3.5" />
-                          )}
-                          <span>{ocrScanning ? 'Đang quét...' : 'AI Quét OCR'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSubFileUrl('');
-                            setSubFileName('');
-                            setOcrResult(null);
-                            setOcrError(null);
-                            setOcrAutoFilled(false);
-                          }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-white transition cursor-pointer"
-                          title="Chọn lại tệp khác"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubFileUrl('');
+                          setSubFileName('');
+                        }}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer"
+                        title="Chọn lại tệp khác"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
                     </div>
 
-                    {/* OCR Status & Extracted Summary Card */}
-                    {ocrScanning ? (
-                      <div className="p-3.5 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex items-center gap-3 animate-pulse">
-                        <Loader2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400 animate-spin shrink-0" />
-                        <div>
-                          <span className="font-bold text-xs text-indigo-900 dark:text-indigo-200 block">
-                            ✨ {ocrStageText || 'Tesseract.js + Gemma 4 đang quét và bóc tách nội dung (OCR)...'}
-                          </span>
-                          <span className="text-[10px] text-indigo-700 dark:text-indigo-400">
-                            Đang tách chữ từ ảnh và chuẩn hóa tên học sinh, phụ huynh, số điện thoại và lý do.
-                          </span>
-                        </div>
-                      </div>
-                    ) : ocrResult ? (
-                      <div className="p-3.5 rounded-2xl bg-gradient-to-br from-indigo-50/90 to-purple-50/90 dark:from-indigo-950/40 dark:to-purple-950/40 border border-indigo-200 dark:border-indigo-800 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-1.5 text-xs font-black text-indigo-900 dark:text-indigo-200">
-                            <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-                            <span>✨ Kết quả AI OCR Quét Đơn / Minh Chứng</span>
-                          </div>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300">
-                            {ocrAutoFilled ? '✓ Đã tự động điền form' : 'Hoàn tất'}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2 text-[11px] bg-white/70 dark:bg-slate-900/60 p-2.5 rounded-xl border border-indigo-100 dark:border-indigo-900/50">
-                          <div>
-                            <span className="text-slate-400 block text-[10px]">Học sinh nhận diện:</span>
-                            <span className="font-bold text-slate-800 dark:text-slate-200">
-                              {ocrResult.studentName || '— (Chưa rõ)'}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-slate-400 block text-[10px]">Phụ huynh / Người nộp:</span>
-                            <span className="font-bold text-slate-800 dark:text-slate-200">
-                              {ocrResult.parentName || '— (Chưa rõ)'}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-slate-400 block text-[10px]">Loại tài liệu:</span>
-                            <span className="font-bold text-slate-800 dark:text-slate-200">
-                              {ocrResult.documentType || 'Đơn / Giấy tờ'}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-slate-400 block text-[10px]">SĐT liên hệ:</span>
-                            <span className="font-bold text-slate-800 dark:text-slate-200">
-                              {ocrResult.parentPhone || '—'}
-                            </span>
-                          </div>
-                          {ocrResult.reasonOrSummary && (
-                            <div className="col-span-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-                              <span className="text-slate-400 block text-[10px]">Tóm tắt nội dung:</span>
-                              <span className="font-medium text-slate-700 dark:text-slate-300 italic">
-                                &ldquo;{ocrResult.reasonOrSummary}&rdquo;
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        {ocrResult.rawText && (
-                          <details className="text-[10px] text-indigo-700 dark:text-indigo-400">
-                            <summary className="font-bold cursor-pointer select-none hover:underline">
-                              Xem toàn bộ văn bản OCR bóc tách
-                            </summary>
-                            <pre className="mt-1 p-2 bg-white/80 dark:bg-black/30 rounded-lg text-[9px] whitespace-pre-wrap font-sans max-h-24 overflow-y-auto border border-indigo-100 dark:border-indigo-900 text-slate-700 dark:text-slate-300">
-                              {ocrResult.rawText}
-                            </pre>
-                          </details>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 text-xs">
-                        <div className="flex items-center gap-2">
-                          <Sparkles className="w-4 h-4 text-purple-600" />
-                          <span className="text-slate-700 dark:text-slate-300 text-[11px]">
-                            Trích xuất nội dung tự động bằng Tesseract.js + Gemma 4
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleScanDocument()}
-                          disabled={ocrScanning}
-                          className="px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-2xs cursor-pointer"
-                        >
-                          <Wand2 className="w-3.5 h-3.5" />
-                          <span>AI Quét OCR</span>
-                        </button>
-                      </div>
-                    )}
-
-                    {ocrError && (
-                      <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-[11px] flex items-start justify-between gap-2">
-                        <span className="whitespace-pre-wrap break-words flex-1">
-                          ⚠️ {ocrError}
+                    {/* Explanatory badge: OCR will activate AFTER submit and Gemini Decision approval */}
+                    <div className="p-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40 flex items-start gap-2.5 text-xs text-indigo-950 dark:text-indigo-200">
+                      <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold block text-[11px] text-indigo-900 dark:text-indigo-200">
+                          Tự động bóc tách chữ từ ảnh (AI OCR)
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => handleScanDocument()}
-                          className="font-bold underline shrink-0 cursor-pointer"
-                        >
-                          Thử lại
-                        </button>
+                        <span className="text-[10px] text-indigo-700/90 dark:text-indigo-300/80 leading-relaxed block">
+                          Ảnh minh chứng được giữ nguyên lúc tải lên. Quá trình bóc tách chữ sẽ tự động thực hiện <strong>sau khi nộp hồ sơ</strong> và <strong>sau khi Gemini Decision 1 duyệt hợp lệ</strong>.
+                        </span>
                       </div>
-                    )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -1566,11 +1368,17 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
                   disabled={submitting}
                   className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black transition shadow-md shadow-purple-600/20 cursor-pointer disabled:opacity-50"
                 >
-                  <UploadCloud className="w-4 h-4" />
+                  {submitting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <UploadCloud className="w-4 h-4" />
+                  )}
                   {submittingStage === 'checking'
-                    ? 'Gemini Decision đang kiểm duyệt hồ sơ...'
-                    : submitting
-                    ? 'Đang gửi hồ sơ...'
+                    ? '1/3. Gemini Decision đang kiểm duyệt...'
+                    : submittingStage === 'ocr'
+                    ? '2/3. Đang tách chữ từ ảnh (AI OCR)...'
+                    : submittingStage === 'saving'
+                    ? '3/3. Đang lưu và gửi hồ sơ đến GVCN...'
                     : 'Nộp Hồ Sơ Ngay'}
                 </button>
               </div>

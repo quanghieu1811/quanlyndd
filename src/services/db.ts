@@ -2627,6 +2627,34 @@ export async function updateParentSubmissionStatus(
 }
 
 /**
+ * Cập nhật thông tin tách chữ OCR cho hồ sơ sau khi duyệt hoặc khi quét bổ sung
+ */
+export async function updateParentSubmissionOcr(
+  id: string,
+  ocrData: {
+    ocrSummary?: string;
+    ocrRawText?: string;
+    ocrDetectedStudentName?: string;
+  }
+): Promise<boolean> {
+  try {
+    const updatePayload: Record<string, any> = {
+      updatedAt: new Date().toISOString(),
+    };
+    if (ocrData.ocrSummary !== undefined) updatePayload.ocrSummary = ocrData.ocrSummary;
+    if (ocrData.ocrRawText !== undefined) updatePayload.ocrRawText = ocrData.ocrRawText;
+    if (ocrData.ocrDetectedStudentName !== undefined) {
+      updatePayload.ocrDetectedStudentName = ocrData.ocrDetectedStudentName;
+    }
+    await updateDoc(doc(db, PARENT_SUBMISSIONS_COLL, id), updatePayload);
+    return true;
+  } catch (error) {
+    console.error('Error updating parent submission OCR:', error);
+    return false;
+  }
+}
+
+/**
  * Xóa một bản ghi nộp hồ sơ
  */
 export async function deleteParentSubmission(id: string): Promise<boolean> {
