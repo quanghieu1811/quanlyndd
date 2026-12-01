@@ -337,28 +337,13 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
         return;
       }
 
-      // 2. Gemini Decision 1 đã xử lý xong và DUYỆT HỢP LỆ!
-      // Giờ mới tiến hành tách chữ từ ảnh (AI OCR) nếu có ảnh đính kèm:
-      let extractedOcr: { summary?: string; rawText?: string; detectedStudentName?: string } | null = null;
-      if (subFileUrl && subFileUrl.startsWith('data:image')) {
-        setSubmittingStage('ocr');
-        try {
-          const ocrRes = await performOcrExtraction(subFileUrl);
-          if (ocrRes) {
-            extractedOcr = {
-              summary: ocrRes.reasonOrSummary || undefined,
-              rawText: ocrRes.rawText || undefined,
-              detectedStudentName: ocrRes.studentName || undefined,
-            };
-          }
-        } catch (ocrErr) {
-          console.warn('Post-decision OCR notice (non-fatal):', ocrErr);
-        }
-      }
-
-      // 3. Lưu hồ sơ và gửi thông báo lên GVCN
+      // 2. Gemini Decision 1 duyệt hợp lệ -> Lưu hồ sơ ngay lập tức
       setSubmittingStage('saving');
-      await addParentSubmission({
+      const savedFileUrl = subFileUrl;
+      const savedStudentName = targetStudent.name;
+      const savedReqTitle = targetReq.title;
+
+      const newSubId = await addParentSubmission({
         classId: targetStudent.classId || selectedClassId || '8A1',
         requirementId: targetReq.id,
         requirementTitle: targetReq.title,
@@ -372,18 +357,43 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
         fileUrl: subFileUrl || undefined,
         fileName: subFileName || undefined,
         fileType: subFileUrl?.startsWith('data:image') ? 'image' : 'pdf',
-        ocrSummary: extractedOcr?.summary || undefined,
-        ocrRawText: extractedOcr?.rawText || undefined,
-        ocrDetectedStudentName: extractedOcr?.detectedStudentName || undefined,
         aiModerationVerdict: 'approved',
         aiModerationReason: modData.reason || 'Hồ sơ hợp lệ, đã vượt qua kiểm duyệt Gemini Decision 1.',
       });
 
+      // Đóng modal nộp hồ sơ ngay khi nộp thành công
       setIsSubmitModalOpen(false);
       setDeskToast({
         type: 'success',
-        text: `Hồ sơ "${targetReq.title}" cho em ${targetStudent.name} đã vượt qua kiểm duyệt Gemini Decision 1 và gửi thành công tới GVCN/Admin!${extractedOcr?.summary ? ' (Đã trích xuất nội dung OCR)' : ''}`,
+        text: `Hồ sơ "${savedReqTitle}" cho em ${savedStudentName} đã được gửi thành công tới GVCN/Admin!${
+          savedFileUrl?.startsWith('data:image') ? ' (Hệ thống đang tự động bóc tách chữ OCR...)' : ''
+        }`,
       });
+
+      // 3. TỰ ĐỘNG THỰC HIỆN OCR SAU KHI NỘP (Background Auto-OCR)
+      if (newSubId && savedFileUrl && savedFileUrl.startsWith('data:image')) {
+        setScanningSubId(newSubId);
+        performOcrExtraction(savedFileUrl)
+          .then(async (ocrRes) => {
+            if (ocrRes && (ocrRes.reasonOrSummary || ocrRes.rawText || ocrRes.studentName)) {
+              await updateParentSubmissionOcr(newSubId, {
+                ocrSummary: ocrRes.reasonOrSummary || undefined,
+                ocrRawText: ocrRes.rawText || undefined,
+                ocrDetectedStudentName: ocrRes.studentName || undefined,
+              });
+              setDeskToast({
+                type: 'success',
+                text: `✨ Đã tự động bóc tách chữ (OCR) thành công cho hồ sơ của em ${savedStudentName}!`,
+              });
+            }
+          })
+          .catch((ocrErr) => {
+            console.warn('Background auto OCR error:', ocrErr);
+          })
+          .finally(() => {
+            setScanningSubId(null);
+          });
+      }
     } catch (err: any) {
       console.error('Error submitting parent doc:', err);
       setSubmitError(err.message || 'Lỗi khi gửi hồ sơ. Vui lòng thử lại.');
@@ -980,7 +990,14 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
                         )}
 
                         {/* OCR Result Info */}
-                        {sub.ocrSummary && (
+                        {scanningSubId === sub.id ? (
+                          <div className="text-xs bg-indigo-50/80 dark:bg-indigo-950/40 p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200 flex items-center gap-2 animate-pulse">
+                            <Loader2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 animate-spin shrink-0" />
+                            <span className="font-semibold text-[11px]">
+                              ✨ Đang tự động bóc tách chữ từ ảnh (AI OCR)...
+                            </span>
+                          </div>
+                        ) : sub.ocrSummary ? (
                           <div className="text-xs bg-indigo-50/70 dark:bg-indigo-950/40 p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200">
                             <div className="flex items-center gap-1.5 font-bold text-[11px] text-indigo-700 dark:text-indigo-300 mb-1">
                               <Sparkles className="w-3.5 h-3.5 text-indigo-600 animate-pulse shrink-0" />
@@ -1003,7 +1020,7 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
                               </details>
                             )}
                           </div>
-                        )}
+                        ) : null}
 
                         {/* Review feedback note if teacher or Gemini Decision 1 reviewed */}
                         {sub.feedback && (
@@ -1374,11 +1391,9 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
                     <UploadCloud className="w-4 h-4" />
                   )}
                   {submittingStage === 'checking'
-                    ? '1/3. Gemini Decision đang kiểm duyệt...'
-                    : submittingStage === 'ocr'
-                    ? '2/3. Đang tách chữ từ ảnh (AI OCR)...'
+                    ? 'Gemini Decision đang kiểm duyệt...'
                     : submittingStage === 'saving'
-                    ? '3/3. Đang lưu và gửi hồ sơ đến GVCN...'
+                    ? 'Đang gửi hồ sơ lên GVCN...'
                     : 'Nộp Hồ Sơ Ngay'}
                 </button>
               </div>
