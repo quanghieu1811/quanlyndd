@@ -2732,7 +2732,7 @@ app.post('/api/moderation/confession', async (req: Request, res: Response) => {
 
     const reason = approved
       ? categoryReasonMap.safe_appropriate
-      : categoryReasonMap[category] ||
+      : (category !== 'safe_appropriate' ? categoryReasonMap[category] : undefined) ||
         'Bài viết chưa đảm bảo tiêu chuẩn an toàn học đường để đăng lên bảng tin Tâm tư.';
 
     res.json({
@@ -2806,32 +2806,15 @@ app.post('/api/moderation/parent-submission', async (req: Request, res: Response
       return;
     }
 
-    const metadataText = JSON.stringify({
-      context: 'Vietnamese school online parent document submission desk before forwarding to Homeroom Teacher (GVCN)',
-      classId: typeof classId === 'string' ? classId.trim().slice(0, 30) : '8A1',
-      requirementTitle: requirementTitle.trim().slice(0, 200),
-      requirementDescription:
-        typeof requirementDescription === 'string' ? requirementDescription.trim().slice(0, 600) : '',
-      isRequiredAttachment: Boolean(isRequiredAttachment),
-      studentName: studentName.trim().slice(0, 120),
-      parentName: parentName.trim().slice(0, 120),
-      parentPhone: typeof parentPhone === 'string' ? parentPhone.trim().slice(0, 40) : '',
-      notes: typeof notes === 'string' ? notes.trim().slice(0, 1500) : '',
-      fileName: typeof fileName === 'string' ? fileName.trim().slice(0, 200) : '',
-      fileType: typeof fileType === 'string' ? fileType.trim().slice(0, 40) : '',
-      hasAttachment: Boolean(fileDataUrl && fileDataUrl.startsWith('data:')),
-      ocrSummary: typeof ocrSummary === 'string' ? ocrSummary.trim().slice(0, 1000) : '',
-      ocrDetectedStudentName:
-        typeof ocrDetectedStudentName === 'string' ? ocrDetectedStudentName.trim().slice(0, 120) : '',
-      ocrRawText: typeof ocrRawText === 'string' ? ocrRawText.trim().slice(0, 2000) : '',
-    });
-
-    const inputBlocks: DecisionContentBlock[] = [{ type: 'text', text: metadataText }];
+    const inputBlocks: DecisionContentBlock[] = [];
+    let attachmentIncludedInInput = false;
+    let attachmentOmittedDueToSize = false;
 
     if (typeof fileDataUrl === 'string' && fileDataUrl.startsWith('data:')) {
       const match = fileDataUrl.match(/^data:([^;]+);base64,(.+)$/);
       if (match) {
-        const mimeType = match[1].toLowerCase();
+        let mimeType = match[1].toLowerCase().trim();
+        if (mimeType === 'image/jpg') mimeType = 'image/jpeg';
         const base64Data = match[2];
         // Keep media payload safely within API request limits
         if (base64Data.length <= 6_000_000) {
@@ -2849,18 +2832,65 @@ app.post('/api/moderation/parent-submission', async (req: Request, res: Response
               type: 'image',
               data: base64Data,
               mime_type: mimeType,
-              resolution: 'low',
+              resolution: 'medium',
             });
+            attachmentIncludedInInput = true;
           } else if (mimeType === 'application/pdf') {
             inputBlocks.push({
               type: 'document',
               data: base64Data,
               mime_type: 'application/pdf',
             });
+            attachmentIncludedInInput = true;
           }
+        } else {
+          attachmentOmittedDueToSize = true;
         }
       }
     }
+
+    const trimmedNotes = typeof notes === 'string' ? notes.trim().slice(0, 1500) : '';
+    const metadataPayload: Record<string, unknown> = {
+      context:
+        'Vietnamese school online parent document submission desk before forwarding to Homeroom Teacher (GVCN). Note: Parents often leave notes empty when uploading a photo/PDF, use generic camera filenames (IMG_..., Zalo...), submit under "Hồ sơ khác" (general school photos/test reports/verifications), or OCR may misread handwritten student names.',
+      classId: typeof classId === 'string' ? classId.trim().slice(0, 30) : '8A1',
+      requirementTitle: requirementTitle.trim().slice(0, 200),
+      ...(typeof requirementDescription === 'string' && requirementDescription.trim()
+        ? { requirementDescription: requirementDescription.trim().slice(0, 600) }
+        : {}),
+      isRequiredAttachment: Boolean(isRequiredAttachment),
+      studentName: studentName.trim().slice(0, 120),
+      parentName: parentName.trim().slice(0, 120),
+      ...(typeof parentPhone === 'string' && parentPhone.trim()
+        ? { parentPhone: parentPhone.trim().slice(0, 40) }
+        : {}),
+      notes:
+        trimmedNotes ||
+        (fileName || attachmentIncludedInInput
+          ? '(Không có lời nhắn kèm theo; xem tệp/thông tin hồ sơ đính kèm)'
+          : '(Không có lời nhắn bổ sung)'),
+      ...(typeof fileName === 'string' && fileName.trim()
+        ? { fileName: fileName.trim().slice(0, 200) }
+        : {}),
+      ...(typeof fileType === 'string' && fileType.trim()
+        ? { fileType: fileType.trim().slice(0, 40) }
+        : {}),
+      hasAttachment: Boolean(fileDataUrl && fileDataUrl.startsWith('data:')),
+      attachmentIncludedInInput,
+      ...(attachmentOmittedDueToSize ? { attachmentOmittedDueToSize: true } : {}),
+      ...(typeof ocrSummary === 'string' && ocrSummary.trim()
+        ? { ocrSummary: ocrSummary.trim().slice(0, 1000) }
+        : {}),
+      ...(typeof ocrDetectedStudentName === 'string' && ocrDetectedStudentName.trim()
+        ? { ocrDetectedStudentName: ocrDetectedStudentName.trim().slice(0, 120) }
+        : {}),
+      ...(typeof ocrRawText === 'string' && ocrRawText.trim()
+        ? { ocrRawText: ocrRawText.trim().slice(0, 2000) }
+        : {}),
+    };
+
+    const metadataText = JSON.stringify(metadataPayload);
+    inputBlocks.unshift({ type: 'text', text: metadataText + '\n' });
 
     const evalRes = await runGeminiDecisionEvaluation({
       label: 'parent_submission_moderation',
@@ -2869,25 +2899,25 @@ app.post('/api/moderation/parent-submission', async (req: Request, res: Response
         is_legitimate_submission: {
           type: 'noul',
           instructions:
-            'Evaluate whether this parent document submission for a Vietnamese secondary school homeroom teacher (GVCN) is a legitimate, good-faith school submission rather than spam, junk ("rác"), troll, or time-wasting noise. Approve (true) genuine leave requests, parent explanations, awards/certificates, health insurance proofs, commitment forms, or valid parent notes—even if brief or without an image when attachment is optional. Reject (false) if the parent name or notes are gibberish/keyboard mash ("asdf", "1234", "test spam", nonsense), prank/troll text, commercial ads, abusive/insulting content, or if an attached image/document is clearly junk (e.g., random meme, gaming screenshot, blank/black screen, unrelated selfie, or meaningless scribble) unrelated to school documents.',
+            'Evaluate whether this parent document submission for a Vietnamese secondary school homeroom teacher (GVCN) is a legitimate or plausible school submission worthy of teacher review, rather than obvious spam or junk ("hồ sơ rác"). Approve (true) genuine or plausible submissions: leave excuses, parent explanations, certificates, test score reports, health/BHYT proofs, commitment forms, brief notes, submissions with empty notes, PDFs without OCR text, or parent/student photos submitted under "Hồ sơ khác" — when uncertain or borderline, lean TRUE so the homeroom teacher can review. Reject (false) ONLY when clearly junk/spam: gibberish/keyboard mash ("asdf", "1234", "test spam"), prank/troll text, commercial ads, abusive/insulting language, or an attached image/file that is unmistakably junk (random internet meme, video game screenshot, blank/solid-color image, meaningless scribble).',
           criteria: {
             true_description:
-              'A legitimate, good-faith parent/guardian submission relevant to the school requirement and worthy of homeroom teacher review.',
+              'Legitimate or plausible parent submission relevant to school/homeroom teacher review (including brief/empty notes, PDFs, test reports, or general photos under Hồ sơ khác).',
             false_description:
-              'Junk/spam ("hồ sơ rác"), troll/prank, meaningless gibberish, abusive text, or clearly unrelated/blank/meme attachment meant to waste reviewers time.',
+              'Clearly junk/spam ("hồ sơ rác"), troll/prank, keyboard-mash gibberish, abusive text, or unmistakably unrelated/blank/meme/gaming attachment.',
           },
         },
         submission_verdict: {
           type: 'choice',
           instructions:
-            'Categorize whether this parent submission is a legitimate school document for the homeroom teacher or a junk/spam submission to auto-reject.',
+            'Classify whether this parent submission should be forwarded to the homeroom teacher (GVCN) or auto-rejected as obvious spam/junk.',
           criteria: {
             valid_document:
-              'Legitimate parent document, certificate, leave excuse, or sincere note appropriate to forward to the homeroom teacher.',
+              'Legitimate or plausible school document, leave note, test report, certificate, general parent/student photo under Hồ sơ khác, or borderline case appropriate to forward to the homeroom teacher.',
             junk_or_troll_text:
-              'Fake test spam, random keyboard mash, nonsensical parent name/notes, or commercial/troll spam.',
+              'Clearly fake test spam, random keyboard mash, nonsensical gibberish in parent name/notes, or commercial/troll spam.',
             unrelated_or_junk_file:
-              'Attached image/PDF is clearly unrelated junk (meme, random photo, blank image, scribble, game screenshot) not matching a school submission.',
+              'Attached image/PDF is unmistakably junk (internet meme, video game screenshot, blank/black/solid-color image, or meaningless scribble) unrelated to school/family.',
             abusive_or_inappropriate:
               'Contains profanity, insults, harassment, or unsafe/inappropriate material.',
           },
@@ -2916,9 +2946,25 @@ app.post('/api/moderation/parent-submission', async (req: Request, res: Response
       | { type: 'choice'; choice: string; confidence: number; probabilities?: Record<string, number> }
       | undefined;
 
-    const isLegitProb = typeof legitAns?.noul === 'number' ? legitAns.noul : 0;
-    const category = verdictAns?.choice || 'junk_or_troll_text';
-    const approved = isLegitProb >= 0.56 && category === 'valid_document';
+    const isLegitProb = typeof legitAns?.noul === 'number' ? legitAns.noul : 0.5;
+    const category = verdictAns?.choice || 'valid_document';
+    const verdictConfidence = typeof verdictAns?.confidence === 'number' ? verdictAns.confidence : 0;
+    const abusiveProb = verdictAns?.probabilities?.abusive_or_inappropriate ?? 0;
+
+    // Conservative anti-spam gate: auto-reject ONLY high-confidence junk/spam/abuse;
+    // borderline or plausible submissions pass through to GVCN for human review.
+    const isHighConfidenceAbuse =
+      (category === 'abusive_or_inappropriate' && verdictConfidence >= 0.58) ||
+      abusiveProb >= 0.58;
+    const isClearSpamOrJunkNoul = isLegitProb < 0.38;
+    const isHighConfidenceJunkChoice =
+      category !== 'valid_document' && verdictConfidence >= 0.72 && isLegitProb < 0.55;
+
+    const approved = !(
+      isHighConfidenceAbuse ||
+      isClearSpamOrJunkNoul ||
+      isHighConfidenceJunkChoice
+    );
 
     const verdictReasonMap: Record<string, string> = {
       valid_document: 'Hồ sơ hợp lệ, đã được chuyển tiếp lên GVCN xem xét.',
@@ -2930,9 +2976,12 @@ app.post('/api/moderation/parent-submission', async (req: Request, res: Response
         'Nội dung hoặc tệp đính kèm có từ ngữ thiếu chuẩn mực, xúc phạm hoặc không phù hợp môi trường giáo dục.',
     };
 
+    const effectiveRejectCategory =
+      category !== 'valid_document' ? category : 'junk_or_troll_text';
+
     const reason = approved
       ? verdictReasonMap.valid_document
-      : verdictReasonMap[category] ||
+      : verdictReasonMap[effectiveRejectCategory] ||
         'Gemini Decision 1 xác định đây là hồ sơ rác/không hợp lệ nên đã tự động từ chối.';
 
     res.json({
