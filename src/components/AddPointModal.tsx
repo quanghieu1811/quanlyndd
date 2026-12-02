@@ -221,7 +221,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
   if (!canAccessAddPoint) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-        <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
+        <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#181113] p-6 shadow-2xl border border-slate-200 dark:border-[#2f2024] text-center space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
@@ -236,7 +236,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs transition cursor-pointer"
           >
             Đóng
           </button>
@@ -560,14 +560,14 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-2 sm:p-4 backdrop-blur-xs overflow-y-auto">
       <div className="w-full max-w-6xl max-h-[96vh] rounded-3xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-200">
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-gradient-to-r from-slate-50 via-blue-50/30 to-indigo-50/30 dark:from-slate-800/80 dark:via-slate-800/60 dark:to-indigo-950/40">
+        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-gradient-to-r from-red-50/70 via-rose-50/40 to-stone-50 dark:from-red-950/60 dark:via-[#221114] dark:to-slate-900">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-600 dark:bg-blue-500 text-white flex items-center justify-center font-black shadow-md shadow-blue-500/20 shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-red-700 dark:bg-red-600 text-white flex items-center justify-center font-black shadow-md shadow-red-700/20 shrink-0">
               <ListPlus className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-red-100 dark:bg-red-950/80 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800">
                   TỔ {currentGroup} • TUẦN {currentWeek}
                 </span>
                 <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100 tracking-tight">
@@ -659,7 +659,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 bg-white dark:bg-slate-800/50 shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-black shrink-0 shadow-xs">
+                    <span className="w-6 h-6 rounded-full bg-red-700 text-white flex items-center justify-center text-xs font-black shrink-0 shadow-xs">
                       1
                     </span>
                     <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
@@ -667,7 +667,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                     </label>
                   </div>
                   {currentStudent && (
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800">
                       {currentStudent.roleInGroup || 'Thành viên'}
                     </span>
                   )}
@@ -677,7 +677,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                   id="select-student-point"
                   value={selectedStudentId}
                   onChange={(e) => setSelectedStudentId(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 px-3 text-xs font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none shadow-2xs"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 px-3 text-xs font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 focus:border-red-600 focus:ring-2 focus:ring-red-600/20 outline-none shadow-2xs"
                 >
                   {sortedStudentsInGroup.map((s, idx) => (
                     <option key={s.id} value={s.id}>
@@ -697,7 +697,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                         onClick={() => setSelectedStudentId(s.id)}
                         className={`px-2 py-1 rounded-lg text-[11px] transition cursor-pointer font-semibold border flex items-center gap-1 ${
                           isSelected
-                            ? 'bg-blue-600 text-white border-blue-600 font-bold shadow-xs'
+                            ? 'bg-red-700 text-white border-red-700 font-bold shadow-xs'
                             : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                         }`}
                       >
@@ -713,7 +713,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 bg-white dark:bg-slate-800/50 shadow-xs space-y-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
-                    <span className="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-black shrink-0 shadow-xs">
+                    <span className="w-6 h-6 rounded-full bg-rose-700 text-white flex items-center justify-center text-xs font-black shrink-0 shadow-xs">
                       2
                     </span>
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
@@ -729,7 +729,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Tìm kiếm mẫu lỗi..."
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 py-1.5 pl-8 pr-2 text-[11px] text-slate-800 dark:text-slate-100 outline-none focus:border-blue-500"
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 py-1.5 pl-8 pr-2 text-[11px] text-slate-800 dark:text-slate-100 outline-none focus:border-red-600"
                     />
                   </div>
                 </div>
@@ -795,7 +795,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                     }}
                     className={`flex items-center justify-center gap-1 py-2 px-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                       activeTab === 'custom'
-                        ? 'bg-blue-600 text-white shadow-xs'
+                        ? 'bg-red-700 text-white shadow-xs'
                         : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                     }`}
                   >
@@ -896,9 +896,9 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                   </div>
                 ) : (
 
-                  <div className="p-4 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 text-xs text-blue-900 dark:text-blue-200 space-y-1">
+                  <div className="p-4 rounded-xl bg-red-50/60 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 text-xs text-red-900 dark:text-red-200 space-y-1">
                     <p className="font-bold">✨ Chế độ Tự do Nhập điểm:</p>
-                    <p className="text-[11px] text-blue-800 dark:text-blue-300">
+                    <p className="text-[11px] text-red-800 dark:text-red-300">
                       Bạn có thể tùy ý gõ nội dung lỗi hoặc thành tích, chỉnh số điểm, chọn môn học và thứ ở cột bên phải.
                     </p>
                   </div>
@@ -924,12 +924,12 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                   </div>
                   <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-[11px] font-bold">
                     <span className="text-slate-500 dark:text-slate-400 px-1">Giữ khi thêm:</span>
-                    <label className="flex items-center gap-1 cursor-pointer text-indigo-700 dark:text-indigo-300">
+                    <label className="flex items-center gap-1 cursor-pointer text-red-700 dark:text-red-300">
                       <input
                         type="checkbox"
                         checked={keepSubject}
                         onChange={(e) => setKeepSubject(e.target.checked)}
-                        className="rounded text-indigo-600"
+                        className="rounded text-red-700"
                       />
                       Môn
                     </label>
@@ -953,7 +953,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                     value={faultOrReward}
                     onChange={(e) => setFaultOrReward(e.target.value)}
                     placeholder="VD: Không làm bài tập về nhà / Nói chuyện riêng / Điểm 10 kiểm tra miệng..."
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 py-2.5 px-3.5 text-xs font-bold text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none shadow-2xs"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 py-2.5 px-3.5 text-xs font-bold text-slate-900 dark:text-slate-100 focus:border-red-600 focus:ring-2 focus:ring-red-600/20 outline-none shadow-2xs"
                     required
                   />
                 </div>
@@ -1002,7 +1002,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                         step="0.5"
                         value={points}
                         onChange={(e) => setPoints(parseFloat(e.target.value) || 0)}
-                        className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 py-2 px-3 text-sm font-black text-slate-900 dark:text-slate-100 focus:border-blue-500 outline-none"
+                        className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 py-2 px-3 text-sm font-black text-slate-900 dark:text-slate-100 focus:border-red-600 outline-none tabular-nums"
                         required
                       />
                       <div className="flex items-center gap-1">
@@ -1089,14 +1089,14 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-black shrink-0 shadow-xs">
+                      <span className="w-6 h-6 rounded-full bg-red-700 text-white flex items-center justify-center text-xs font-black shrink-0 shadow-xs">
                         4
                       </span>
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
                         Môn Học / Hoạt Động <span className="text-rose-500">*</span>
                       </span>
                     </div>
-                    <span className="text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/80 px-2.5 py-0.5 rounded-lg border border-indigo-200 dark:border-indigo-800">
+                    <span className="text-xs font-bold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/80 px-2.5 py-0.5 rounded-lg border border-red-200 dark:border-red-800">
                       {effectiveSubject}
                     </span>
                   </div>
@@ -1111,7 +1111,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                           onClick={() => setSubject(sub)}
                           className={`px-2.5 py-1 rounded-lg text-xs transition cursor-pointer font-bold border ${
                             isSelected
-                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs ring-2 ring-indigo-300 dark:ring-indigo-700'
+                              ? 'bg-red-700 text-white border-red-700 shadow-xs ring-2 ring-red-300 dark:ring-red-700'
                               : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                           }`}
                         >
@@ -1128,7 +1128,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                         value={customSubject}
                         onChange={(e) => setCustomSubject(e.target.value)}
                         placeholder="Nhập tên môn học hoặc hoạt động cụ thể..."
-                        className="w-full rounded-xl border border-indigo-300 dark:border-indigo-600 bg-white dark:bg-slate-900 py-2 px-3 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-indigo-500 outline-none"
+                        className="w-full rounded-xl border border-red-300 dark:border-red-600 bg-white dark:bg-slate-900 py-2 px-3 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-red-600 outline-none"
                         required
                       />
                     </div>
@@ -1189,24 +1189,24 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                       value={recorderNote}
                       onChange={(e) => setRecorderNote(e.target.value)}
                       placeholder="Ghi chú thêm (VD: Tiết 3, GVBM báo)"
-                      className="w-full sm:w-1/2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-1.5 px-3 text-xs text-slate-800 dark:text-slate-100 focus:border-blue-500 outline-none"
+                      className="w-full sm:w-1/2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-1.5 px-3 text-xs text-slate-800 dark:text-slate-100 focus:border-red-600 outline-none"
                     />
                   </div>
                 </div>
               </div>
 
               {/* ACTION: ADD TO QUEUE & QUEUE PREVIEW */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-3 rounded-2xl bg-blue-50/90 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800">
-                <div className="text-xs text-blue-950 dark:text-blue-200">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-3 rounded-2xl bg-red-50/90 dark:bg-red-950/40 border border-red-200 dark:border-red-800">
+                <div className="text-xs text-red-950 dark:text-red-200">
                   <span className="font-black block">💡 Nhập tiếp mục khác:</span>
-                  <span className="text-[11px] text-blue-800 dark:text-blue-300">
+                  <span className="text-[11px] text-red-800 dark:text-red-300">
                     Thêm vào danh sách chờ để tiếp tục đổi Thứ/Môn/Lỗi cho học sinh.
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={handleAddToQueue}
-                  className="shrink-0 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 transition cursor-pointer active:scale-95"
+                  className="shrink-0 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black bg-red-700 hover:bg-red-800 text-white shadow-md shadow-red-700/20 transition cursor-pointer active:scale-95"
                 >
                   <ListPlus className="w-4 h-4" />
                   + Thêm vào hàng chờ
@@ -1215,11 +1215,11 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
 
               {/* QUEUED ITEMS LIST */}
               {queuedItems.length > 0 && (
-                <div className="rounded-2xl border-2 border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/40 dark:bg-indigo-950/30 p-3.5 space-y-3">
+                <div className="rounded-2xl border-2 border-red-200 dark:border-red-800/80 bg-red-50/40 dark:bg-red-950/30 p-3.5 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Layers className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                      <span className="text-xs font-bold text-indigo-950 dark:text-indigo-200">
+                      <Layers className="w-4 h-4 text-red-700 dark:text-red-400" />
+                      <span className="text-xs font-bold text-red-950 dark:text-red-200">
                         Danh sách chờ lưu ({queuedItems.length} mục)
                       </span>
                     </div>
@@ -1237,7 +1237,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                     {queuedItems.map((item, idx) => (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white dark:bg-slate-800 border border-indigo-100 dark:border-slate-700 text-xs shadow-2xs"
+                        className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white dark:bg-slate-800 border border-red-100 dark:border-slate-700 text-xs shadow-2xs"
                       >
                         <div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
                           <span className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-black flex items-center justify-center shrink-0">
@@ -1246,7 +1246,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                           <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 font-black text-[10px] shrink-0">
                             {item.dayOfWeek}
                           </span>
-                          <span className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/60 font-bold text-[10px] shrink-0">
+                          <span className="px-1.5 py-0.5 rounded bg-red-100 dark:bg-red-950/60 text-red-900 dark:text-red-300 border border-red-200 dark:border-red-700/60 font-bold text-[10px] shrink-0">
                             {item.subject}
                           </span>
                           <span
@@ -1277,7 +1277,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                   </div>
 
                   {/* Total points banner */}
-                  <div className="flex items-center justify-between p-2 rounded-xl bg-indigo-100/70 dark:bg-indigo-950/80 text-xs font-bold text-indigo-950 dark:text-indigo-200 flex-wrap gap-2">
+                  <div className="flex items-center justify-between p-2 rounded-xl bg-red-100/70 dark:bg-red-950/80 text-xs font-bold text-red-950 dark:text-red-200 flex-wrap gap-2">
                     <span>Tổng tác động điểm:</span>
                     <div className="flex items-center gap-2">
                       <span className="text-emerald-700 dark:text-emerald-400 font-black">
@@ -1315,7 +1315,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                     <span className="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 font-black text-[11px]">
                       {selectedDays.join(', ') || 'Chưa chọn thứ'}
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/60 font-black text-[11px]">
+                    <span className="px-2 py-0.5 rounded-md bg-red-100 dark:bg-red-950/60 text-red-900 dark:text-red-300 border border-red-200 dark:border-red-700/60 font-black text-[11px]">
                       Môn: {effectiveSubject}
                     </span>
                     <span
@@ -1343,7 +1343,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
         <div className="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="text-xs text-slate-500 dark:text-slate-400">
             {queuedItems.length > 0 ? (
-              <span className="font-bold text-indigo-700 dark:text-indigo-300">
+              <span className="font-bold text-red-700 dark:text-red-300">
                 ⭐ Đang có {queuedItems.length} mục trong hàng chờ sẵn sàng lưu vào Firebase
               </span>
             ) : (
@@ -1368,7 +1368,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
               disabled={saving || isLeaderBlocked || (isLocked && !isAllPermitted && !hasSupplementalGrant)}
               className={`rounded-xl py-2.5 px-6 text-xs font-black text-white shadow-lg transition cursor-pointer disabled:opacity-50 flex items-center gap-2 active:scale-95 ${
                 queuedItems.length > 0
-                  ? 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/30'
+                  ? 'bg-red-700 hover:bg-red-800 shadow-red-700/30'
                   : pointType === 'plus'
                   ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/30'
                   : 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/30'

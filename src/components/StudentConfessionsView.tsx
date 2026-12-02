@@ -494,11 +494,11 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
         </div>
       )}
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-pink-600 via-rose-600 to-amber-600 text-white p-5 sm:p-6 rounded-3xl shadow-md relative overflow-hidden">
+      <div className="bg-gradient-to-r from-red-900 via-red-700 to-rose-600 text-white p-5 sm:p-6 rounded-3xl shadow-md relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/20 text-rose-100">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/20 text-red-100">
                 Mục 7 • Góc Tâm Sự Tuổi Học Trò Lớp {selectedClassId}
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-300 text-slate-900">
@@ -507,11 +507,11 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
             </div>
 
             <h1 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2.5">
-              <MessageSquareHeart className="w-6 h-6 text-pink-200 shrink-0" />
+              <MessageSquareHeart className="w-6 h-6 text-amber-200 shrink-0" />
               <span>Tâm Tư Của Em • Lắng Nghe &amp; Thấu Hiểu</span>
             </h1>
 
-            <p className="text-xs text-rose-100 leading-relaxed">
+            <p className="text-xs text-red-100 leading-relaxed">
               Nơi mọi bạn học sinh Lớp {selectedClassId} có thể viết những tâm sự, niềm vui, áp lực bài vở hay lời cảm ơn.
               Em được <strong>toàn quyền lựa chọn</strong>: chia sẻ công khai cùng lớp hoặc chỉ gửi kín đáo riêng cho Cô chủ nhiệm.
             </p>
@@ -523,15 +523,15 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
               className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition border border-white/30 cursor-pointer shadow-xs"
               title="Chỉ gửi riêng Cô chủ nhiệm, tuyệt đối bảo mật (không gửi admin)"
             >
-              <Lock className="w-4 h-4 text-pink-200" />
+              <Lock className="w-4 h-4 text-red-100" />
               <span>Gửi Kín GVCN</span>
             </button>
 
             <button
               onClick={() => handleOpenWriteModal('public')}
-              className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white text-rose-700 hover:bg-rose-50 text-xs font-black transition shadow-lg shadow-rose-950/20 cursor-pointer active:scale-95"
+              className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white text-red-800 hover:bg-red-50 text-xs font-black transition shadow-lg shadow-red-950/20 cursor-pointer active:scale-95"
             >
-              <Plus className="w-4 h-4 text-rose-600" />
+              <Plus className="w-4 h-4 text-red-700" />
               <span>Viết Tâm Sự Mới</span>
             </button>
           </div>
@@ -550,7 +550,7 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
               onClick={() => setActiveTab('public')}
               className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'public'
-                  ? 'bg-rose-600 text-white shadow-xs'
+                  ? 'bg-red-700 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-800'
               }`}
             >
@@ -563,8 +563,8 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
                 onClick={() => setActiveTab('private')}
                 className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1.5 ${
                   activeTab === 'private'
-                    ? 'bg-purple-600 text-white shadow-xs'
-                    : 'text-purple-700 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40'
+                    ? 'bg-red-900 text-white shadow-xs'
+                    : 'text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40'
                 }`}
               >
                 <Lock className="w-3.5 h-3.5" />
@@ -668,7 +668,7 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
           </p>
           <button
             onClick={() => handleOpenWriteModal(activeTab === 'private' ? 'private_teacher' : 'public')}
-            className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+            className="px-4 py-2 bg-red-700 hover:bg-red-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer inline-flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
             <span>Viết tâm sự ngay</span>
@@ -822,14 +822,14 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg shadow-2xl border border-slate-100 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
             {/* Header */}
-            <div className="p-4 sm:p-5 bg-gradient-to-r from-pink-600 via-rose-600 to-amber-600 text-white flex items-center justify-between shrink-0">
+            <div className="p-4 sm:p-5 bg-gradient-to-r from-red-800 via-red-700 to-rose-600 text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
-                  <Feather className="w-5 h-5 text-pink-100" />
+                  <Feather className="w-5 h-5 text-amber-100" />
                 </div>
                 <div>
                   <h3 className="font-black text-sm sm:text-base">Gửi Tâm Sự &amp; Chia Sẻ Tuổi Học Trò</h3>
-                  <p className="text-[11px] text-pink-100">Không cần đăng nhập • Tự do chọn công khai hoặc gửi riêng</p>
+                  <p className="text-[11px] text-red-100">Không cần đăng nhập • Tự do chọn công khai hoặc gửi riêng</p>
                 </div>
               </div>
               <button
@@ -1031,7 +1031,7 @@ export const StudentConfessionsView: React.FC<StudentConfessionsViewProps> = ({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 text-white font-black transition shadow-md shadow-rose-600/20 cursor-pointer disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-red-700 to-rose-600 hover:from-red-800 hover:to-rose-700 text-white font-black transition shadow-md shadow-red-700/20 cursor-pointer disabled:opacity-50"
                 >
                   <Send className="w-4 h-4" />
                   {submittingStage === 'checking'

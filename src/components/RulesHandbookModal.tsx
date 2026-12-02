@@ -73,7 +73,7 @@ export const RulesHandbookModal: React.FC<RulesHandbookModalProps> = ({
         {/* Header */}
         <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
@@ -92,7 +92,7 @@ export const RulesHandbookModal: React.FC<RulesHandbookModalProps> = ({
                   onClose();
                   onOpenEditRules();
                 }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition cursor-pointer"
                 title="Mở bảng chỉnh sửa khung điểm thi đua"
               >
                 <Pencil className="w-3.5 h-3.5" />
@@ -153,7 +153,7 @@ export const RulesHandbookModal: React.FC<RulesHandbookModalProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm nhanh lỗi, thưởng..."
-              className="w-full rounded-xl border border-slate-200 py-1.5 pl-9 pr-3 text-xs focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+              className="w-full rounded-xl border border-slate-200 py-1.5 pl-9 pr-3 text-xs focus:border-red-600 focus:ring-1 focus:ring-red-600 outline-none"
             />
           </div>
         </div>

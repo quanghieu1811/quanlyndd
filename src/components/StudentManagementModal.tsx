@@ -361,7 +361,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
         {/* Header */}
         <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
               <Users className="w-5 h-5" />
             </div>
             <div>
@@ -369,7 +369,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                 <h2 className="text-lg font-black text-slate-800 tracking-tight">
                   Quản Trị Danh Sách Học Sinh &amp; Ban Cán Sự
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">
                   {stats.total} học sinh
                 </span>
               </div>
@@ -423,7 +423,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
               onClick={() => setGroupFilter('1')}
               className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${
                 groupFilter === '1'
-                  ? 'bg-blue-600 text-white shadow-xs'
+                  ? 'bg-red-700 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -463,7 +463,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
               onClick={() => setGroupFilter('officers')}
               className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1 ${
                 groupFilter === 'officers'
-                  ? 'bg-indigo-700 text-white shadow-xs'
+                  ? 'bg-red-800 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -481,7 +481,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm tên học sinh..."
-                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
               />
               {search && (
                 <button
@@ -516,7 +516,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                 </button>
                 <button
                   onClick={handleOpenAdd}
-                  className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap shrink-0"
+                  className="px-3.5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Thêm Học Sinh</span>
@@ -603,7 +603,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                                 onChange={(e) =>
                                   handleQuickChangeGroup(stu, Number(e.target.value))
                                 }
-                                className="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:outline-hidden focus:ring-1 focus:ring-blue-500 cursor-pointer"
+                                className="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:outline-hidden focus:ring-1 focus:ring-red-600 cursor-pointer"
                               >
                                 <option value={1}>Tổ 1</option>
                                 <option value={2}>Tổ 2</option>
@@ -622,7 +622,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                                   onChange={(e) =>
                                     handleQuickChangeRole(stu, e.target.value)
                                   }
-                                  className="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 focus:outline-hidden focus:ring-1 focus:ring-blue-500 cursor-pointer max-w-[180px]"
+                                  className="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 focus:outline-hidden focus:ring-1 focus:ring-red-600 cursor-pointer max-w-[180px]"
                                 >
                                   {OFFICER_ROLES.map((r) => (
                                     <option key={r} value={r}>
@@ -656,11 +656,11 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                                     (e.target as HTMLInputElement).blur();
                                   }
                                 }}
-                                className="w-16 px-2 py-1 text-center font-bold text-xs rounded-lg border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-50 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 transition cursor-text"
+                                className="w-16 px-2 py-1 text-center font-bold text-xs rounded-lg border border-red-200 bg-red-50/70 text-red-700 hover:bg-red-50 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-red-600 transition cursor-text tabular-nums"
                                 title="Nhập điểm thi đua gốc và ấn Enter hoặc click ra ngoài để lưu"
                               />
                             ) : (
-                              <span className="inline-block px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                              <span className="inline-block px-2.5 py-1 rounded-lg text-xs font-bold bg-red-50 text-red-700 border border-red-100 tabular-nums">
                                 {stu.baseScore ?? selectedClass?.baseScore ?? 100} đ
                               </span>
                             )}
@@ -670,7 +670,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   onClick={() => handleOpenEdit(stu)}
-                                  className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                                  className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition cursor-pointer"
                                   title="Chỉnh sửa chi tiết"
                                 >
                                   <Pencil className="w-4 h-4" />
@@ -741,7 +741,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   placeholder="Ví dụ: Nguyễn Văn An"
-                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
                 />
               </div>
 
@@ -757,7 +757,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                       onClick={() => setFormGender('Nam')}
                       className={`py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                         formGender === 'Nam'
-                          ? 'bg-blue-600 text-white shadow-xs'
+                          ? 'bg-red-700 text-white shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -784,7 +784,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                   <select
                     value={formGroup}
                     onChange={(e) => setFormGroup(Number(e.target.value))}
-                    className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-bold"
+                    className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-red-500/20 focus:border-red-600 font-bold"
                   >
                     <option value={1}>Tổ 1</option>
                     <option value={2}>Tổ 2</option>
@@ -802,7 +802,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                 <select
                   value={formRole}
                   onChange={(e) => setFormRole(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-bold"
+                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-red-500/20 focus:border-red-600 font-bold"
                 >
                   {OFFICER_ROLES.map((r) => (
                     <option key={r} value={r}>
@@ -822,7 +822,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                   value={formDob}
                   onChange={(e) => setFormDob(e.target.value)}
                   placeholder="Ví dụ: 15/08/2012"
-                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
                 />
               </div>
 
@@ -846,7 +846,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                   placeholder="Ví dụ: 100"
                   className={`w-full px-3.5 py-2 text-xs border rounded-xl font-bold ${
                     isAllPermitted
-                      ? 'bg-slate-50 border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800'
+                      ? 'bg-slate-50 border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-red-500/20 focus:border-red-600 text-slate-800'
                       : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
                   }`}
                 />
@@ -864,7 +864,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-red-700 hover:bg-red-800 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   <span>{isSubmitting ? 'Đang lưu...' : 'Lưu Học Sinh'}</span>
@@ -959,7 +959,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
                 type="number"
                 value={batchBaseScoreValue}
                 onChange={(e) => setBatchBaseScoreValue(Number(e.target.value) || 0)}
-                className="w-full px-3.5 py-2.5 text-base text-center font-black text-indigo-700 bg-indigo-50/50 border border-indigo-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3.5 py-2.5 text-base text-center font-black text-red-700 bg-red-50/50 border border-red-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-red-600 tabular-nums"
               />
             </div>
             <div className="flex items-center justify-end gap-2">

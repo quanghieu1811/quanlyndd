@@ -671,7 +671,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
             <div className="w-full max-w-md bg-white rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-3">
               <div className="flex items-center gap-2.5">
                 <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                  confirmDialog.isDanger ? 'bg-rose-100 text-rose-600' : 'bg-blue-100 text-blue-600'
+                  confirmDialog.isDanger ? 'bg-rose-100 text-rose-600' : 'bg-red-100 text-red-700'
                 }`}>
                   <AlertTriangle className="w-5 h-5" />
                 </div>
@@ -694,7 +694,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                     await action();
                   }}
                   className={`px-4 py-1.5 rounded-xl text-xs font-bold text-white shadow-xs cursor-pointer ${
-                    confirmDialog.isDanger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-blue-600 hover:bg-blue-700'
+                    confirmDialog.isDanger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-red-700 hover:bg-red-800'
                   }`}
                 >
                   {confirmDialog.confirmText}
@@ -705,9 +705,9 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
         )}
 
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-red-50/40">
           <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
+            <span className="w-9 h-9 rounded-xl bg-red-700 text-white flex items-center justify-center shadow-md shadow-red-700/20 shrink-0">
               <CalendarClock className="w-5 h-5" />
             </span>
             <div>
@@ -732,11 +732,11 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
           {/* Class Target Switcher */}
           <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-lg bg-red-100 text-red-700 flex items-center justify-center shrink-0">
                 <School className="w-3.5 h-3.5" />
               </span>
               <span className="text-xs font-bold text-slate-700">Lớp đang cấu hình:</span>
-              <span className="text-xs font-black text-blue-700 bg-blue-100/80 px-2.5 py-0.5 rounded-lg border border-blue-200">
+              <span className="text-xs font-black text-red-700 bg-red-100/80 px-2.5 py-0.5 rounded-lg border border-red-200">
                 Lớp {selectedClassId}
               </span>
             </div>
@@ -750,7 +750,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                     onClick={() => onSelectClass(cls.id)}
                     className={`px-2 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
                       selectedClassId === cls.id
-                        ? 'bg-blue-600 text-white shadow-xs'
+                        ? 'bg-red-700 text-white shadow-xs'
                         : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
                     }`}
                   >
@@ -763,14 +763,14 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
 
           {/* Quick Actions Bar for Admins / Teachers */}
           {isAllPermitted && (
-            <div className="rounded-xl bg-gradient-to-r from-blue-50/70 via-indigo-50/50 to-slate-50 border border-blue-200/80 p-3 space-y-2">
+            <div className="rounded-xl bg-gradient-to-r from-red-50/70 via-rose-50/50 to-slate-50 border border-red-200/80 p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
                   <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                   Hành động nhanh (Lớp {selectedClassId})
                 </span>
                 <span className="text-[10px] text-slate-500">
-                  Tuần hiện tại: <b className="text-blue-700 font-bold">Tuần {currentWeek}</b>
+                  Tuần hiện tại: <b className="text-red-700 font-bold">Tuần {currentWeek}</b>
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -810,7 +810,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                   className="px-2.5 py-1.5 rounded-lg font-bold bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 transition cursor-pointer flex items-center justify-center gap-1.5"
                   title="Khóa sổ toàn bộ 35 tuần năm học"
                 >
-                  <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-red-700" />
                   <span className="truncate">Khóa 35 tuần</span>
                 </button>
 
@@ -837,7 +837,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                 onClick={() => setActiveTab('batch')}
                 className={`flex-1 py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   activeTab === 'batch'
-                    ? 'bg-white text-blue-700 shadow-xs'
+                    ? 'bg-white text-red-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -849,11 +849,11 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                 onClick={() => setActiveTab('single')}
                 className={`flex-1 py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   activeTab === 'single'
-                    ? 'bg-white text-blue-700 shadow-xs'
+                    ? 'bg-white text-red-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <Sliders className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                <Sliders className="w-3.5 h-3.5 text-red-600 shrink-0" />
                 <span className="truncate">⚙️ Từng tuần</span>
               </button>
               <button
@@ -861,7 +861,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                 onClick={() => setActiveTab('data_visibility')}
                 className={`flex-1 py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   activeTab === 'data_visibility'
-                    ? 'bg-white text-blue-700 shadow-xs'
+                    ? 'bg-white text-red-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -878,7 +878,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
               <div>
                 <b className="font-bold">Chế độ xem thông tin: </b>
                 Bạn đang đăng nhập với quyền Tổ trưởng ({currentUser?.displayName}).
-                Chỉ có <b className="text-blue-700">GVCN, Lớp trưởng, Lớp phó và Admin</b> mới có quyền cài đặt lịch khóa sổ hoặc mở khóa. Sau khi khóa, tổ trưởng sẽ không thể chỉnh sửa điểm.
+                Chỉ có <b className="text-red-700">GVCN, Lớp trưởng, Lớp phó và Admin</b> mới có quyền cài đặt lịch khóa sổ hoặc mở khóa. Sau khi khóa, tổ trưởng sẽ không thể chỉnh sửa điểm.
               </div>
             </div>
           )}
@@ -899,10 +899,10 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
 
           {/* TAB 1: BATCH RECURRING AUTO-LOCK (Cả năm / Học kỳ) */}
           {isAllPermitted && activeTab === 'batch' && (
-            <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/40 via-white to-blue-50/30 p-4 sm:p-5 space-y-4 shadow-xs">
-              <div className="flex items-start justify-between gap-3 border-b border-indigo-100 pb-3">
+            <div className="rounded-2xl border border-red-200 bg-gradient-to-br from-red-50/40 via-white to-rose-50/30 p-4 sm:p-5 space-y-4 shadow-xs">
+              <div className="flex items-start justify-between gap-3 border-b border-red-100 pb-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <span className="w-8 h-8 rounded-xl bg-red-700 text-white flex items-center justify-center shrink-0 shadow-xs">
                     <Zap className="w-4 h-4" />
                   </span>
                   <div>
@@ -926,7 +926,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                   <select
                     value={batchScope}
                     onChange={(e: any) => setBatchScope(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white py-2 px-3 text-xs font-bold text-slate-800 focus:border-indigo-500 outline-none shadow-2xs"
+                    className="w-full rounded-xl border border-slate-300 bg-white py-2 px-3 text-xs font-bold text-slate-800 focus:border-red-600 outline-none shadow-2xs"
                   >
                     <option value="all">Toàn bộ năm học (35 Tuần)</option>
                     <option value="sem1">Học kỳ 1 (Tuần 1 – 18)</option>
@@ -943,7 +943,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                   <select
                     value={batchDay}
                     onChange={(e: any) => setBatchDay(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white py-2 px-3 text-xs font-bold text-indigo-700 focus:border-indigo-500 outline-none shadow-2xs"
+                    className="w-full rounded-xl border border-slate-300 bg-white py-2 px-3 text-xs font-bold text-red-700 focus:border-red-600 outline-none shadow-2xs"
                   >
                     <option value="saturday">Thứ Bảy (Khuyên dùng)</option>
                     <option value="sunday">Chủ Nhật</option>
@@ -955,7 +955,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center justify-between">
                     <span>Điền giờ chốt sổ cụ thể:</span>
-                    <span className="text-[10px] text-indigo-600 font-semibold">Tự do chỉnh giờ</span>
+                    <span className="text-[10px] text-red-600 font-semibold">Tự do chỉnh giờ</span>
                   </label>
                   <div className="relative">
                     <input
@@ -963,7 +963,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                       value={batchTime}
                       onChange={(e) => setBatchTime(e.target.value)}
                       required
-                      className="w-full rounded-xl border border-slate-300 bg-white py-1.5 px-3 text-xs font-black text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none shadow-2xs cursor-pointer"
+                      className="w-full rounded-xl border border-slate-300 bg-white py-1.5 px-3 text-xs font-black text-slate-800 focus:border-red-600 focus:ring-1 focus:ring-red-600 outline-none shadow-2xs cursor-pointer"
                     />
                   </div>
                   <div className="flex items-center gap-1 mt-1.5 flex-wrap">
@@ -975,7 +975,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                         onClick={() => setBatchTime(t)}
                         className={`text-[10px] font-bold px-1.5 py-0.5 rounded transition cursor-pointer ${
                           batchTime === t
-                            ? 'bg-indigo-600 text-white shadow-2xs'
+                            ? 'bg-red-700 text-white shadow-2xs'
                             : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
                         }`}
                       >
@@ -992,7 +992,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                   type="checkbox"
                   checked={autoLockPastWeeks}
                   onChange={(e) => setAutoLockPastWeeks(e.target.checked)}
-                  className="rounded text-indigo-600 focus:ring-indigo-500"
+                  className="rounded text-red-700 focus:ring-red-600"
                 />
                 <span className="text-xs text-slate-700 font-medium">
                   Đồng thời <b>khóa chính thức các tuần đã qua trong quá khứ</b> (tính từ thời điểm hiện tại trở về trước)
@@ -1000,12 +1000,12 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
               </label>
 
               {/* Preview Banner */}
-              <div className="bg-indigo-50/80 rounded-xl p-3 border border-indigo-200/80 text-xs text-indigo-900 space-y-2">
+              <div className="bg-red-50/80 rounded-xl p-3 border border-red-200/80 text-xs text-red-900 space-y-2">
                 <div className="flex items-start gap-2">
-                  <Info className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                  <Info className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
                   <div className="space-y-0.5 flex-1">
                     <span className="font-bold">Quy tắc định kỳ sẽ được áp dụng:</span>
-                    <p className="text-[11px] text-indigo-800">
+                    <p className="text-[11px] text-red-800">
                       Mỗi tuần học sẽ được hệ thống lên lịch khóa tự động vào lúc{' '}
                       <b>
                         {batchTime}{' '}
@@ -1022,9 +1022,9 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
 
                 {/* Real-time schedule preview pills */}
                 {batchSchedulePreview.length > 0 && (
-                  <div className="pt-2 border-t border-indigo-200/60">
+                  <div className="pt-2 border-t border-red-200/60">
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-red-700">
                         Xem trước mốc khóa 5 tuần theo lịch định kỳ:
                       </span>
                     </div>
@@ -1032,14 +1032,14 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                       {batchSchedulePreview.map((item) => (
                         <div
                           key={item.week}
-                          className="bg-white/95 rounded-lg p-2 border border-indigo-200 text-[11px] space-y-0.5 shadow-2xs"
+                          className="bg-white/95 rounded-lg p-2 border border-red-200 text-[11px] space-y-0.5 shadow-2xs"
                         >
                           <div className="flex items-center justify-between font-bold">
-                            <span className="text-indigo-800">Tuần {item.week}</span>
+                            <span className="text-red-800">Tuần {item.week}</span>
                             <span className="text-[10px] text-slate-500 font-normal">({item.dateRange})</span>
                           </div>
                           <div className="text-[10px] font-semibold text-slate-700 flex items-center gap-1">
-                            <Clock className="w-3 h-3 text-indigo-500 shrink-0" />
+                            <Clock className="w-3 h-3 text-red-600 shrink-0" />
                             <span className="truncate">{item.deadlineFormatted}</span>
                           </div>
                         </div>
@@ -1065,7 +1065,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                   type="button"
                   onClick={handleApplyBatchSchedule}
                   disabled={saving}
-                  className="w-full sm:w-auto px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="w-full sm:w-auto px-5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold transition shadow-md shadow-red-700/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Zap className="w-4 h-4 text-amber-300" />
                   <span>
@@ -1083,7 +1083,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
               <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50/70 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                    <Calendar className="w-4 h-4 text-blue-600" />
+                    <Calendar className="w-4 h-4 text-red-700" />
                     Chọn tuần cần kiểm tra & thiết lập:
                   </label>
                   <div className="flex items-center gap-2">
@@ -1091,7 +1091,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                       id="select-lock-week"
                       value={selectedWeek}
                       onChange={(e) => setSelectedWeek(parseInt(e.target.value, 10))}
-                      className="rounded-xl border border-slate-300 bg-white py-1.5 px-3 text-xs font-bold text-blue-700 outline-none focus:border-blue-500 shadow-2xs cursor-pointer"
+                      className="rounded-xl border border-slate-300 bg-white py-1.5 px-3 text-xs font-bold text-red-700 outline-none focus:border-red-600 shadow-2xs cursor-pointer"
                     >
                       <optgroup label="HỌC KỲ 1 (Tuần 1 – 18: Từ 07/09/2026)">
                         {ACADEMIC_WEEKS.slice(0, 18).map((w) => (
@@ -1201,7 +1201,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                   <div className="rounded-2xl border border-slate-200 p-4 bg-white space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-indigo-600" />
+                        <Clock className="w-4 h-4 text-red-700" />
                         <span className="text-xs font-bold text-slate-800">
                           Cài đặt lịch tự động khóa sổ cho Tuần {selectedWeek}
                         </span>
@@ -1214,7 +1214,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                           onChange={(e) => setAutoLockEnabled(e.target.checked)}
                           className="sr-only peer"
                         />
-                        <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                        <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-red-700"></div>
                         <span className="ml-2 text-xs font-semibold text-slate-700">
                           {autoLockEnabled ? 'Đang bật tự động' : 'Tắt tự động'}
                         </span>
@@ -1232,7 +1232,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                             type="datetime-local"
                             value={lockDeadline}
                             onChange={(e) => setLockDeadline(e.target.value)}
-                            className="w-full rounded-xl border border-slate-200 py-2 px-3 text-xs font-bold text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none"
+                            className="w-full rounded-xl border border-slate-200 py-2 px-3 text-xs font-bold text-slate-800 focus:border-red-600 focus:ring-1 focus:ring-red-600 outline-none"
                             required={autoLockEnabled}
                           />
                         </div>
@@ -1246,7 +1246,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                             <button
                               type="button"
                               onClick={() => handleSetPresetDeadline('saturday_17')}
-                              className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold border border-indigo-200/80 transition cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold border border-red-200/80 transition cursor-pointer"
                             >
                               Thứ Bảy 17:00 (Khuyên dùng)
                             </button>
@@ -1302,7 +1302,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                         placeholder={`VD: Đã hết hạn nộp sổ điểm Tuần ${selectedWeek}, GVCN tiến hành tổng kết thi đua.`}
-                        className="w-full rounded-xl border border-slate-200 py-2 px-3 text-xs text-slate-800 focus:border-indigo-500 outline-none"
+                        className="w-full rounded-xl border border-slate-200 py-2 px-3 text-xs text-slate-800 focus:border-red-600 outline-none"
                       />
                       <div className="flex flex-wrap gap-1 mt-1.5">
                         <span className="text-[10px] text-slate-400 font-medium">Mẫu nhanh:</span>
@@ -1328,7 +1328,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                       <button
                         type="submit"
                         disabled={saving}
-                        className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                        className="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                       >
                         <ShieldCheck className="w-3.5 h-3.5" />
                         {saving ? 'Đang lưu...' : 'Lưu lịch cài đặt cho Tuần ' + selectedWeek}
@@ -1344,16 +1344,16 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
           {isAllPermitted && activeTab === 'data_visibility' && (
             <div className="space-y-5">
               {/* Section 2.1 Weekly Hiding */}
-              <div className="rounded-2xl border border-blue-200 bg-blue-50/30 p-4 space-y-3">
+              <div className="rounded-2xl border border-red-200 bg-red-50/30 p-4 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs font-bold">2.1</span>
+                    <span className="w-7 h-7 rounded-lg bg-red-700 text-white flex items-center justify-center text-xs font-bold">2.1</span>
                     <h4 className="text-xs font-bold text-slate-800">
                       Mục 2.1: Ẩn dữ liệu Xếp Loại Tuần (Theo từng Tuần)
                     </h4>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[11px] font-bold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-full">
+                    <span className="text-[11px] font-bold text-red-700 bg-red-100 px-2.5 py-0.5 rounded-full">
                       Đang ẩn {(targetClass?.hiddenWeeks2_1 || []).length} / 35 tuần
                     </span>
                     <button
@@ -1366,7 +1366,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleBulkHide2_1(false)}
-                      className="px-2 py-0.5 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 text-[10px] font-bold cursor-pointer transition"
+                      className="px-2 py-0.5 rounded-lg bg-red-100 hover:bg-red-200 text-red-800 text-[10px] font-bold cursor-pointer transition"
                     >
                       Hiện tất cả
                     </button>
@@ -1388,10 +1388,10 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                         className={`p-1.5 rounded-xl border text-[11px] font-bold transition flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
                           isHidden
                             ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
-                            : 'bg-white text-slate-700 hover:bg-blue-50 border-slate-200'
+                            : 'bg-white text-slate-700 hover:bg-red-50 border-slate-200'
                         }`}
                       >
-                        {isHidden ? <EyeOff className="w-3.5 h-3.5 text-white" /> : <Eye className="w-3.5 h-3.5 text-blue-600" />}
+                        {isHidden ? <EyeOff className="w-3.5 h-3.5 text-white" /> : <Eye className="w-3.5 h-3.5 text-red-700" />}
                         <span>T{w}</span>
                       </button>
                     );
@@ -1456,16 +1456,16 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
               </div>
 
               {/* Section 2.3.2 Monthly Hiding (36 HS) */}
-              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/30 p-4 space-y-3">
+              <div className="rounded-2xl border border-rose-200 bg-rose-50/30 p-4 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-xs font-bold">2.3.2</span>
+                    <span className="w-7 h-7 rounded-lg bg-rose-700 text-white flex items-center justify-center text-xs font-bold">2.3.2</span>
                     <h4 className="text-xs font-bold text-slate-800">
                       Mục 2.3.2: Ẩn Bảng Vàng Xếp Hạng Tháng 36 HS (Theo từng Tháng)
                     </h4>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[11px] font-bold text-indigo-800 bg-indigo-100 px-2.5 py-0.5 rounded-full">
+                    <span className="text-[11px] font-bold text-rose-800 bg-rose-100 px-2.5 py-0.5 rounded-full">
                       Đang ẩn {(targetClass?.hiddenMonths2_3_2 || []).length} / 9 tháng
                     </span>
                     <button
@@ -1478,7 +1478,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleBulkHide2_3_2(false)}
-                      className="px-2 py-0.5 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-[10px] font-bold cursor-pointer transition"
+                      className="px-2 py-0.5 rounded-lg bg-red-100 hover:bg-red-200 text-red-800 text-[10px] font-bold cursor-pointer transition"
                     >
                       Hiện tất cả
                     </button>
@@ -1500,10 +1500,10 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                         className={`p-2 rounded-xl border text-xs font-bold transition flex flex-col items-center justify-center gap-1 cursor-pointer ${
                           isHidden
                             ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
-                            : 'bg-white text-slate-700 hover:bg-indigo-50 border-slate-200'
+                            : 'bg-white text-slate-700 hover:bg-rose-50 border-slate-200'
                         }`}
                       >
-                        {isHidden ? <EyeOff className="w-4 h-4 text-white" /> : <Eye className="w-4 h-4 text-indigo-600" />}
+                        {isHidden ? <EyeOff className="w-4 h-4 text-white" /> : <Eye className="w-4 h-4 text-red-700" />}
                         <span>{mInfo.shortLabel}</span>
                       </button>
                     );
@@ -1516,7 +1516,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
           {/* Guidelines info card */}
           <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600 border border-slate-200 space-y-1">
             <div className="flex items-center gap-1.5 font-bold text-slate-800">
-              <Info className="w-3.5 h-3.5 text-blue-600" />
+              <Info className="w-3.5 h-3.5 text-red-700" />
               Quy chế khóa sổ thi đua Lớp {selectedClassId} mới nhất:
             </div>
             <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-500">
@@ -1536,7 +1536,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2">
               <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                <Calendar className="w-3.5 h-3.5 text-red-700" />
                 Tổng quan 35 tuần học năm 2026 – 2027:
               </span>
 
@@ -1547,7 +1547,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                   onClick={() => setGridFilter('all')}
                   className={`px-2 py-0.5 rounded-lg transition cursor-pointer ${
                     gridFilter === 'all'
-                      ? 'bg-blue-600 text-white shadow-2xs'
+                      ? 'bg-red-700 text-white shadow-2xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
@@ -1595,7 +1595,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
             {/* Semester 1 */}
             {filteredWeeksSem1.length > 0 && (
               <div className="space-y-1">
-                <div className="text-[11px] font-bold text-blue-700 px-1 flex items-center justify-between">
+                <div className="text-[11px] font-bold text-red-700 px-1 flex items-center justify-between">
                   <span>HỌC KỲ 1 (Tuần 1 – 18: Từ 07/09/2026)</span>
                   <span className="text-[10px] text-slate-400 font-normal">{filteredWeeksSem1.length} tuần</span>
                 </div>
@@ -1615,12 +1615,12 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                         }}
                         className={`p-2 rounded-xl border text-left transition cursor-pointer ${
                           isSelected
-                            ? 'border-blue-500 bg-blue-50/70 ring-2 ring-blue-300'
+                            ? 'border-red-600 bg-red-50/70 ring-2 ring-red-300'
                             : 'border-slate-200 bg-white hover:border-slate-300'
                         }`}
                       >
                         <div className="flex items-center justify-between text-xs font-bold">
-                          <span className={isSelected ? 'text-blue-700 font-black' : 'text-slate-800'}>
+                          <span className={isSelected ? 'text-red-700 font-black' : 'text-slate-800'}>
                             Tuần {w}
                           </span>
                           {locked ? (
@@ -1653,7 +1653,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
             {/* Semester 2 */}
             {filteredWeeksSem2.length > 0 && (
               <div className="space-y-1">
-                <div className="text-[11px] font-bold text-indigo-700 px-1 flex items-center justify-between">
+                <div className="text-[11px] font-bold text-rose-700 px-1 flex items-center justify-between">
                   <span>HỌC KỲ 2 (Tuần 19 – 35)</span>
                   <span className="text-[10px] text-slate-400 font-normal">{filteredWeeksSem2.length} tuần</span>
                 </div>
@@ -1673,12 +1673,12 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                         }}
                         className={`p-2 rounded-xl border text-left transition cursor-pointer ${
                           isSelected
-                            ? 'border-blue-500 bg-blue-50/70 ring-2 ring-blue-300'
+                            ? 'border-red-600 bg-red-50/70 ring-2 ring-red-300'
                             : 'border-slate-200 bg-white hover:border-slate-300'
                         }`}
                       >
                         <div className="flex items-center justify-between text-xs font-bold">
-                          <span className={isSelected ? 'text-blue-700 font-black' : 'text-slate-800'}>
+                          <span className={isSelected ? 'text-red-700 font-black' : 'text-slate-800'}>
                             Tuần {w}
                           </span>
                           {locked ? (

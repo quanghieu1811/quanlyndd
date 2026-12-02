@@ -26,8 +26,8 @@ export default defineConfig(() => {
           short_name: 'Sổ Điểm NĐĐ',
           description:
             'Hệ thống quản lý điểm số, thi đua nề nếp, sổ điểm tổ và thông báo học đường đa lớp học.',
-          theme_color: '#1d4ed8',
-          background_color: '#f8fafc',
+          theme_color: '#b91c1c',
+          background_color: '#fafaf9',
           display: 'standalone',
           orientation: 'any',
           start_url: '/',

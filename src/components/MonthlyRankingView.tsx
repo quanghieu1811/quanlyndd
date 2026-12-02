@@ -291,8 +291,8 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                 <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               </span>
             ) : (
-              <span className="p-1.5 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
-                <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span className="p-1.5 rounded-lg bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300">
+                <Eye className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
               </span>
             )}
             <div>
@@ -339,7 +339,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs print:border-none print:shadow-none print:p-0">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-linear-to-tr from-amber-500 to-orange-400 text-white flex items-center justify-center shadow-md shadow-amber-500/20 shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-linear-to-tr from-red-700 to-rose-600 text-white flex items-center justify-center shadow-md shadow-red-700/20 shrink-0">
               <CalendarDays className="w-6 h-6" />
             </div>
             <div>
@@ -364,10 +364,10 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
           <div className="flex items-center gap-2 flex-wrap print:hidden">
             <button
               onClick={onNavigateToWeekRanking}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 transition cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition cursor-pointer"
               title="Chuyển sang xem Xếp loại theo tuần"
             >
-              <Trophy className="w-3.5 h-3.5 text-blue-600" />
+              <Trophy className="w-3.5 h-3.5 text-red-600" />
               Xem Xếp loại Tuần {currentWeek}
             </button>
 
@@ -380,10 +380,10 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                       : topStudentsMonth[0]?.student || students[0]
                   )
                 }
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-stone-100 text-stone-700 hover:bg-red-50 hover:text-red-700 border border-stone-200 transition cursor-pointer"
                 title="Xem Biểu Đồ & Lịch Sử Thi Đua Từng Học Sinh Qua Các Tuần"
               >
-                <TrendingUp className="w-3.5 h-3.5 text-indigo-600" />
+                <TrendingUp className="w-3.5 h-3.5 text-red-600" />
                 Điểm qua các tuần
               </button>
             )}
@@ -404,7 +404,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
         <div className="mt-5 pt-4 border-t border-slate-100 print:hidden">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-blue-600" />
+              <Calendar className="w-3.5 h-3.5 text-red-600" />
               Chọn tháng thi đua trong năm học 2026 - 2027:
             </span>
             <span className="text-[11px] text-slate-400">
@@ -423,8 +423,8 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                   onClick={() => setSelectedMonth(m.month)}
                   className={`p-2 sm:py-2.5 rounded-2xl border text-center transition flex flex-col items-center justify-center relative cursor-pointer ${
                     isSelected
-                      ? 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-500/20'
-                      : 'bg-slate-50 hover:bg-white border-slate-200/80 text-slate-700 hover:border-blue-300'
+                      ? 'bg-red-700 border-red-700 text-white shadow-md shadow-red-700/20'
+                      : 'bg-slate-50 hover:bg-white border-slate-200/80 text-slate-700 hover:border-red-300'
                   }`}
                 >
                   {hasCurrentWeek && (
@@ -432,7 +432,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                       className={`absolute -top-1.5 right-1 px-1.5 py-0.2 rounded-full text-[8px] font-black uppercase ${
                         isSelected
                           ? 'bg-amber-400 text-amber-950'
-                          : 'bg-blue-600 text-white'
+                          : 'bg-red-600 text-white'
                       }`}
                     >
                       Hiện tại
@@ -441,7 +441,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                   <span className="text-xs font-black block">{m.shortLabel}</span>
                   <span
                     className={`text-[10px] mt-0.5 block ${
-                      isSelected ? 'text-blue-100' : 'text-slate-500'
+                      isSelected ? 'text-red-100' : 'text-slate-500'
                     }`}
                   >
                     {m.weekRangeText}
@@ -556,10 +556,10 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                     </span>
                   </div>
 
-                  <h3 className="font-black text-base text-slate-800 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition flex items-center justify-between">
+                  <h3 className="font-black text-base text-slate-800 dark:text-white group-hover:text-red-700 dark:group-hover:text-red-400 transition flex items-center justify-between">
                     {g.name}
                     {!effectiveHideData && (
-                      <ChevronRight className="w-4 h-4 text-slate-300 dark:text-slate-600 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition group-hover:translate-x-0.5" />
+                      <ChevronRight className="w-4 h-4 text-slate-300 dark:text-slate-600 group-hover:text-red-700 dark:group-hover:text-red-400 transition group-hover:translate-x-0.5" />
                     )}
                   </h3>
 
@@ -620,7 +620,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
 
           <button
             onClick={onOpenRules}
-            className="flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-700 cursor-pointer self-start sm:self-auto"
+            className="flex items-center gap-1.5 text-xs font-bold text-red-700 hover:text-red-800 cursor-pointer self-start sm:self-auto"
           >
             <ShieldCheck className="w-4 h-4" />
             Xem Quy chế Thi đua {className}
@@ -637,7 +637,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                 <th className="py-3 px-3 text-center text-emerald-700">Điểm (+) Tháng</th>
                 <th className="py-3 px-3 text-center text-rose-700">Điểm (-) Tháng</th>
                 <th className="py-3 px-3 text-center font-black">Tổng điểm Tháng</th>
-                <th className="py-3 px-4 text-center font-black text-blue-700">
+                <th className="py-3 px-4 text-center font-black text-red-700">
                   Điểm TB Tháng (Công thức)
                 </th>
                 <th className="py-3 px-3 text-center">Xếp loại</th>
@@ -707,7 +707,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                       {effectiveHideData ? MASK_SCORE : (g.totalScore > 0 ? `+${g.totalScore}` : g.totalScore)}
                     </td>
                     <td className="py-3.5 px-4 text-center">
-                      <span className={`inline-block px-3 py-1 rounded-xl font-black text-sm ${effectiveHideData ? 'bg-slate-100 text-slate-400' : 'bg-blue-50 text-blue-800 border border-blue-200'}`}>
+                      <span className={`inline-block px-3 py-1 rounded-xl font-black text-sm ${effectiveHideData ? 'bg-slate-100 text-slate-400' : 'bg-red-50 text-red-800 border border-red-200'}`}>
                         {effectiveHideData ? MASK_SCORE : (g.averageScore > 0 ? `+${g.averageScore} đ` : `${g.averageScore} đ`)}
                       </span>
                     </td>
@@ -723,7 +723,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                         className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
                           effectiveHideData
                             ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                            : 'text-blue-600 hover:bg-blue-50 cursor-pointer'
+                            : 'text-red-700 hover:bg-red-50 cursor-pointer'
                         }`}
                       >
                         Chi tiết tổ
@@ -750,7 +750,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                 <div key={g.group} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
                   <div className="flex items-center justify-between mb-2">
                     <span className="font-bold text-xs text-slate-800">{g.name}</span>
-                    <span className={`text-[11px] font-black ${hasHiddenWeekInMonth ? 'text-slate-400' : 'text-blue-600'}`}>
+                    <span className={`text-[11px] font-black ${hasHiddenWeekInMonth ? 'text-slate-400' : 'text-red-700'}`}>
                       TB Tháng: {hasHiddenWeekInMonth ? MASK_SCORE : `${g.averageScore}đ`}
                     </span>
                   </div>
@@ -842,7 +842,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                     myChild
                       ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 ring-1 ring-emerald-400'
                       : 'bg-slate-50 hover:bg-slate-100/80 border-slate-100'
-                  } ${currentUser ? 'cursor-pointer hover:border-blue-200' : ''}`}
+                  } ${currentUser ? 'cursor-pointer hover:border-red-200' : ''}`}
                   title={currentUser ? 'Bấm để xem lịch sử và biểu đồ thi đua qua các tuần' : 'Tên học sinh được ẩn danh'}
                 >
                   <div className="flex items-center gap-3">
@@ -860,7 +860,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
                       {item.rank}
                     </span>
                     <div>
-                      <h4 className={`text-xs font-bold transition flex items-center gap-1.5 flex-wrap ${maskIdentity ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200 hover:text-blue-600'}`}>
+                      <h4 className={`text-xs font-bold transition flex items-center gap-1.5 flex-wrap ${maskIdentity ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200 hover:text-red-700'}`}>
                         {maskIdentity ? MASK_STUDENT_NAME : item.student.name}
                         {myChild && (
                           <span className="text-[10px] font-black bg-emerald-600 text-white px-2 py-0.2 rounded-full">

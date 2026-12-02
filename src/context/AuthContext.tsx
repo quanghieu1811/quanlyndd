@@ -126,12 +126,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     try {
-      const idToken = await firebaseUser.getIdToken();
-      const resp = await fetch('/api/auth/google-login', {
+      let idToken = await firebaseUser.getIdToken();
+      let resp = await fetch('/api/auth/google-login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ idToken }),
       });
+      if (resp.status === 401) {
+        idToken = await firebaseUser.getIdToken(true);
+        resp = await fetch('/api/auth/google-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken }),
+        });
+      }
       const data = await resp.json().catch(() => ({}));
 
       if (resp.ok && data?.success && data?.token && data?.user) {
@@ -223,7 +231,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
       }
 
+      if (auth.currentUser) {
+        await signOut(auth).catch(() => {});
+      }
       setInMemoryBearerToken(data.token);
+      setIsFirebaseAdmin(false);
       setPendingGoogleUser(null);
       setLinkedGoogleEmail(null);
       setCurrentUser(mapServerUser(data.user));
@@ -394,7 +406,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     // Password writes require verified Firebase Admin (blocked for unauthenticated/non-admin in Firestore rules)
-    if (!isFirebaseAdminSignedIn()) {
+    const canWriteAsFirebaseAdmin =
+      isFirebaseAdminSignedIn() || Boolean(isFirebaseAdmin && auth.currentUser?.emailVerified);
+    if (!canWriteAsFirebaseAdmin) {
       return {
         success: false,
         message:
@@ -413,7 +427,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     targetUsername: string,
     newPass: string
   ): Promise<{ success: boolean; message?: string }> => {
-    if (!isFirebaseAdminSignedIn()) {
+    const canWriteAsFirebaseAdmin =
+      isFirebaseAdminSignedIn() || Boolean(isFirebaseAdmin && auth.currentUser?.emailVerified);
+    if (!canWriteAsFirebaseAdmin) {
       return {
         success: false,
         message: 'Vui lòng đăng nhập Admin bằng Google để thực hiện cấp lại mật khẩu trên Firestore.',

@@ -12,7 +12,9 @@ dotenv.config();
 const ADMIN_EMAILS = ['quanghieun370@gmail.com', 'quanghieu18112013@gmail.com'];
 const ADMIN_EMAIL = 'quanghieun370@gmail.com';
 const SESSION_SECRET = process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
-const GOOGLE_LINK_SECRET = process.env.GOOGLE_LINK_SECRET?.trim() || SESSION_SECRET;
+const PERSISTENT_GOOGLE_LINK_SECRET =
+  process.env.GOOGLE_LINK_SECRET?.trim() || process.env.SESSION_SECRET?.trim() || '';
+const GOOGLE_LINK_SECRET = PERSISTENT_GOOGLE_LINK_SECRET || SESSION_SECRET;
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
 function loadFirebaseConfigForServer() {
@@ -274,7 +276,8 @@ function serverStudentNameToUsername(name: string, classId?: string): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D');
+    .replace(/Đ/g, 'D')
+    .replace(/[^a-zA-Z0-9\s]/g, ' ');
   const words = noAccents.split(/\s+/).filter(Boolean);
   const base = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join('');
   return classId ? `${base}${classId}` : base;
@@ -1678,6 +1681,14 @@ app.post('/api/auth/google-login', async (req: Request, res: Response) => {
     }
 
     const linkRes = await firestoreRestGet('google_account_links', verified.uid, idToken);
+    if (linkRes.status !== 200 && linkRes.status !== 404) {
+      res.status(503).json({
+        success: false,
+        message: 'Tạm thời không thể kiểm tra liên kết Google trên hệ thống. Vui lòng thử lại sau giây lát.',
+      });
+      return;
+    }
+
     if (!linkRes.exists || !linkRes.data) {
       res.json({
         success: false,
@@ -1693,12 +1704,48 @@ app.post('/api/auth/google-login', async (req: Request, res: Response) => {
     const linkedUsername = String(linkData.linkedUsername || '').trim();
     const linkedRole = String(linkData.linkedRole || '').trim();
     const linkProof = String(linkData.linkProof || '').trim();
+    const emailMatches =
+      String(linkData.email || '').toLowerCase() === verified.email.toLowerCase();
+    const uidMatches = !linkData.uid || String(linkData.uid) === verified.uid;
 
-    if (
-      !linkedUsername ||
-      String(linkData.email || '').toLowerCase() !== verified.email.toLowerCase() ||
-      !verifyGoogleLinkProof(verified.uid, verified.email, linkedUsername, linkedRole, linkProof)
-    ) {
+    let linkVerified = false;
+    if (linkedUsername && emailMatches && uidMatches && linkProof) {
+      if (verifyGoogleLinkProof(verified.uid, verified.email, linkedUsername, linkedRole, linkProof)) {
+        linkVerified = true;
+      } else if (!PERSISTENT_GOOGLE_LINK_SECRET) {
+        // When running without a static GOOGLE_LINK_SECRET/SESSION_SECRET env var,
+        // ephemeral random secrets rotate on server restart or serverless cold start.
+        // Fall back to verifying the 1-to-1 Firestore reverse lock + account role + Admin allowlist
+        // so users who already linked once never get forced to re-link.
+        const reverseLockRes = await firestoreRestGet(
+          'username_google_links',
+          linkedUsername,
+          idToken
+        );
+        const reverseLockValid =
+          reverseLockRes.status === 200 &&
+          reverseLockRes.exists &&
+          reverseLockRes.data?.uid === verified.uid;
+
+        const isAdminTarget =
+          linkedUsername.toLowerCase() === 'admin' || linkedRole === 'admin';
+        if (reverseLockValid) {
+          if (isAdminTarget) {
+            linkVerified = ADMIN_EMAILS.includes(verified.email.toLowerCase());
+          } else {
+            const checkAccount = await resolveSystemAccount(linkedUsername);
+            if (
+              checkAccount &&
+              String(checkAccount.accountData.role || '') === linkedRole
+            ) {
+              linkVerified = true;
+            }
+          }
+        }
+      }
+    }
+
+    if (!linkVerified) {
       res.json({
         success: false,
         needsLinking: true,

@@ -731,7 +731,7 @@ function MainContent() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
+    <div className="min-h-screen bg-stone-50 dark:bg-[#0f0a0b] text-stone-800 dark:text-stone-100 flex flex-col font-sans transition-colors duration-200">
       {isMobileViewport && activeTab !== 'presentation_control' ? (
         <MobileScoreView
           activeTab={activeTab}
@@ -827,7 +827,7 @@ function MainContent() {
           <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-6 space-y-4">
         {/* Urgent Announcement Banner if active */}
         {urgentAnnouncement && (
-          <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-800 text-white p-3 sm:p-3.5 rounded-2xl shadow-sm flex items-center justify-between gap-3 text-xs">
+          <div className="bg-gradient-to-r from-red-800 via-red-700 to-rose-700 text-white p-3 sm:p-3.5 rounded-2xl shadow-sm flex items-center justify-between gap-3 text-xs border border-red-600/30">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="w-7 h-7 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
                 <Clock className="w-3.5 h-3.5 text-white" />
@@ -1069,7 +1069,7 @@ function MainContent() {
               <div className="pt-2">
                 <button
                   onClick={() => handleOpenLogin('Vui lòng đăng nhập bằng tài khoản Admin hoặc GVCN để sử dụng Chế độ Trình chiếu điểm.')}
-                  className="px-5 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs transition shadow-md cursor-pointer"
+                  className="px-5 py-2.5 rounded-2xl bg-red-700 hover:bg-red-800 text-white font-black text-xs transition shadow-md shadow-red-700/20 cursor-pointer"
                 >
                   Đăng nhập tài khoản GVCN / Admin
                 </button>
@@ -1099,7 +1099,7 @@ function MainContent() {
               <div className="pt-2">
                 <button
                   onClick={() => handleOpenLogin('Vui lòng đăng nhập bằng tài khoản Admin hoặc GVCN để truy cập Mục 4.')}
-                  className="px-5 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs transition shadow-md cursor-pointer"
+                  className="px-5 py-2.5 rounded-2xl bg-red-700 hover:bg-red-800 text-white font-black text-xs transition shadow-md shadow-red-700/20 cursor-pointer"
                 >
                   Đăng nhập tài khoản GVCN / Admin
                 </button>
@@ -1204,9 +1204,9 @@ function MainContent() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none flex items-center gap-2 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md text-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs font-semibold shadow-md border border-slate-200/80 dark:border-slate-700/80"
+          className="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none flex items-center gap-2 rounded-xl bg-white/95 dark:bg-[#181113]/95 backdrop-blur-md text-stone-700 dark:text-stone-200 px-3.5 py-2 text-xs font-semibold shadow-md border border-stone-200/80 dark:border-red-900/40"
         >
-          <Loader2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
+          <Loader2 className="w-3.5 h-3.5 text-red-600 dark:text-red-400 animate-spin shrink-0" />
           <span>Đang tải dữ liệu song song từ hệ thống...</span>
         </div>
       )}

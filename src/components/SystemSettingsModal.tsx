@@ -291,19 +291,19 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-purple-800 text-white p-5 sm:p-6 flex items-center justify-between shrink-0">
+        <div className="bg-gradient-to-r from-red-900 via-red-700 to-rose-700 text-white p-5 sm:p-6 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shadow-md">
-              <Settings className="w-6 h-6 text-white animate-spin-slow" />
+            <div className="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center shadow-md border border-white/20">
+              <Settings className="w-6 h-6 text-white" />
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-black tracking-tight text-white flex items-center gap-2">
                 <span>Cài Đặt Hệ Thống &amp; Tùy Biến Thông Tin</span>
-                <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-white/20 text-cyan-200">
+                <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-white/20 text-amber-200">
                   Toàn Quyền
                 </span>
               </h2>
-              <p className="text-xs text-blue-100/90 mt-0.5">
+              <p className="text-xs text-red-100/90 mt-0.5">
                 Tùy biến tên Trường, Lớp học, Niên khóa, Ban cán sự, Môn học &amp; Quy chuẩn thi đua
               </p>
             </div>
@@ -324,7 +324,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             onClick={() => setActiveTab('school')}
             className={`py-3 px-3.5 border-b-2 flex items-center gap-2 transition cursor-pointer shrink-0 ${
               activeTab === 'school'
-                ? 'border-blue-600 text-blue-700 dark:text-blue-400'
+                ? 'border-red-700 text-red-700 dark:text-red-400'
                 : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
@@ -336,7 +336,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             onClick={() => setActiveTab('classes')}
             className={`py-3 px-3.5 border-b-2 flex items-center gap-2 transition cursor-pointer shrink-0 ${
               activeTab === 'classes'
-                ? 'border-blue-600 text-blue-700 dark:text-blue-400'
+                ? 'border-red-700 text-red-700 dark:text-red-400'
                 : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
@@ -348,7 +348,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             onClick={() => setActiveTab('subjects')}
             className={`py-3 px-3.5 border-b-2 flex items-center gap-2 transition cursor-pointer shrink-0 ${
               activeTab === 'subjects'
-                ? 'border-blue-600 text-blue-700 dark:text-blue-400'
+                ? 'border-red-700 text-red-700 dark:text-red-400'
                 : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
@@ -360,7 +360,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             onClick={() => setActiveTab('contest_print')}
             className={`py-3 px-3.5 border-b-2 flex items-center gap-2 transition cursor-pointer shrink-0 ${
               activeTab === 'contest_print'
-                ? 'border-blue-600 text-blue-700 dark:text-blue-400'
+                ? 'border-red-700 text-red-700 dark:text-red-400'
                 : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
@@ -374,8 +374,8 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
           {/* TAB 1: TRƯỜNG & NIÊN KHÓA */}
           {activeTab === 'school' && (
             <div className="space-y-4">
-              <div className="bg-blue-50 dark:bg-blue-950/40 p-3.5 rounded-2xl border border-blue-100 dark:border-blue-900/50 flex items-start gap-2.5">
-                <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+              <div className="bg-red-50 dark:bg-red-950/40 p-3.5 rounded-2xl border border-red-100 dark:border-red-900/50 flex items-start gap-2.5">
+                <Sparkles className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
                 <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-[11px]">
                   Thay đổi thông tin tại đây sẽ ngay lập tức cập nhật trên thanh tiêu đề, chân trang, các biểu mẫu xuất báo cáo A4, bảng xếp loại thi đua và chứng nhận vinh danh.
                 </p>
@@ -391,7 +391,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     value={formData.schoolName}
                     onChange={(e) => setFormData({ ...formData, schoolName: e.target.value })}
                     placeholder="Ví dụ: Trường THCS Nguyễn Đăng Đạo"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-red-600 outline-none"
                   />
                 </div>
 
@@ -404,7 +404,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     value={formData.schoolShortName}
                     onChange={(e) => setFormData({ ...formData, schoolShortName: e.target.value })}
                     placeholder="Ví dụ: THCS NGUYỄN ĐĂNG ĐẠO"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-red-600 outline-none"
                   />
                 </div>
 
@@ -417,7 +417,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     value={formData.academicYear}
                     onChange={(e) => setFormData({ ...formData, academicYear: e.target.value })}
                     placeholder="Ví dụ: 2026 - 2027"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-red-600 outline-none"
                   />
                 </div>
 
@@ -430,7 +430,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     value={formData.locationName}
                     onChange={(e) => setFormData({ ...formData, locationName: e.target.value })}
                     placeholder="Ví dụ: Bắc Ninh, Hà Nội, TP. Hồ Chí Minh..."
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-red-600 outline-none"
                   />
                 </div>
 
@@ -441,7 +441,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   <select
                     value={formData.currentSemester}
                     onChange={(e) => setFormData({ ...formData, currentSemester: Number(e.target.value) as 1 | 2 })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-red-600 outline-none"
                   >
                     <option value={1}>Học kỳ 1 (Tuần 1 – 18)</option>
                     <option value={2}>Học kỳ 2 (Tuần 19 – 35)</option>
@@ -456,7 +456,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     type="date"
                     value={formData.startDate}
                     onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-red-600 outline-none cursor-pointer"
                   />
                   <span className="text-[10px] text-slate-400 mt-1 block">
                     Toàn bộ 35 tuần học và các tháng sẽ tự động tính toán lại theo mốc này.
@@ -471,7 +471,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     type="text"
                     value={formData.slogan}
                     onChange={(e) => setFormData({ ...formData, slogan: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-red-600 outline-none"
                   />
                 </div>
 
@@ -483,7 +483,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     type="text"
                     value={formData.motto}
                     onChange={(e) => setFormData({ ...formData, motto: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-red-600 outline-none"
                   />
                 </div>
 
@@ -497,7 +497,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     max={50}
                     value={formData.penaltyWarningThreshold}
                     onChange={(e) => setFormData({ ...formData, penaltyWarningThreshold: Number(e.target.value) || 6 })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-red-600 outline-none"
                   />
                   <span className="text-[10px] text-slate-400 mt-1 block">
                     Học sinh bị trừ trên mức này trong 1 tuần sẽ bị đánh dấu cảnh báo nhắc nhở / chép phạt.
@@ -511,7 +511,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   <select
                     value={formData.schoolPenaltyMultiplier}
                     onChange={(e) => setFormData({ ...formData, schoolPenaltyMultiplier: Number(e.target.value) || 2 })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-red-600 outline-none"
                   >
                     <option value={1}>x1 (Không nhân hệ số)</option>
                     <option value={2}>x2 (Gấp đôi điểm trừ theo quy chế)</option>
@@ -541,7 +541,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                         checked={formData.hideRankingScores || false}
                         onChange={(e) => setFormData({ ...formData, hideRankingScores: e.target.checked })}
                       />
-                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-700"></div>
                     </label>
                   </div>
                 </div>
@@ -564,7 +564,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                 {!isAddingClass && !editingClass && (
                   <button
                     onClick={handleOpenAddClass}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-xs cursor-pointer text-xs"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold transition shadow-xs cursor-pointer text-xs"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Thêm Lớp Mới</span>
@@ -574,9 +574,9 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
 
               {/* Add / Edit Class Form */}
               {(isAddingClass || editingClass) && (
-                <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-blue-200 dark:border-blue-800/60 space-y-4 animate-in fade-in duration-150">
+                <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-red-200 dark:border-red-800/60 space-y-4 animate-in fade-in duration-150">
                   <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2.5">
-                    <span className="font-black text-sm text-blue-700 dark:text-blue-300">
+                    <span className="font-black text-sm text-red-700 dark:text-red-300">
                       {isAddingClass ? '➕ Thêm Lớp Học Mới' : `✏️ Chỉnh Sửa Lớp ${editingClass?.name}`}
                     </span>
                     <button
@@ -791,7 +791,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     </button>
                     <button
                       onClick={handleSaveClass}
-                      className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-xs cursor-pointer"
+                      className="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold transition shadow-xs cursor-pointer"
                     >
                       Xác Nhận Lưu Lớp
                     </button>
@@ -808,7 +808,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                       key={cls.id}
                       className={`p-4 rounded-2xl border transition relative flex flex-col justify-between ${
                         isSelected
-                          ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 shadow-xs'
+                          ? 'border-red-500 bg-red-50/50 dark:bg-red-950/30 shadow-xs'
                           : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/40 hover:border-slate-300'
                       }`}
                     >
@@ -821,7 +821,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                             </span>
                           </span>
                           {isSelected && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-blue-600 text-white">
+                            <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-red-700 text-white">
                               Đang chọn
                             </span>
                           )}
@@ -834,18 +834,18 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                           </p>
                           <p>
                             <span className="font-semibold text-slate-700 dark:text-slate-300">Sĩ số:</span>{' '}
-                            {cls.totalStudents} học sinh
+                            <span className="tabular-nums">{cls.totalStudents}</span> học sinh
                           </p>
                           <p>
                             <span className="font-semibold text-slate-700 dark:text-slate-300">Điểm gốc:</span>{' '}
-                            {cls.baseScore ?? 100} điểm
+                            <span className="tabular-nums">{cls.baseScore ?? 100}</span> điểm
                           </p>
                           <p>
                             <span className="font-semibold text-slate-700 dark:text-slate-300">Lớp trưởng:</span>{' '}
                             {cls.loptruong || 'Chưa cập nhật'}
                           </p>
                           {cls.pilotStatus && (
-                            <p className="text-[10px] text-indigo-600 dark:text-indigo-400 font-medium">
+                            <p className="text-[10px] text-red-700 dark:text-red-400 font-medium">
                               {cls.pilotStatus}
                             </p>
                           )}
@@ -855,14 +855,14 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                       <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px]">
                         <button
                           onClick={() => onSelectClass?.(cls.id)}
-                          className="text-blue-600 hover:text-blue-700 font-bold transition cursor-pointer"
+                          className="text-red-700 hover:text-red-800 dark:text-red-400 font-bold transition cursor-pointer"
                         >
                           Chuyển sang lớp này
                         </button>
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => handleOpenEditClass(cls)}
-                            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition cursor-pointer"
+                            className="p-1.5 text-slate-500 hover:text-red-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition cursor-pointer"
                             title="Sửa thông tin lớp"
                           >
                             <Pencil className="w-3.5 h-3.5" />
@@ -886,8 +886,8 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
           {/* TAB 3: QUẢN LÝ MÔN HỌC */}
           {activeTab === 'subjects' && (
             <div className="space-y-4">
-              <div className="bg-blue-50 dark:bg-blue-950/40 p-3.5 rounded-2xl border border-blue-100 dark:border-blue-900/50 flex items-start gap-2.5">
-                <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+              <div className="bg-red-50 dark:bg-red-950/40 p-3.5 rounded-2xl border border-red-100 dark:border-red-900/50 flex items-start gap-2.5">
+                <BookOpen className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
                 <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-[11px]">
                   Danh mục môn học xuất hiện khi Tổ trưởng, Lớp trưởng hoặc GVCN nhập điểm thưởng/phạt cho học sinh. Bạn có thể tự do thêm môn mới, sửa tên môn hoặc xóa bớt các môn không áp dụng.
                 </p>
@@ -903,11 +903,11 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     if (e.key === 'Enter') handleAddSubject();
                   }}
                   placeholder="Nhập tên môn học mới (ví dụ: Tin học lập trình, Kỹ năng sống...)"
-                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-red-600 outline-none"
                 />
                 <button
                   onClick={handleAddSubject}
-                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5"
+                  className="px-4 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Thêm Môn</span>
@@ -920,7 +920,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                 <select
                   value={formData.defaultSubject}
                   onChange={(e) => setFormData({ ...formData, defaultSubject: e.target.value })}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-blue-700 dark:text-blue-400 outline-none cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-red-700 dark:text-red-400 outline-none cursor-pointer"
                 >
                   {formData.subjects.map((sub) => (
                     <option key={sub} value={sub}>
@@ -958,7 +958,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') handleSaveEditSubject(idx);
                               }}
-                              className="w-full px-2 py-1 rounded border border-blue-400 bg-white dark:bg-slate-900 text-xs font-bold outline-none"
+                              className="w-full px-2 py-1 rounded border border-red-400 bg-white dark:bg-slate-900 text-xs font-bold outline-none"
                               autoFocus
                             />
                             <button
@@ -990,7 +990,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                                   setEditingSubjectIndex(idx);
                                   setEditingSubjectValue(sub);
                                 }}
-                                className="p-1 text-slate-400 hover:text-blue-600 rounded transition cursor-pointer"
+                                className="p-1 text-slate-400 hover:text-red-700 rounded transition cursor-pointer"
                                 title="Sửa tên môn"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
@@ -1016,8 +1016,8 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
           {/* TAB 4: DỰ ÁN KHKT & MẪU IN BÁO CÁO */}
           {activeTab === 'contest_print' && (
             <div className="space-y-4">
-              <div className="bg-indigo-50 dark:bg-indigo-950/40 p-3.5 rounded-2xl border border-indigo-100 dark:border-indigo-900/50 flex items-start gap-2.5">
-                <Award className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+              <div className="bg-red-50 dark:bg-red-950/40 p-3.5 rounded-2xl border border-red-100 dark:border-red-900/50 flex items-start gap-2.5">
+                <Award className="w-4 h-4 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
                 <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-[11px]">
                   Tùy chỉnh biểu ngữ dự án KHKT xuất hiện trên thanh điều hướng và mẫu nhận xét mặc định của Giáo viên Chủ nhiệm khi in báo cáo A4 gửi Phụ huynh và Ban giám hiệu.
                 </p>
@@ -1040,7 +1040,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                       onChange={(e) => setFormData({ ...formData, showContestBadge: e.target.checked })}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600" />
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-700" />
                   </label>
                 </div>
 
@@ -1054,7 +1054,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                       value={formData.contestBadgeTitle}
                       onChange={(e) => setFormData({ ...formData, contestBadgeTitle: e.target.value })}
                       placeholder="Ví dụ: Dự án KHKT Cấp Thành Phố"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-red-600 outline-none"
                     />
                   </div>
                 )}
@@ -1072,7 +1072,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   value={formData.teacherDefaultNote}
                   onChange={(e) => setFormData({ ...formData, teacherDefaultNote: e.target.value })}
                   placeholder="Nhập lời nhận xét mẫu..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-medium focus:ring-2 focus:ring-blue-500 outline-none resize-none leading-relaxed"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-medium focus:ring-2 focus:ring-red-600 outline-none resize-none leading-relaxed"
                 />
               </div>
             </div>
@@ -1132,7 +1132,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
               type="button"
               onClick={handleSaveAll}
               disabled={isSaving}
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-xs shadow-md shadow-blue-600/20 active:scale-95 transition cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-red-700 to-rose-700 hover:from-red-800 hover:to-rose-800 text-white font-black text-xs shadow-md shadow-red-700/20 active:scale-95 transition cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
               <span>{isSaving ? 'Đang lưu...' : 'Lưu Tất Cả Thay Đổi'}</span>

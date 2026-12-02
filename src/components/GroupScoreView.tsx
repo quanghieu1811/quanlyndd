@@ -318,7 +318,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-blue-600 text-white font-black flex items-center justify-center text-lg shadow-md shadow-blue-500/20">
+              <div className="w-10 h-10 rounded-xl bg-red-700 text-white font-black flex items-center justify-center text-lg shadow-md shadow-red-700/20">
                 T{groupNumber}
               </div>
               <div>
@@ -373,7 +373,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
                 }`}
               >
-                <CalendarClock className="w-3.5 h-3.5 text-indigo-600" />
+                <CalendarClock className="w-3.5 h-3.5 text-red-600" />
                 <span>{isAllPermitted ? 'Cài đặt lịch khóa' : 'Xem lịch khóa sổ'}</span>
               </button>
             )}
@@ -382,7 +382,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
               onClick={onOpenRules}
               className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
             >
-              <HelpCircle className="w-3.5 h-3.5 text-blue-600" />
+              <HelpCircle className="w-3.5 h-3.5 text-red-600" />
               Xem Khung điểm PDF
             </button>
 
@@ -419,7 +419,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                     );
                   }
                 }}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition shadow-md shadow-blue-600/20 cursor-pointer active:scale-95"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-red-700 hover:bg-red-800 text-white transition shadow-md shadow-red-700/20 cursor-pointer active:scale-95"
                 title="Bấm để đăng nhập và nhập điểm thi đua"
               >
                 <Plus className="w-4 h-4" />
@@ -435,7 +435,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                 className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white transition shadow-md cursor-pointer active:scale-95 ${
                   activeSupplementalGrant && !leaderEntryStatus.canEnter && !isAllPermitted
                     ? 'bg-teal-600 hover:bg-teal-700 shadow-teal-600/20'
-                    : 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20'
+                    : 'bg-red-700 hover:bg-red-800 shadow-red-700/20'
                 }`}
               >
                 <Plus className="w-4 h-4" />
@@ -635,9 +635,9 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
 
         {/* Notice for Admins / BCS when week is locked or scheduled */}
         {isAllPermitted && currentUser && (
-          <div className="mt-4 rounded-xl bg-indigo-50/90 dark:bg-indigo-950/40 p-3 text-xs text-indigo-900 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between gap-3">
+          <div className="mt-4 rounded-xl bg-red-50/90 dark:bg-red-950/40 p-3 text-xs text-red-900 dark:text-red-200 border border-red-200 dark:border-red-800 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <ShieldAlert className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
               <span>
                 <b className="font-bold">Quyền Ban Quản trị ({currentUser?.displayName}): </b>
                 {isLocked
@@ -650,7 +650,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
             {onOpenWeekLockModal && (
               <button
                 onClick={onOpenWeekLockModal}
-                className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shrink-0 cursor-pointer shadow-xs transition"
+                className="px-2.5 py-1 rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold text-[11px] shrink-0 cursor-pointer shadow-xs transition"
               >
                 Cài đặt lịch
               </button>
@@ -673,11 +673,11 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
 
         {/* Guest Mode Notification (Anonymized Names, Visible Scores & Rankings) */}
         {!currentUser && (
-          <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-blue-50/90 dark:bg-blue-950/40 p-3.5 text-xs text-blue-900 dark:text-blue-200 border border-blue-200 dark:border-blue-800">
+          <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-red-50/90 dark:bg-red-950/40 p-3.5 text-xs text-red-900 dark:text-red-200 border border-red-200 dark:border-red-800">
             <div className="flex items-start sm:items-center gap-2.5">
-              <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5 sm:mt-0" />
+              <Eye className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5 sm:mt-0" />
               <div>
-                <span className="font-bold text-blue-950 dark:text-blue-100">
+                <span className="font-bold text-red-950 dark:text-red-100">
                   Chế độ Khách (Ẩn danh tên học sinh):
                 </span>{' '}
                 Điểm số và thứ hạng của Tổ {groupNumber} được hiển thị công khai. Tên từng học sinh được ẩn danh để bảo vệ quyền riêng tư — đăng nhập tài khoản <b>Phụ huynh (PHHS)</b> để xem tên con em mình.
@@ -690,7 +690,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                     `Đăng nhập tài khoản Phụ huynh (PHHS) để hiển thị tên con em mình tại Tổ ${groupNumber}.`
                   )
                 }
-                className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition cursor-pointer self-start sm:self-auto"
+                className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold text-xs shadow-xs transition cursor-pointer self-start sm:self-auto"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 Đăng nhập
@@ -726,7 +726,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
             <div>
               <span className="font-bold">Chế độ chỉ xem: </span>
               Tài khoản hiện tại là <b className="font-semibold">{currentUser?.displayName} ({currentUser?.username})</b>.
-              Chỉ có tài khoản <b className="text-blue-700 dark:text-blue-400">to{groupNumber}</b>, hoặc Ban quản lý (<b className="text-blue-700 dark:text-blue-400">admin, gvcn, loptruong, loppho</b>) mới có quyền nhập và xóa điểm cho Tổ {groupNumber}.
+              Chỉ có tài khoản <b className="text-red-700 dark:text-red-400">to{groupNumber}</b>, hoặc Ban quản lý (<b className="text-red-700 dark:text-red-400">admin, gvcn, loptruong, loppho</b>) mới có quyền nhập và xóa điểm cho Tổ {groupNumber}.
             </div>
           </div>
         )}
@@ -735,46 +735,46 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-4 pt-4 border-t border-slate-100">
           <div className="bg-slate-50/80 p-3 rounded-xl border border-slate-100">
             <span className="text-[11px] font-medium text-slate-500 block">Sĩ số tổ</span>
-            <span className="text-lg font-black text-slate-800 flex items-center gap-1">
+            <span className="text-lg font-black text-slate-800 flex items-center gap-1 tabular-nums">
               <Users className="w-4 h-4 text-slate-400" /> {groupStats.totalStudents} HS
             </span>
           </div>
 
           <div className="bg-emerald-50/50 p-3 rounded-xl border border-emerald-100">
             <span className="text-[11px] font-medium text-emerald-700 block">Tổng Điểm Cộng</span>
-            <span className={`text-lg font-black ${shouldHideScores ? 'text-slate-400' : 'text-emerald-600'}`}>
+            <span className={`text-lg font-black tabular-nums ${shouldHideScores ? 'text-slate-400' : 'text-emerald-600'}`}>
               {shouldHideScores ? MASK_SCORE : `+${groupStats.totalPlus} đ`}
             </span>
           </div>
 
           <div className="bg-rose-50/50 p-3 rounded-xl border border-rose-100">
             <span className="text-[11px] font-medium text-rose-700 block">Tổng Điểm Trừ</span>
-            <span className={`text-lg font-black ${shouldHideScores ? 'text-slate-400' : 'text-rose-600'}`}>
+            <span className={`text-lg font-black tabular-nums ${shouldHideScores ? 'text-slate-400' : 'text-rose-600'}`}>
               {shouldHideScores ? MASK_SCORE : `-${groupStats.totalMinus} đ`}
             </span>
           </div>
 
-          <div className="bg-blue-50/50 p-3 rounded-xl border border-blue-100">
-            <span className="text-[11px] font-medium text-blue-700 block">Tổng điểm tổ</span>
+          <div className="bg-red-50/60 p-3 rounded-xl border border-red-200/80">
+            <span className="text-[11px] font-medium text-red-700 block">Tổng điểm tổ</span>
             <span
-              className={`text-lg font-black ${
-                shouldHideScores ? 'text-slate-400' : (groupStats.totalScore >= 0 ? 'text-blue-700' : 'text-rose-600')
+              className={`text-lg font-black tabular-nums ${
+                shouldHideScores ? 'text-slate-400' : (groupStats.totalScore >= 0 ? 'text-red-700' : 'text-rose-600')
               }`}
             >
               {shouldHideScores ? MASK_SCORE : `${groupStats.totalScore >= 0 ? `+${groupStats.totalScore}` : groupStats.totalScore} đ`}
             </span>
           </div>
 
-          <div className="bg-indigo-50/50 p-3 rounded-xl border border-indigo-100">
-            <span className="text-[11px] font-medium text-indigo-700 block">Điểm trung bình (ĐTB)</span>
-            <span className={`text-lg font-black ${shouldHideScores ? 'text-slate-400' : 'text-indigo-700'}`}>
+          <div className="bg-red-50/40 p-3 rounded-xl border border-red-100">
+            <span className="text-[11px] font-medium text-red-700 block">Điểm trung bình (ĐTB)</span>
+            <span className={`text-lg font-black tabular-nums ${shouldHideScores ? 'text-slate-400' : 'text-red-800'}`}>
               {shouldHideScores ? MASK_SCORE : groupStats.averageScore} <span className="text-xs font-normal text-slate-500">{shouldHideScores ? '' : 'đ/HS'}</span>
             </span>
           </div>
 
           <div className="bg-amber-50/50 p-3 rounded-xl border border-amber-100">
             <span className="text-[11px] font-medium text-amber-700 block">Hạng thi đua lớp</span>
-            <span className={`text-lg font-black ${shouldHideScores ? 'text-slate-400' : 'text-amber-700'} flex items-center gap-1`}>
+            <span className={`text-lg font-black tabular-nums ${shouldHideScores ? 'text-slate-400' : 'text-amber-700'} flex items-center gap-1`}>
               <Award className="w-4 h-4 text-amber-500" /> {shouldHideScores ? MASK_RANK : `Hạng ${groupStats.currentRank}`}
             </span>
           </div>
@@ -789,7 +789,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
               Bảng điểm thi đua Tổ {groupNumber} (Tuần {currentWeek})
             </h2>
             <span className="text-xs text-slate-400">({filteredStudentRows.length} học sinh)</span>
-            <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold">
+            <span className="px-2 py-0.5 rounded-lg bg-red-50 text-red-700 border border-red-200 text-[11px] font-bold">
               Tự động xếp theo hạng
             </span>
           </div>
@@ -802,7 +802,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
               onChange={(e) => setSearchTerm(e.target.value)}
               disabled={!currentUser || shouldHideScores}
               placeholder={!currentUser ? 'Ẩn danh chế độ Khách...' : 'Tìm theo tên học sinh...'}
-              className="w-full rounded-xl border border-slate-200 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:bg-slate-50 disabled:text-slate-400"
+              className="w-full rounded-xl border border-slate-200 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 disabled:bg-slate-50 disabled:text-slate-400"
             />
           </div>
         </div>
@@ -833,7 +833,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                     key={row.student.id}
                     className={`transition ${
                       myChild
-                        ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-l-4 border-l-emerald-500 hover:bg-emerald-100/60'
+                        ? 'bg-emerald-50/80 dark:bg-emerald-950/40 ring-1 ring-inset ring-emerald-400/70 hover:bg-emerald-100/60'
                         : row.isPenaltyWarning && !hideScores
                         ? 'bg-rose-50/30 hover:bg-slate-50/70'
                         : 'hover:bg-slate-50/70'
@@ -862,7 +862,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                               currentUser && !hideScores ? (
                                 <button
                                   onClick={() => handleOpenProgress(row.student)}
-                                  className="text-left font-bold text-slate-500 italic hover:text-blue-600 hover:underline transition cursor-pointer"
+                                  className="text-left font-bold text-slate-500 italic hover:text-red-700 hover:underline transition cursor-pointer"
                                   title="Bấm để xem biểu đồ và lịch sử thi đua của học sinh này qua các tuần (đã ẩn danh tên)"
                                 >
                                   {MASK_STUDENT_NAME}
@@ -875,7 +875,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                             ) : (
                               <button
                                 onClick={() => handleOpenProgress(row.student)}
-                                className="text-left font-bold text-slate-800 hover:text-blue-600 hover:underline transition cursor-pointer"
+                                className="text-left font-bold text-slate-800 hover:text-red-700 hover:underline transition cursor-pointer"
                                 title="Bấm để xem biểu đồ và lịch sử thi đua của bạn này qua các tuần"
                               >
                                 {row.student.name}
@@ -894,9 +894,9 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                                   row.student.roleInGroup.includes('Lớp trưởng')
                                     ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300'
                                     : row.student.roleInGroup.includes('Tổ trưởng')
-                                    ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border-blue-200'
+                                    ? 'bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300 border-red-200'
                                     : row.student.roleInGroup.includes('Lớp phó')
-                                    ? 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border-indigo-200'
+                                    ? 'bg-stone-100 dark:bg-stone-900 text-stone-800 dark:text-stone-300 border-stone-300'
                                     : row.student.roleInGroup.includes('Sao đỏ')
                                     ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200'
                                     : row.student.roleInGroup.includes('CNTT')
@@ -933,7 +933,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                           <Lock className="w-3 h-3 text-slate-400" /> {MASK_SCORE}
                         </span>
                       ) : (
-                        <span className="inline-block px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100 font-bold text-xs">
+                        <span className="inline-block px-2.5 py-1 rounded-lg bg-stone-100 text-stone-700 border border-stone-200 font-bold text-xs">
                           {currentWeek >= (row.student.startWeek || 1)
                             ? (row.student.baseScore ?? selectedClass?.baseScore ?? 100)
                             : 0}
@@ -1035,7 +1035,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                               row.totalScore >= 100
                                 ? 'bg-emerald-100/80 text-emerald-800'
                                 : row.totalScore >= 80
-                                ? 'bg-blue-100/80 text-blue-800'
+                                ? 'bg-amber-100/80 text-amber-800'
                                 : 'bg-rose-100/80 text-rose-800'
                             }`}
                           >
@@ -1096,7 +1096,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                           {canEdit && (
                             <button
                               onClick={() => handleOpenAddPoint(row.student)}
-                              className="px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 font-semibold text-xs transition cursor-pointer flex items-center gap-1 shrink-0 active:scale-95"
+                              className="px-2.5 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 font-semibold text-xs transition cursor-pointer flex items-center gap-1 shrink-0 active:scale-95"
                             >
                               <Plus className="w-3.5 h-3.5" />
                               Nhập điểm
@@ -1137,9 +1137,9 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                           <button
                             onClick={() => handleOpenProgress(row.student)}
                             title="Bấm xem biểu đồ và lịch sử thi đua của học sinh này qua các tuần"
-                            className="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 hover:text-indigo-800 border border-indigo-200 font-semibold text-xs transition cursor-pointer flex items-center gap-1 shrink-0"
+                            className="px-2.5 py-1.5 rounded-lg bg-stone-100 text-stone-700 hover:bg-red-50 hover:text-red-700 border border-stone-200 font-semibold text-xs transition cursor-pointer flex items-center gap-1 shrink-0"
                           >
-                            <TrendingUp className="w-3.5 h-3.5 text-indigo-600" />
+                            <TrendingUp className="w-3.5 h-3.5 text-red-600" />
                             <span className="hidden sm:inline">Qua các tuần</span>
                           </button>
                         </div>

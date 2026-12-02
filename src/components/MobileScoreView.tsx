@@ -1009,7 +1009,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-24">
+    <div className="min-h-screen bg-stone-50 dark:bg-[#0f0a0b] text-slate-900 dark:text-slate-100 pb-24">
       {/* =================================================================== */}
       {/* COMPACT STICKY TOP BAR (52px)                                       */}
       {/* =================================================================== */}
@@ -1038,7 +1038,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
           <button
             type="button"
             onClick={onOpenAiAssistant}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-blue-600 dark:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-red-600 dark:text-red-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
             aria-label="Mở Trợ lý AI"
             title="Trợ lý AI"
           >
@@ -1078,7 +1078,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
             title="Menu & Tài khoản"
           >
             {currentUser ? (
-              <span className="w-7 h-7 rounded-lg bg-blue-600 text-white text-xs font-bold flex items-center justify-center">
+              <span className="w-7 h-7 rounded-lg bg-red-700 text-white text-xs font-bold flex items-center justify-center">
                 {currentUser.username.slice(0, 2).toUpperCase()}
               </span>
             ) : (
@@ -1097,7 +1097,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
       <main className="w-full max-w-5xl mx-auto px-3.5 pt-3.5 space-y-4">
         {/* Urgent Announcement Banner */}
         {urgentAnnouncement && (
-          <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-800 text-white p-3 rounded-2xl shadow-sm flex items-center justify-between gap-2.5 text-xs">
+          <div className="bg-gradient-to-r from-red-800 via-red-700 to-rose-700 text-white p-3 rounded-2xl shadow-sm flex items-center justify-between gap-2.5 text-xs">
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-7 h-7 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
                 <Clock className="w-3.5 h-3.5 text-white" />
@@ -1200,7 +1200,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       onClick={() =>
                         onOpenLogin('Vui lòng đăng nhập bằng tài khoản Admin hoặc GVCN để truy cập Mục 4.')
                       }
-                      className="min-h-[44px] px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer"
+                      className="min-h-[44px] px-5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs cursor-pointer"
                     >
                       Đăng nhập tài khoản GVCN / Admin
                     </button>
@@ -1323,7 +1323,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                         </h2>
                       </div>
                       <div className="text-right">
-                        <div className="text-2xl font-bold tabular-nums text-blue-700 dark:text-blue-400">
+                        <div className="text-2xl font-bold tabular-nums text-red-700 dark:text-red-400">
                           {shouldHideGlobal || isWeekHidden ? MASK_SCORE : `${childWeekRow.total}đ`}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
@@ -1374,7 +1374,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                         <button
                           type="button"
                           onClick={() => openStudentInPersonalTab(myChild)}
-                          className="min-h-[44px] rounded-xl bg-blue-600 text-white text-xs font-semibold cursor-pointer active:scale-[0.98] transition"
+                          className="min-h-[44px] rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-semibold cursor-pointer active:scale-[0.98] transition"
                         >
                           Biểu đồ cả kỳ
                         </button>
@@ -1392,7 +1392,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigateTab('class_ranking')}
-                      className="text-xs font-semibold text-blue-600 dark:text-blue-400 min-h-[44px] px-2 flex items-center cursor-pointer"
+                      className="text-xs font-semibold text-red-700 dark:text-red-400 min-h-[44px] px-2 flex items-center cursor-pointer"
                     >
                       2.1 Bảng xếp hạng
                     </button>
@@ -1409,7 +1409,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                             setActiveGroup(g.group);
                             onNavigateTab(`group_${g.group}`);
                           }}
-                          className="text-left bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 hover:border-blue-400 dark:hover:border-blue-600 transition cursor-pointer active:scale-[0.98] min-h-[100px] flex flex-col justify-between"
+                          className="text-left bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 hover:border-red-400 dark:hover:border-red-600 transition cursor-pointer active:scale-[0.98] min-h-[100px] flex flex-col justify-between"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-sm font-bold text-slate-900 dark:text-white">
@@ -1421,7 +1421,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           </div>
 
                           <div className="mt-2">
-                            <div className="text-2xl font-bold tabular-nums text-blue-700 dark:text-blue-400">
+                            <div className="text-2xl font-bold tabular-nums text-red-700 dark:text-red-400">
                               {hidden ? MASK_SCORE : g.averageScore}
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
@@ -1508,7 +1508,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       }}
                       className="min-h-[54px] px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5 text-left cursor-pointer active:scale-[0.98] transition"
                     >
-                      <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                      <Layers className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
                           2.3.1 Ma trận 35 tuần
@@ -1547,7 +1547,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                         }}
                         className="min-h-[54px] px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5 text-left cursor-pointer active:scale-[0.98] transition"
                       >
-                        <Scale className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                        <Scale className="w-4 h-4 text-red-700 dark:text-red-400 shrink-0" />
                         <div className="min-w-0">
                           <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
                             2.3.4 So sánh 2 bạn
@@ -1564,7 +1564,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       onClick={() => onNavigateTab('dashboard')}
                       className="min-h-[54px] px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5 text-left cursor-pointer active:scale-[0.98] transition"
                     >
-                      <BarChart3 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <BarChart3 className="w-4 h-4 text-red-700 dark:text-red-400 shrink-0" />
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
                           3. Bảng điều khiển
@@ -1581,7 +1581,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                         onClick={() => onNavigateTab('export_results')}
                         className="min-h-[54px] px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5 text-left cursor-pointer active:scale-[0.98] transition"
                       >
-                        <Printer className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                        <Printer className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                         <div className="min-w-0">
                           <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
                             4. In &amp; Báo cáo
@@ -1619,7 +1619,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       onClick={() => onNavigateTab('parent_submissions')}
                       className="min-h-[54px] px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5 text-left cursor-pointer active:scale-[0.98] transition"
                     >
-                      <FolderCheck className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                      <FolderCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
                           6. Nộp hồ sơ PHHS
@@ -1635,7 +1635,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       onClick={() => onNavigateTab('student_confessions')}
                       className="min-h-[54px] px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5 text-left cursor-pointer active:scale-[0.98] transition"
                     >
-                      <MessageSquareHeart className="w-4 h-4 text-pink-600 dark:text-pink-400 shrink-0" />
+                      <MessageSquareHeart className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
                           7. Tâm tư của em
@@ -1668,7 +1668,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                         onClick={onOpenCityContest}
                         className="min-h-[54px] px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5 text-left cursor-pointer active:scale-[0.98] transition"
                       >
-                        <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                        <Sparkles className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
                         <div className="min-w-0">
                           <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
                             Dự án KHKT TP
@@ -1701,7 +1701,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       }}
                       className={`min-h-[44px] rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
                         activeGroup === g
-                          ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                          ? 'bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 shadow-xs'
                           : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
@@ -1716,7 +1716,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
                       ĐTB Tổ {activeGroup}
                     </div>
-                    <div className="text-lg font-bold tabular-nums text-blue-700 dark:text-blue-400">
+                    <div className="text-lg font-bold tabular-nums text-red-700 dark:text-red-400">
                       {isGroupHidden(activeGroup) ? MASK_SCORE : activeGroupStats.averageScore}
                     </div>
                   </div>
@@ -1827,7 +1827,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           `Vui lòng đăng nhập với tài khoản Tổ trưởng (to${activeGroup}) hoặc Ban Quản lý để nhập điểm Tổ ${activeGroup}.`
                         )
                       }
-                      className="flex-1 min-h-[44px] px-3 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="flex-1 min-h-[44px] px-3 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
                       <span>Đăng nhập để nhập điểm</span>
@@ -1842,7 +1842,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       className={`flex-1 min-h-[44px] px-3 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
                         activeSupplementalGrant && !leaderEntryStatus.canEnter && !isAllPermitted
                           ? 'bg-teal-600'
-                          : 'bg-blue-600'
+                          : 'bg-red-700 hover:bg-red-800'
                       }`}
                     >
                       <Plus className="w-4 h-4" />
@@ -1873,7 +1873,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     onClick={onOpenRules}
                     className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
                   >
-                    <BookOpen className="w-4 h-4 text-blue-600" />
+                    <BookOpen className="w-4 h-4 text-red-600 dark:text-red-400" />
                     <span>Nội quy</span>
                   </button>
                 </div>
@@ -1895,7 +1895,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                             ? 'Danh sách đang ẩn...'
                             : `Tìm học sinh Tổ ${activeGroup}...`
                         }
-                        className="w-full min-h-[44px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 pl-9 pr-3 text-sm outline-none focus:border-blue-500 disabled:opacity-60"
+                        className="w-full min-h-[44px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 pl-9 pr-3 text-sm outline-none focus:border-red-500 disabled:opacity-60"
                       />
                     </div>
                   </div>
@@ -1912,7 +1912,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenLogin('Đăng nhập để xem tên học sinh và chi tiết ghi nhận.')}
-                        className="min-h-[36px] px-2.5 rounded-lg bg-blue-600 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                        className="min-h-[36px] px-2.5 rounded-lg bg-red-700 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
                       >
                         <LogIn className="w-3.5 h-3.5" />
                         <span>Đăng nhập</span>
@@ -1969,7 +1969,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                     {row.student.roleInGroup && row.student.roleInGroup !== 'Thành viên' && (
                                       <>
                                         <span aria-hidden="true">·</span>
-                                        <span className="text-blue-700 dark:text-blue-400 font-medium">
+                                        <span className="text-red-700 dark:text-red-400 font-medium">
                                           {row.student.roleInGroup}
                                         </span>
                                       </>
@@ -2011,7 +2011,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                       row.total >= 100
                                         ? 'text-emerald-700 dark:text-emerald-400'
                                         : row.total >= 80
-                                        ? 'text-blue-700 dark:text-blue-400'
+                                        ? 'text-amber-700 dark:text-amber-400'
                                         : 'text-rose-600 dark:text-rose-400'
                                     }`}
                                   >
@@ -2049,7 +2049,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     onClick={() => onNavigateTab('class_ranking')}
                     className={`min-h-[44px] px-1 rounded-xl text-xs font-bold cursor-pointer transition truncate ${
                       rankingSubMode === 'week'
-                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                        ? 'bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 shadow-xs'
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -2060,7 +2060,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     onClick={() => onNavigateTab('monthly_ranking')}
                     className={`min-h-[44px] px-1 rounded-xl text-xs font-bold cursor-pointer transition truncate ${
                       rankingSubMode === 'month'
-                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                        ? 'bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 shadow-xs'
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -2074,7 +2074,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     }}
                     className={`min-h-[44px] px-1 rounded-xl text-xs font-bold cursor-pointer transition truncate ${
                       rankingSubMode === 'monthly_leaderboard'
-                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                        ? 'bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 shadow-xs'
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -2089,7 +2089,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       }}
                       className={`min-h-[44px] px-1 rounded-xl text-xs font-bold cursor-pointer transition truncate ${
                         rankingSubMode === 'comparison'
-                          ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                          ? 'bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 shadow-xs'
                           : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
@@ -2132,7 +2132,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                         onClick={() => setWeeklyScope('current_week')}
                         className={`min-h-[40px] rounded-lg text-xs font-bold cursor-pointer transition ${
                           weeklyScope === 'current_week'
-                            ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-2xs'
+                            ? 'bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 shadow-2xs'
                             : 'text-slate-600 dark:text-slate-300'
                         }`}
                       >
@@ -2143,7 +2143,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                         onClick={() => setWeeklyScope('all_weeks')}
                         className={`min-h-[40px] rounded-lg text-xs font-bold cursor-pointer transition ${
                           weeklyScope === 'all_weeks'
-                            ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-2xs'
+                            ? 'bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 shadow-2xs'
                             : 'text-slate-600 dark:text-slate-300'
                         }`}
                       >
@@ -2225,7 +2225,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                       </div>
                                     </div>
 
-                                    <div className="text-lg font-bold tabular-nums text-blue-700 dark:text-blue-400">
+                                    <div className="text-lg font-bold tabular-nums text-red-700 dark:text-red-400">
                                       {effectiveHideWeekly ? MASK_SCORE : g.averageScore}
                                     </div>
                                   </div>
@@ -2234,7 +2234,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                     <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                                       <div
                                         className={`h-full rounded-full ${
-                                          g.rank === 1 ? 'bg-amber-500' : 'bg-blue-600'
+                                          g.rank === 1 ? 'bg-amber-500' : 'bg-red-600'
                                         }`}
                                         style={{ width: `${barPct}%` }}
                                       />
@@ -2301,7 +2301,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           onClick={() => setSelectedMonth(m.month)}
                           className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition ${
                             selectedMonth === m.month
-                              ? 'bg-blue-600 text-white'
+                              ? 'bg-red-700 text-white'
                               : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
                           }`}
                         >
@@ -2346,7 +2346,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                               </div>
                             </div>
                           </div>
-                          <div className="text-lg font-bold tabular-nums text-blue-700 dark:text-blue-400">
+                          <div className="text-lg font-bold tabular-nums text-red-700 dark:text-red-400">
                             {isCurrentMonthHidden ? MASK_SCORE : g.averageScore}
                           </div>
                         </div>
@@ -2447,9 +2447,9 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setPickerTarget('compareA')}
-                            className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-left min-h-[60px] cursor-pointer"
+                            className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-left min-h-[60px] cursor-pointer"
                           >
-                            <div className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 flex items-center justify-between">
+                            <div className="text-[11px] font-semibold text-red-600 dark:text-red-400 flex items-center justify-between">
                               <span>Học sinh A</span>
                               <ChevronDown className="w-3.5 h-3.5" />
                             </div>
@@ -2461,9 +2461,9 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setPickerTarget('compareB')}
-                            className="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-left cursor-pointer min-h-[60px]"
+                            className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-left cursor-pointer min-h-[60px]"
                           >
-                            <div className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 flex items-center justify-between">
+                            <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 flex items-center justify-between">
                               <span>Học sinh B</span>
                               <ChevronDown className="w-3.5 h-3.5" />
                             </div>
@@ -2475,13 +2475,13 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
 
                         <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-100 dark:border-slate-800 rounded-xl overflow-hidden text-xs tabular-nums">
                           <div className="grid grid-cols-3 p-2.5 bg-slate-50 dark:bg-slate-800/60 font-bold text-center">
-                            <span className="text-blue-700 dark:text-blue-400">
+                            <span className="text-red-700 dark:text-red-400">
                               {personalStats.totalNet}đ
                             </span>
                             <span className="text-slate-500 dark:text-slate-400 font-normal">
                               Tổng điểm
                             </span>
-                            <span className="text-purple-700 dark:text-purple-400">
+                            <span className="text-amber-700 dark:text-amber-400">
                               {summaryB.net}đ
                             </span>
                           </div>
@@ -2518,15 +2518,15 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                             >
                               <CartesianGrid
                                 strokeDasharray="3 3"
-                                stroke={isDark ? '#1e293b' : '#f1f5f9'}
+                                stroke={isDark ? '#2f2024' : '#f1f5f9'}
                               />
                               <XAxis dataKey="weekName" tick={{ fontSize: 11 }} stroke="#94a3b8" />
                               <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" />
                               <Tooltip
                                 contentStyle={{
-                                  backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                                  backgroundColor: isDark ? '#181113' : '#ffffff',
                                   borderRadius: '12px',
-                                  border: `1px solid ${isDark ? '#1e293b' : '#e2e8f0'}`,
+                                  border: `1px solid ${isDark ? '#2f2024' : '#e2e8f0'}`,
                                   fontSize: '12px',
                                 }}
                               />
@@ -2534,7 +2534,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                 type="monotone"
                                 dataKey="diemBan"
                                 name={compareALabel}
-                                stroke="#2563eb"
+                                stroke="#dc2626"
                                 strokeWidth={2.5}
                                 dot={{ r: 3 }}
                                 connectNulls={false}
@@ -2543,7 +2543,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                 type="monotone"
                                 dataKey="diemB"
                                 name={compareBLabel}
-                                stroke="#9333ea"
+                                stroke="#d97706"
                                 strokeWidth={2.5}
                                 dot={{ r: 3 }}
                                 connectNulls={false}
@@ -2583,7 +2583,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       }}
                       className={`min-h-[44px] rounded-xl text-xs font-bold cursor-pointer transition ${
                         studentSubMode === 'detail'
-                          ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                          ? 'bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 shadow-xs'
                           : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
@@ -2597,7 +2597,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       }}
                       className={`min-h-[44px] rounded-xl text-xs font-bold cursor-pointer transition ${
                         studentSubMode === 'matrix'
-                          ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                          ? 'bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 shadow-xs'
                           : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
@@ -2615,7 +2615,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenLogin('Đăng nhập để xem biểu đồ và tên học sinh.')}
-                      className="min-h-[36px] px-2.5 rounded-lg bg-blue-600 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      className="min-h-[36px] px-2.5 rounded-lg bg-red-700 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
                     >
                       <LogIn className="w-3.5 h-3.5" />
                       <span>Đăng nhập</span>
@@ -2671,7 +2671,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                             <div className="text-[11px] text-slate-500 dark:text-slate-400">
                               Hiện tại
                             </div>
-                            <div className="text-base font-bold text-blue-700 dark:text-blue-400">
+                            <div className="text-base font-bold text-red-700 dark:text-red-400">
                               {personalStats.totalNet}đ
                             </div>
                           </div>
@@ -2715,7 +2715,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                               onClick={() => setChartType('net_trend')}
                               className={`min-h-[34px] px-2.5 rounded-lg text-xs font-semibold cursor-pointer ${
                                 chartType === 'net_trend'
-                                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-2xs'
+                                  ? 'bg-white dark:bg-[#181113] text-red-700 dark:text-red-400 shadow-2xs'
                                   : 'text-slate-600 dark:text-slate-300'
                               }`}
                             >
@@ -2726,7 +2726,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                               onClick={() => setChartType('plus_minus_bar')}
                               className={`min-h-[34px] px-2.5 rounded-lg text-xs font-semibold cursor-pointer ${
                                 chartType === 'plus_minus_bar'
-                                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-2xs'
+                                  ? 'bg-white dark:bg-[#181113] text-red-700 dark:text-red-400 shadow-2xs'
                                   : 'text-slate-600 dark:text-slate-300'
                               }`}
                             >
@@ -2744,15 +2744,15 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                               >
                                 <CartesianGrid
                                   strokeDasharray="3 3"
-                                  stroke={isDark ? '#1e293b' : '#f1f5f9'}
+                                  stroke={isDark ? '#2f2024' : '#f1f5f9'}
                                 />
                                 <XAxis dataKey="weekName" tick={{ fontSize: 11 }} stroke="#94a3b8" />
                                 <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" />
                                 <Tooltip
                                   contentStyle={{
-                                    backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                                    backgroundColor: isDark ? '#181113' : '#ffffff',
                                     borderRadius: '12px',
-                                    border: `1px solid ${isDark ? '#1e293b' : '#e2e8f0'}`,
+                                    border: `1px solid ${isDark ? '#2f2024' : '#e2e8f0'}`,
                                     fontSize: '12px',
                                   }}
                                 />
@@ -2760,7 +2760,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                   type="monotone"
                                   dataKey="diemBan"
                                   name="Điểm"
-                                  stroke="#2563eb"
+                                  stroke="#dc2626"
                                   strokeWidth={2.5}
                                   dot={{ r: 3 }}
                                   connectNulls={false}
@@ -2783,15 +2783,15 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                               >
                                 <CartesianGrid
                                   strokeDasharray="3 3"
-                                  stroke={isDark ? '#1e293b' : '#f1f5f9'}
+                                  stroke={isDark ? '#2f2024' : '#f1f5f9'}
                                 />
                                 <XAxis dataKey="weekName" tick={{ fontSize: 11 }} stroke="#94a3b8" />
                                 <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" />
                                 <Tooltip
                                   contentStyle={{
-                                    backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                                    backgroundColor: isDark ? '#181113' : '#ffffff',
                                     borderRadius: '12px',
-                                    border: `1px solid ${isDark ? '#1e293b' : '#e2e8f0'}`,
+                                    border: `1px solid ${isDark ? '#2f2024' : '#e2e8f0'}`,
                                     fontSize: '12px',
                                   }}
                                 />
@@ -2826,7 +2826,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                 onClick={() => setActivityFilter(f.key)}
                                 className={`min-h-[36px] px-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition truncate ${
                                   activityFilter === f.key
-                                    ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-2xs'
+                                    ? 'bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 shadow-2xs'
                                     : 'text-slate-600 dark:text-slate-300'
                                 }`}
                               >
@@ -2947,7 +2947,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           onClick={() => setMatrixGroupFilter(g)}
                           className={`min-h-[40px] px-3 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
                             matrixGroupFilter === g
-                              ? 'bg-blue-600 text-white'
+                              ? 'bg-red-700 text-white'
                               : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
                           }`}
                         >
@@ -3026,7 +3026,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                   <td className="px-2.5 py-2.5 text-center font-bold text-amber-700 dark:text-amber-400">
                                     {hideScore ? `#${MASK_RANK}` : `#${item.classRank}`}
                                   </td>
-                                  <td className="px-2.5 py-2.5 text-right font-bold text-blue-700 dark:text-blue-400">
+                                  <td className="px-2.5 py-2.5 text-right font-bold text-red-700 dark:text-red-400">
                                     {hideScore ? MASK_SCORE : item.netScore}
                                   </td>
                                   {matrixData.weeks.map((w) => (
@@ -3103,7 +3103,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                 }}
                 className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors ${
                   active
-                    ? 'text-blue-600 dark:text-blue-400 font-bold'
+                    ? 'text-red-700 dark:text-red-400 font-bold'
                     : 'text-slate-500 dark:text-slate-400 font-medium'
                 }`}
               >
@@ -3181,7 +3181,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     </div>
                     <div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400">Tổng</div>
-                      <div className="text-base font-bold text-blue-700 dark:text-blue-400">
+                      <div className="text-base font-bold text-red-700 dark:text-red-400">
                         {detailRow.total}đ
                       </div>
                     </div>
@@ -3268,7 +3268,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                         setTargetStudentForAdd(st);
                         setIsAddModalOpen(true);
                       }}
-                      className="min-h-[48px] rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="min-h-[48px] rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
                       <span>Nhập điểm</span>
@@ -3297,7 +3297,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       onClick={() => openStudentInPersonalTab(detailStudent)}
                       className="min-h-[48px] rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <TrendingUp className="w-4 h-4 text-red-600 dark:text-red-400" />
                       <span>Tiến trình cả kỳ</span>
                     </button>
 
@@ -3363,7 +3363,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       setIsClassSheetOpen(false);
                     }}
                     className={`w-full min-h-[56px] px-3 py-2.5 flex items-center justify-between text-left rounded-xl cursor-pointer ${
-                      active ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300' : ''
+                      active ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300' : ''
                     }`}
                   >
                     <div>
@@ -3372,7 +3372,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                         {cls.gvcn} · {cls.totalStudents} học sinh
                       </div>
                     </div>
-                    {active && <CheckCircle2 className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />}
+                    {active && <CheckCircle2 className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0" />}
                   </button>
                 );
               })}
@@ -3449,7 +3449,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       setPickerTarget(null);
                     }}
                     className={`w-full min-h-[52px] px-3 py-2 flex items-center justify-between text-left rounded-xl cursor-pointer ${
-                      selected ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300' : ''
+                      selected ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300' : ''
                     }`}
                   >
                     <div>
@@ -3462,7 +3462,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                           : `Tổ ${stu.group} · STT #${getStudentCanonicalSTT(stu)}`}
                       </div>
                     </div>
-                    {selected && <CheckCircle2 className="w-5 h-5 text-blue-600 shrink-0" />}
+                    {selected && <CheckCircle2 className="w-5 h-5 text-red-600 shrink-0" />}
                   </button>
                 );
               })}
@@ -3524,7 +3524,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     type="button"
                     onClick={() => setMode('light')}
                     className={`min-h-[44px] rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
-                      mode === 'light' ? 'bg-white dark:bg-slate-900 text-blue-700 shadow-2xs' : ''
+                      mode === 'light' ? 'bg-white dark:bg-slate-900 text-red-700 shadow-2xs' : ''
                     }`}
                   >
                     <Sun className="w-4 h-4 text-amber-500" />
@@ -3534,17 +3534,17 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     type="button"
                     onClick={() => setMode('dark')}
                     className={`min-h-[44px] rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
-                      mode === 'dark' ? 'bg-white dark:bg-slate-900 text-blue-400 shadow-2xs' : ''
+                      mode === 'dark' ? 'bg-white dark:bg-slate-900 text-red-400 shadow-2xs' : ''
                     }`}
                   >
-                    <Moon className="w-4 h-4 text-indigo-400" />
+                    <Moon className="w-4 h-4 text-red-400" />
                     <span>Tối</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setMode('system')}
                     className={`min-h-[44px] rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
-                      mode === 'system' ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-2xs' : ''
+                      mode === 'system' ? 'bg-white dark:bg-slate-900 text-red-600 shadow-2xs' : ''
                     }`}
                   >
                     <Monitor className="w-4 h-4" />
@@ -3564,7 +3564,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                   className="w-full min-h-[48px] px-4 flex items-center justify-between text-sm font-semibold text-slate-800 dark:text-slate-100 cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5">
-                    <BarChart3 className="w-4 h-4 text-indigo-600" />
+                    <BarChart3 className="w-4 h-4 text-red-600" />
                     <span>3. Bảng điều khiển Admin</span>
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -3580,7 +3580,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     className="w-full min-h-[48px] px-4 flex items-center justify-between text-sm font-semibold text-slate-800 dark:text-slate-100 cursor-pointer"
                   >
                     <span className="flex items-center gap-2.5">
-                      <Printer className="w-4 h-4 text-sky-600" />
+                      <Printer className="w-4 h-4 text-rose-600" />
                       <span>4. In &amp; Báo cáo / Poster</span>
                     </span>
                     <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -3666,7 +3666,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                   className="w-full min-h-[48px] px-4 flex items-center justify-between text-sm font-semibold text-slate-800 dark:text-slate-100 cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5">
-                    <CalendarClock className="w-4 h-4 text-indigo-600" />
+                    <CalendarClock className="w-4 h-4 text-red-600" />
                     <span>{isAllPermitted ? 'Cài đặt lịch khóa sổ tuần' : 'Xem lịch khóa sổ tuần'}</span>
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -3681,7 +3681,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                   className="w-full min-h-[48px] px-4 flex items-center justify-between text-sm font-semibold text-slate-800 dark:text-slate-100 cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5">
-                    <Send className="w-4 h-4 text-blue-600" />
+                    <Send className="w-4 h-4 text-red-600" />
                     <span>Phát thông báo cho lớp</span>
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -3698,7 +3698,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       className="w-full min-h-[48px] px-4 flex items-center justify-between text-sm font-semibold text-slate-800 dark:text-slate-100 cursor-pointer"
                     >
                       <span className="flex items-center gap-2.5">
-                        <FileEdit className="w-4 h-4 text-blue-600" />
+                        <FileEdit className="w-4 h-4 text-red-600" />
                         <span>Quản lý &amp; sửa khung điểm</span>
                       </span>
                       <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -3792,7 +3792,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       }}
                       className="w-full min-h-[48px] px-4 flex items-center gap-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 cursor-pointer"
                     >
-                      <User className="w-4 h-4 text-blue-600" />
+                      <User className="w-4 h-4 text-red-600" />
                       <span>Chuyển tài khoản</span>
                     </button>
                     <button
@@ -3814,7 +3814,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                       setIsAccountSheetOpen(false);
                       onOpenLogin();
                     }}
-                    className="w-full min-h-[48px] px-4 flex items-center gap-2.5 text-sm font-bold text-blue-600 dark:text-blue-400 cursor-pointer"
+                    className="w-full min-h-[48px] px-4 flex items-center gap-2.5 text-sm font-bold text-red-700 dark:text-red-400 cursor-pointer"
                   >
                     <User className="w-4 h-4" />
                     <span>Đăng nhập tài khoản</span>

@@ -71,7 +71,7 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-xs">
         <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-red-100 text-red-700 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
           <h3 className="text-base font-bold text-slate-800">Vui Lòng Đăng Nhập Để Xem Chi Tiết</h3>
@@ -81,7 +81,7 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
           <div className="pt-2">
             <button
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs transition cursor-pointer"
             >
               Đóng
             </button>
@@ -158,7 +158,7 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-800">
+              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-red-100 text-red-800 tabular-nums">
                 Tuần {currentWeek} • Tổ {currentGroup}
               </span>
               <h3 className="text-base font-bold text-slate-800">
@@ -210,7 +210,7 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
 
         {/* Summary Mini Bar */}
         <div className="bg-slate-100/70 px-5 py-2.5 flex items-center justify-between text-xs border-b border-slate-200">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 tabular-nums">
             <span className="text-emerald-700 font-bold flex items-center gap-1">
               <Plus className="w-3.5 h-3.5" /> Tổng cộng: {effectiveHideScores ? '***' : `+${totalPlus}đ`}
             </span>
@@ -219,7 +219,7 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
             </span>
           </div>
           <span
-            className={`font-black px-2.5 py-0.5 rounded-lg text-xs ${
+            className={`font-black px-2.5 py-0.5 rounded-lg text-xs tabular-nums ${
               effectiveHideScores
                 ? 'bg-slate-200 text-slate-600'
                 : totalScore >= 0
@@ -326,7 +326,7 @@ export const PointHistoryModal: React.FC<PointHistoryModalProps> = ({
                             </span>
                           )}
                           {r.subject && (
-                            <span className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/60 font-bold text-[10px]">
+                            <span className="px-2 py-0.5 rounded bg-red-100 dark:bg-red-950/60 text-red-900 dark:text-red-300 border border-red-200 dark:border-red-700/60 font-bold text-[10px]">
                               Môn: {r.subject}
                             </span>
                           )}

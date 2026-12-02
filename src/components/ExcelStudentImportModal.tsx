@@ -126,7 +126,7 @@ export const ExcelStudentImportModal: React.FC<ExcelStudentImportModalProps> = (
                 Nhập Danh Sách Học Sinh Từ File Excel
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Đang thao tác cho <strong className="text-blue-600 dark:text-blue-400">Lớp {selectedClassId}</strong> • Hỗ trợ file `.xlsx`, `.xls`, `.csv`
+                Đang thao tác cho <strong className="text-red-700 dark:text-red-400">Lớp {selectedClassId}</strong> • Hỗ trợ file `.xlsx`, `.xls`, `.csv`
               </p>
             </div>
           </div>
@@ -143,21 +143,21 @@ export const ExcelStudentImportModal: React.FC<ExcelStudentImportModalProps> = (
         <div className="p-5 overflow-y-auto space-y-4 flex-1">
           
           {/* Step 1: Download Template Bar */}
-          <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="p-4 rounded-2xl bg-red-50/70 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
-              <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+              <FileText className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
               <div>
-                <span className="text-xs font-bold text-blue-950 dark:text-blue-200 block">
+                <span className="text-xs font-bold text-red-950 dark:text-red-200 block">
                   Chưa có file Excel mẫu chuẩn?
                 </span>
-                <span className="text-[11px] text-blue-800 dark:text-blue-300 block mt-0.5">
+                <span className="text-[11px] text-red-800 dark:text-red-300 block mt-0.5">
                   Tải ngay file mẫu định dạng chuẩn có sẵn cột STT, Mã HS, Họ và Tên, Giới tính, Tổ, Chức vụ, Ngày sinh, Điểm gốc.
                 </span>
               </div>
             </div>
             <button
               onClick={() => downloadStudentExcelTemplate(selectedClassId)}
-              className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 shadow-xs cursor-pointer"
+              className="px-3.5 py-2 bg-red-700 hover:bg-red-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 shadow-xs cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Tải Mẫu Excel</span>
@@ -169,7 +169,7 @@ export const ExcelStudentImportModal: React.FC<ExcelStudentImportModalProps> = (
             onDrop={handleDrop}
             onDragOver={handleDragOver}
             onClick={() => fileInputRef.current?.click()}
-            className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 bg-slate-50 dark:bg-slate-800/40 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center justify-center space-y-2"
+            className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-red-500 dark:hover:border-red-500 bg-slate-50 dark:bg-slate-800/40 hover:bg-red-50/40 dark:hover:bg-red-950/20 rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center justify-center space-y-2"
           >
             <input
               ref={fileInputRef}
@@ -178,7 +178,7 @@ export const ExcelStudentImportModal: React.FC<ExcelStudentImportModalProps> = (
               onChange={handleFileChange}
               className="hidden"
             />
-            <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <div className="w-12 h-12 rounded-2xl bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-400 flex items-center justify-center">
               <Upload className="w-6 h-6" />
             </div>
             <div>
@@ -240,7 +240,7 @@ export const ExcelStudentImportModal: React.FC<ExcelStudentImportModalProps> = (
                       name="importMode"
                       checked={importMode === 'append'}
                       onChange={() => setImportMode('append')}
-                      className="accent-blue-600 cursor-pointer"
+                      className="accent-red-700 cursor-pointer"
                     />
                     <span>Thêm nối tiếp</span>
                   </label>
@@ -265,18 +265,18 @@ export const ExcelStudentImportModal: React.FC<ExcelStudentImportModalProps> = (
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
                     {parsedStudents.map((s, i) => (
                       <tr key={i} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
-                        <td className="py-2 px-3 text-center font-bold text-slate-500">{s.stt || i + 1}</td>
+                        <td className="py-2 px-3 text-center font-bold text-slate-500 tabular-nums">{s.stt || i + 1}</td>
                         <td className="py-2 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-400">{s.code || '-'}</td>
-                        <td className="py-2 px-3 font-bold text-blue-900 dark:text-blue-300">{s.name}</td>
+                        <td className="py-2 px-3 font-bold text-red-900 dark:text-red-300">{s.name}</td>
                         <td className="py-2 px-3 text-center font-medium">{s.gender}</td>
                         <td className="py-2 px-3 text-center">
-                          <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-200 font-black rounded-md text-[11px]">
+                          <span className="px-2 py-0.5 bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-200 font-black rounded-md text-[11px]">
                             Tổ {s.group}
                           </span>
                         </td>
                         <td className="py-2 px-3 font-medium text-slate-700 dark:text-slate-300">{s.roleInGroup}</td>
                         <td className="py-2 px-3 font-mono text-[11px] text-slate-500">{s.dob || '-'}</td>
-                        <td className="py-2 px-3 text-center font-bold text-emerald-600">{s.baseScore}</td>
+                        <td className="py-2 px-3 text-center font-bold text-emerald-600 tabular-nums">{s.baseScore}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -301,7 +301,7 @@ export const ExcelStudentImportModal: React.FC<ExcelStudentImportModalProps> = (
               type="button"
               disabled={isSubmitting}
               onClick={handleConfirmImport}
-              className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 transition cursor-pointer flex items-center gap-2 active:scale-95 disabled:opacity-50"
+              className="px-5 py-2.5 bg-red-700 hover:bg-red-800 text-white rounded-xl text-xs font-bold shadow-md shadow-red-700/20 transition cursor-pointer flex items-center gap-2 active:scale-95 disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>

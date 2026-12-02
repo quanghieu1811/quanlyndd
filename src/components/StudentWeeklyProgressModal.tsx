@@ -158,7 +158,7 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
         <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-100 dark:border-slate-800 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-red-100 text-red-700 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
           <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Vui Lòng Đăng Nhập Để Xem Chi Tiết</h3>
@@ -168,7 +168,7 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
           <div className="pt-2">
             <button
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs transition cursor-pointer"
             >
               Đóng
             </button>
@@ -184,7 +184,7 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/60">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white font-black flex items-center justify-center text-base shadow-md shadow-blue-500/20">
+            <div className="w-10 h-10 rounded-xl bg-red-700 text-white font-black flex items-center justify-center text-base shadow-md shadow-red-700/20">
               {maskIdentity ? 'HS' : student.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
             </div>
             <div>
@@ -198,11 +198,11 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
                   </span>
                 )}
                 {!maskIdentity && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 tabular-nums">
                     STT #{getStudentCanonicalSTT(student)}
                   </span>
                 )}
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800">
                   {effectiveHideScores ? 'Tổ ?' : `Tổ ${student.group}`}
                 </span>
                 {!maskIdentity && student.roleInGroup && (
@@ -229,10 +229,10 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
         <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
           {/* 4 Mini KPI Tiles */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="bg-blue-50/70 dark:bg-blue-950/40 p-2.5 rounded-2xl border border-blue-200/80 dark:border-blue-900/60 text-center">
-              <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300 block">Tổng Điểm Tích Lũy</span>
+            <div className="bg-red-50/70 dark:bg-red-950/40 p-2.5 rounded-2xl border border-red-200/80 dark:border-red-900/60 text-center">
+              <span className="text-[10px] font-bold text-red-700 dark:text-red-300 block">Tổng Điểm Tích Lũy</span>
               <span
-                className={`text-lg font-black ${
+                className={`text-lg font-black tabular-nums ${
                   effectiveHideScores
                     ? 'text-slate-500'
                     : overallKPI.netScore > 0
@@ -248,9 +248,9 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
               </span>
             </div>
 
-            <div className="bg-indigo-50/70 dark:bg-indigo-950/40 p-2.5 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 text-center">
-              <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 block">Điểm TB/Tuần</span>
-              <span className="text-lg font-black text-indigo-700 dark:text-indigo-300">
+            <div className="bg-amber-50/70 dark:bg-amber-950/40 p-2.5 rounded-2xl border border-amber-200/80 dark:border-amber-900/60 text-center">
+              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 block">Điểm TB/Tuần</span>
+              <span className="text-lg font-black text-amber-700 dark:text-amber-300 tabular-nums">
                 {effectiveHideScores
                   ? MASK_SCORE
                   : `${overallKPI.avg > 0 ? `+${overallKPI.avg}` : overallKPI.avg} đ`}
@@ -259,14 +259,14 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
 
             <div className="bg-emerald-50/70 dark:bg-emerald-950/40 p-2.5 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 text-center">
               <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 block">Tổng Điểm Thưởng</span>
-              <span className="text-lg font-black text-emerald-600">
+              <span className="text-lg font-black text-emerald-600 tabular-nums">
                 {effectiveHideScores ? MASK_SCORE : `+${overallKPI.totalPlus}đ`}
               </span>
             </div>
 
             <div className="bg-rose-50/70 dark:bg-rose-950/40 p-2.5 rounded-2xl border border-rose-200/80 dark:border-rose-900/60 text-center">
               <span className="text-[10px] font-bold text-rose-700 dark:text-rose-300 block">Tổng Điểm Trừ</span>
-              <span className="text-lg font-black text-rose-600">
+              <span className="text-lg font-black text-rose-600 tabular-nums">
                 {effectiveHideScores ? MASK_SCORE : `-${overallKPI.totalMinus}đ`}
               </span>
             </div>
@@ -276,7 +276,7 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
           <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                <TrendingUp className="w-3.5 h-3.5 text-blue-600" />
+                <TrendingUp className="w-3.5 h-3.5 text-red-600" />
                 Biểu đồ điểm tuần:
               </span>
               <span className="text-[10px] text-slate-400">
@@ -300,8 +300,8 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
                   <ComposedChart data={weeklyData} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
                     <defs>
                       <linearGradient id="modalScoreGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#2563eb" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#2563eb" stopOpacity={0.0} />
+                        <stop offset="5%" stopColor="#b91c1c" stopOpacity={0.3} />
+                        <stop offset="95%" stopColor="#b91c1c" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#e2e8f0'} />
@@ -324,7 +324,7 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
                       dataKey="net"
                       name={maskIdentity ? 'Điểm của học sinh' : 'Điểm của bạn'}
                       fill="url(#modalScoreGrad)"
-                      stroke="#2563eb"
+                      stroke="#b91c1c"
                       strokeWidth={2.5}
                       dot={{ r: 3 }}
                       connectNulls={false}
@@ -370,8 +370,8 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
                     return (
                       <tr
                         key={w.week}
-                        className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition ${
-                          w.week === currentWeek ? 'bg-blue-50/40 dark:bg-blue-950/30 font-semibold' : ''
+                        className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition tabular-nums ${
+                          w.week === currentWeek ? 'bg-red-50/50 dark:bg-red-950/30 font-semibold' : ''
                         }`}
                       >
                         <td className="py-2 px-3 text-center font-bold text-slate-700 dark:text-slate-200">
@@ -433,7 +433,7 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
                 onClose();
                 onNavigateToFullProgressView(student.id);
               }}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-xs cursor-pointer active:scale-95"
+              className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold transition shadow-xs cursor-pointer active:scale-95"
             >
               <span>Xem trang theo dõi chi tiết</span>
               <ArrowUpRight className="w-3.5 h-3.5" />

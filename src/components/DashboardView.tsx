@@ -352,9 +352,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     return [
       { name: 'Khen thưởng học tập (+)', value: counts['Khen thưởng học tập'], color: '#10b981' },
-      { name: 'Văn nghệ & Phong trào (+)', value: counts['Phong trào & Văn nghệ'], color: '#3b82f6' },
+      { name: 'Văn nghệ & Phong trào (+)', value: counts['Phong trào & Văn nghệ'], color: '#d97706' },
       { name: 'Lỗi nề nếp lớp (-)', value: counts['Lỗi nề nếp lớp'], color: '#f59e0b' },
-      { name: 'Lỗi sao đỏ trường (- x2)', value: counts['Lỗi sao đỏ trường (x2)'], color: '#ef4444' },
+      { name: 'Lỗi sao đỏ trường (- x2)', value: counts['Lỗi sao đỏ trường (x2)'], color: '#dc2626' },
     ].filter((item) => item.value > 0);
   }, [activeRecords]);
 
@@ -446,10 +446,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </h2>
         <p className="text-sm text-slate-600 mb-6 leading-relaxed">
           Bảng điều khiển Tổng quan &amp; Xu hướng Thi đua được bảo mật, chỉ dành cho{' '}
-          <b className="text-blue-700">Giáo viên Chủ nhiệm (gvcn)</b>,{' '}
-          <b className="text-blue-700">Lớp trưởng (loptruong)</b>,{' '}
-          <b className="text-blue-700">Lớp phó (loppho)</b> và{' '}
-          <b className="text-blue-700">Quản trị viên (admin)</b>.
+          <b className="text-red-700">Giáo viên Chủ nhiệm (gvcn)</b>,{' '}
+          <b className="text-red-700">Lớp trưởng (loptruong)</b>,{' '}
+          <b className="text-red-700">Lớp phó (loppho)</b> và{' '}
+          <b className="text-red-700">Quản trị viên (admin)</b>.
         </p>
         <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-500 mb-6 text-left">
           <span className="font-bold text-slate-700 block mb-1">Tài khoản hiện tại của bạn:</span>
@@ -460,7 +460,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
         <button
           onClick={() => onSelectGroup(currentUser?.assignedGroup || 1)}
-          className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20 cursor-pointer inline-flex items-center gap-2"
+          className="px-6 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs shadow-md shadow-red-700/20 cursor-pointer inline-flex items-center gap-2"
         >
           Quay về Quản lý Tổ {currentUser?.assignedGroup || 1}
           <ArrowRight className="w-4 h-4" />
@@ -475,7 +475,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-700 to-indigo-800 text-white flex items-center justify-center shadow-md shadow-blue-700/20">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-red-700 to-red-900 text-white flex items-center justify-center shadow-md shadow-red-700/20">
               <Shield className="w-6 h-6" />
             </div>
             <div>
@@ -483,13 +483,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <h1 className="text-xl sm:text-2xl font-black text-slate-800 tracking-tight">
                   Bảng Điều Khiển Tổng Quan &amp; Xu Hướng Thi Đua
                 </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1">
-                  <Shield className="w-3 h-3 text-blue-600" />
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-red-100 text-red-800 border border-red-200 flex items-center gap-1">
+                  <Shield className="w-3 h-3 text-red-600" />
                   Ban Quản lý {systemConfig?.classes?.find((c) => c.id === selectedClassId)?.name || `Lớp ${selectedClassId}`}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Báo cáo phân tích chuyên sâu {systemConfig?.classes?.find((c) => c.id === selectedClassId)?.name || `Lớp ${selectedClassId}`} • {systemConfig?.schoolName || 'Trường THCS Nguyễn Đăng Đạo'} • GVCN: {systemConfig?.classes?.find((c) => c.id === selectedClassId)?.gvcn || 'Chưa cập nhật'}
+                Báo cáo phân tích chuyên sâu {systemConfig?.classes?.find((c) => c.id === selectedClassId)?.name || `Lớp ${selectedClassId}`} · {systemConfig?.schoolName || 'Trường THCS Nguyễn Đăng Đạo'} · GVCN: {systemConfig?.classes?.find((c) => c.id === selectedClassId)?.gvcn || 'Chưa cập nhật'}
               </p>
             </div>
           </div>
@@ -502,7 +502,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={() => setViewScope('current_week')}
                 className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
                   viewScope === 'current_week'
-                    ? 'bg-white text-blue-700 shadow-xs'
+                    ? 'bg-white text-red-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -515,7 +515,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={() => setViewScope('all_weeks')}
                 className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
                   viewScope === 'all_weeks'
-                    ? 'bg-white text-blue-700 shadow-xs'
+                    ? 'bg-white text-red-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -547,10 +547,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       : topStudents[0]?.student || students[0]
                   )
                 }
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition cursor-pointer"
                 title="Xem Điểm Thi Đua Từng Bạn Qua Các Tuần"
               >
-                <TrendingUp className="w-3.5 h-3.5 text-blue-600" />
+                <TrendingUp className="w-3.5 h-3.5 text-red-600" />
                 <span>Điểm qua các tuần</span>
               </button>
             )}
@@ -566,7 +566,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 }`}
                 title="Cài đặt lịch khóa sổ điểm cho từng tuần"
               >
-                <CalendarClock className="w-3.5 h-3.5 text-indigo-600" />
+                <CalendarClock className="w-3.5 h-3.5 text-red-600" />
                 <span>Lịch khóa sổ</span>
               </button>
             )}
@@ -574,7 +574,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {/* Broadcast Reminder / Notification Button */}
             <button
               onClick={onOpenCreateNotif}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold transition shadow-xs cursor-pointer"
               title="Phát thông báo & nhắc nhở thi đua tới cả lớp hoặc từng tổ"
             >
               <Send className="w-3.5 h-3.5" />
@@ -585,10 +585,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {onOpenPresentation && isTeacherOrAdmin && (
               <button
                 onClick={onOpenPresentation}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold transition cursor-pointer whitespace-nowrap"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-100 hover:bg-red-50 text-stone-800 hover:text-red-700 border border-stone-200 text-xs font-bold transition cursor-pointer whitespace-nowrap"
                 title="Mở trình chiếu điểm giờ sinh hoạt lớp (chế độ Extend 2 màn hình)"
               >
-                <MonitorPlay className="w-3.5 h-3.5 text-sky-600" />
+                <MonitorPlay className="w-3.5 h-3.5 text-red-600" />
                 <span>Chiếu điểm (Extend)</span>
               </button>
             )}
@@ -597,10 +597,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {onOpenRulesManagement && (
               <button
                 onClick={onOpenRulesManagement}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition cursor-pointer"
                 title="Chỉnh sửa khung điểm thi đua (Thêm, sửa, xóa quy định)"
               >
-                <BookOpen className="w-3.5 h-3.5 text-indigo-600" />
+                <BookOpen className="w-3.5 h-3.5 text-red-600" />
                 <span>Sửa khung điểm</span>
               </button>
             )}
@@ -609,10 +609,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {onOpenSystemSettings && currentUser?.role === 'admin' && (
               <button
                 onClick={onOpenSystemSettings}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-xs font-bold transition cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-100 hover:bg-red-50 text-stone-800 hover:text-red-700 border border-stone-200 text-xs font-bold transition cursor-pointer"
                 title="Tùy biến tên trường, danh sách lớp, môn học & quy chuẩn"
               >
-                <Settings className="w-3.5 h-3.5 text-purple-600" />
+                <Settings className="w-3.5 h-3.5 text-red-600" />
                 <span>Tùy biến</span>
               </button>
             )}
@@ -621,10 +621,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {onOpenStudentManagement && (
               <button
                 onClick={onOpenStudentManagement}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-100 hover:bg-red-50 text-stone-800 hover:text-red-700 border border-stone-200 text-xs font-bold transition cursor-pointer"
                 title="Quản lý danh sách học sinh các tổ, ban cán sự lớp"
               >
-                <Users className="w-3.5 h-3.5 text-blue-600" />
+                <Users className="w-3.5 h-3.5 text-red-600" />
                 <span>Học sinh &amp; Cán sự</span>
               </button>
             )}
@@ -634,7 +634,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={onOpenRules}
               className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
             >
-              <HelpCircle className="w-3.5 h-3.5 text-blue-600" />
+              <HelpCircle className="w-3.5 h-3.5 text-red-600" />
               Khung điểm
             </button>
 
@@ -670,29 +670,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 mt-5 pt-5 border-t border-slate-100">
           <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
             <span className="text-[11px] font-semibold text-slate-500 block">Sĩ số Lớp {selectedClassId}</span>
-            <div className="flex items-baseline gap-1.5 mt-0.5">
+            <div className="flex items-baseline gap-1.5 mt-0.5 tabular-nums">
               <span className="text-2xl font-black text-slate-800">{classStats.totalStudents}</span>
               <span className="text-xs text-slate-500">học sinh</span>
             </div>
-            <span className="text-[10px] text-slate-400 mt-1 block">4 tổ • 100% sĩ số</span>
+            <span className="text-[10px] text-slate-400 mt-1 block">4 tổ · 100% sĩ số</span>
           </div>
 
-          <div className="bg-blue-50/60 p-3.5 rounded-2xl border border-blue-200/80">
-            <span className="text-[11px] font-semibold text-blue-700 block">Điểm trung bình lớp</span>
-            <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className="text-2xl font-black text-blue-700">
+          <div className="bg-red-50/70 p-3.5 rounded-2xl border border-red-200/80">
+            <span className="text-[11px] font-semibold text-red-700 block">Điểm trung bình lớp</span>
+            <div className="flex items-baseline gap-1.5 mt-0.5 tabular-nums">
+              <span className="text-2xl font-black text-red-700">
                 {isScopeHidden ? MASK_SCORE : classStats.averageScore}
               </span>
-              <span className="text-xs text-blue-500">{isScopeHidden ? 'Bảo mật' : 'đ / HS'}</span>
+              <span className="text-xs text-red-500">{isScopeHidden ? 'Bảo mật' : 'đ / HS'}</span>
             </div>
-            <span className="text-[10px] text-blue-600 mt-1 block">
+            <span className="text-[10px] text-red-600 mt-1 block">
               = Tổng điểm ròng / {classStats.totalStudents} HS
             </span>
           </div>
 
           <div className="bg-emerald-50/60 p-3.5 rounded-2xl border border-emerald-200/80">
             <span className="text-[11px] font-semibold text-emerald-700 block">Tổng Điểm Cộng (+)</span>
-            <div className="flex items-baseline gap-1.5 mt-0.5">
+            <div className="flex items-baseline gap-1.5 mt-0.5 tabular-nums">
               <span className="text-2xl font-black text-emerald-600">
                 {isScopeHidden ? MASK_SCORE : `+${classStats.totalPlus}`}
               </span>
@@ -705,7 +705,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div className="bg-rose-50/60 p-3.5 rounded-2xl border border-rose-200/80">
             <span className="text-[11px] font-semibold text-rose-700 block">Tổng Điểm Trừ (-)</span>
-            <div className="flex items-baseline gap-1.5 mt-0.5">
+            <div className="flex items-baseline gap-1.5 mt-0.5 tabular-nums">
               <span className="text-2xl font-black text-rose-600">
                 {isScopeHidden ? MASK_SCORE : `-${classStats.totalMinus}`}
               </span>
@@ -716,20 +716,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </span>
           </div>
 
-          <div className="bg-indigo-50/60 p-3.5 rounded-2xl border border-indigo-200/80">
-            <span className="text-[11px] font-semibold text-indigo-700 block">Tổng Điểm Ròng Lớp</span>
-            <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className={`text-2xl font-black ${isScopeHidden ? 'text-slate-400' : (classStats.netScore >= 0 ? 'text-indigo-700' : 'text-rose-600')}`}>
+          <div className="bg-red-50/50 p-3.5 rounded-2xl border border-red-200/70">
+            <span className="text-[11px] font-semibold text-red-800 block">Tổng Điểm Ròng Lớp</span>
+            <div className="flex items-baseline gap-1.5 mt-0.5 tabular-nums">
+              <span className={`text-2xl font-black ${isScopeHidden ? 'text-slate-400' : (classStats.netScore >= 0 ? 'text-red-700' : 'text-rose-600')}`}>
                 {isScopeHidden ? MASK_SCORE : (classStats.netScore > 0 ? `+${classStats.netScore}` : classStats.netScore)}
               </span>
-              <span className="text-xs text-indigo-500">{isScopeHidden ? '' : 'điểm'}</span>
+              <span className="text-xs text-red-600">{isScopeHidden ? '' : 'điểm'}</span>
             </div>
-            <span className="text-[10px] text-indigo-600 mt-1 block">Cộng ròng toàn lớp</span>
+            <span className="text-[10px] text-red-700 mt-1 block">Cộng ròng toàn lớp</span>
           </div>
 
           <div className="bg-amber-50/60 p-3.5 rounded-2xl border border-amber-200/80">
             <span className="text-[11px] font-semibold text-amber-700 block">Cảnh báo chép phạt</span>
-            <div className="flex items-baseline gap-1.5 mt-0.5">
+            <div className="flex items-baseline gap-1.5 mt-0.5 tabular-nums">
               <span className="text-2xl font-black text-amber-700">
                 {isScopeHidden ? MASK_RANK : classStats.warningStudentsCount}
               </span>
@@ -740,15 +740,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* EXECUTIVE MANAGEMENT CENTER (TRUNG TÂM QUẢN TRỊ KHUNG ĐIỂM & HỌC SINH) */}
-      <div className="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-3xl p-5 sm:p-6 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+      <div className="bg-gradient-to-br from-red-950 via-[#2a0b0e] to-stone-950 text-white rounded-3xl p-5 sm:p-6 shadow-xl border border-red-900/40 relative overflow-hidden">
         {/* Ambient background glows */}
-        <div className="absolute -right-20 -top-20 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -left-20 -bottom-20 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -right-20 -top-20 w-80 h-80 bg-red-500/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-20 -bottom-20 w-80 h-80 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-indigo-800/40">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-red-800/40">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center border border-indigo-400/30 shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-red-500/20 text-red-200 flex items-center justify-center border border-red-400/30 shrink-0">
                 <Crown className="w-5 h-5 text-amber-400" />
               </div>
               <div>
@@ -756,17 +756,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <h2 className="text-base sm:text-lg font-black tracking-tight text-white">
                     Trung Tâm Quản Trị Lớp Học &amp; Quy Chế Thi Đua
                   </h2>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">
-                    Admin • GVCN • Lớp trưởng • Lớp phó
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-200 border border-red-400/30">
+                    Admin · GVCN · Lớp trưởng · Lớp phó
                   </span>
                 </div>
-                <p className="text-xs text-indigo-200/70 mt-0.5">
+                <p className="text-xs text-red-200/75 mt-0.5">
                   Tùy chỉnh khung quy chuẩn thi đua và điều chỉnh cơ cấu tổ chức học sinh theo thời gian thực
                 </p>
               </div>
             </div>
 
-            <span className="text-[11px] text-indigo-300/80 font-mono hidden md:inline">
+            <span className="text-[11px] text-red-300/80 font-mono hidden md:inline">
               Đồng bộ dữ liệu thời gian thực (Firestore Cloud)
             </span>
           </div>
@@ -777,12 +777,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center">
+                    <div className="w-9 h-9 rounded-xl bg-red-500/20 text-red-300 flex items-center justify-center">
                       <BookOpen className="w-4 h-4" />
                     </div>
                     <div>
                       <h3 className="text-sm font-bold text-white">Khung Quy Chế &amp; Mức Điểm</h3>
-                      <span className="text-xs text-indigo-200/70">
+                      <span className="text-xs text-red-200/75">
                         {rulesBreakdown.total} quy định đang có hiệu lực
                       </span>
                     </div>
@@ -792,11 +792,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-300 leading-relaxed mb-4">
+                <p className="text-xs text-stone-300 leading-relaxed mb-4">
                   Chỉnh sửa thang điểm cộng/trừ, thêm quy định thi đua mới, cập nhật lỗi sao đỏ trường tính hệ số 2 hoặc khôi phục khung chuẩn ban đầu.
                 </p>
 
-                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-black/20 border border-white/5 text-center text-xs mb-4">
+                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-black/25 border border-white/5 text-center text-xs mb-4">
                   <div>
                     <span className="text-[10px] text-emerald-400 block font-medium">Khen thưởng</span>
                     <b className="text-sm font-mono text-white">{rulesBreakdown.rewards}</b>
@@ -815,14 +815,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="flex items-center gap-2 pt-2">
                 <button
                   onClick={onOpenRulesManagement}
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 transition cursor-pointer"
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-red-600/30 transition cursor-pointer"
                 >
                   <Pencil className="w-3.5 h-3.5" />
                   <span>Chỉnh sửa khung điểm</span>
                 </button>
                 <button
                   onClick={onOpenRules}
-                  className="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 font-bold text-xs transition cursor-pointer"
+                  className="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-stone-200 font-bold text-xs transition cursor-pointer"
                   title="Mở Sổ tay tra cứu quy chế"
                 >
                   <HelpCircle className="w-4 h-4" />
@@ -835,33 +835,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-blue-500/20 text-blue-300 flex items-center justify-center">
+                    <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center">
                       <Users className="w-4 h-4" />
                     </div>
                     <div>
                       <h3 className="text-sm font-bold text-white">Danh Sách Học Sinh &amp; Ban Cán Sự</h3>
-                      <span className="text-xs text-blue-200/70">
-                        {students.length} học sinh • 4 Tổ
+                      <span className="text-xs text-red-200/75">
+                        {students.length} học sinh · 4 Tổ
                       </span>
                     </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-500/30">
                     {officersSummary.count} Cán sự
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-300 leading-relaxed mb-4">
+                <p className="text-xs text-stone-300 leading-relaxed mb-4">
                   Quản lý tổ viên từng tổ, chuyển tổ khi phân công lại vị trí, thêm học sinh chuyển đến, sửa họ tên và luân chuyển nhiệm vụ ban cán sự.
                 </p>
 
-                <div className="p-2.5 rounded-xl bg-black/20 border border-white/5 text-xs text-slate-300 space-y-1 mb-4">
+                <div className="p-2.5 rounded-xl bg-black/25 border border-white/5 text-xs text-stone-300 space-y-1 mb-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-slate-400">Lớp trưởng:</span>
+                    <span className="text-[11px] text-stone-400">Lớp trưởng:</span>
                     <span className="font-bold text-amber-300">{officersSummary.loptruongName}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-slate-400">Lớp phó:</span>
-                    <span className="font-bold text-indigo-300">{officersSummary.lopphoName}</span>
+                    <span className="text-[11px] text-stone-400">Lớp phó:</span>
+                    <span className="font-bold text-rose-300">{officersSummary.lopphoName}</span>
                   </div>
                 </div>
               </div>
@@ -869,7 +869,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="flex items-center gap-2 pt-2">
                 <button
                   onClick={onOpenStudentManagement}
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 transition cursor-pointer"
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-red-600/30 transition cursor-pointer"
                 >
                   <Users className="w-3.5 h-3.5" />
                   <span>Quản lý học sinh &amp; cán sự</span>
@@ -879,36 +879,36 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             {/* Card 3: Trình Chiếu Điểm Sinh Hoạt Lớp (Extend Mode - Admin & GVCN) */}
             {onOpenPresentation && isTeacherOrAdmin && (
-              <div className="bg-white/5 hover:bg-white/[0.08] transition rounded-2xl p-4 sm:p-5 border border-sky-400/20 flex flex-col justify-between backdrop-blur-xs">
+              <div className="bg-white/5 hover:bg-white/[0.08] transition rounded-2xl p-4 sm:p-5 border border-red-400/20 flex flex-col justify-between backdrop-blur-xs">
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-300 flex items-center justify-center">
+                      <div className="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-300 flex items-center justify-center">
                         <MonitorPlay className="w-4 h-4" />
                       </div>
                       <div>
                         <h3 className="text-sm font-bold text-white">Trình Chiếu Điểm (Extend)</h3>
-                        <span className="text-xs text-sky-200/70">
-                          7 trang trình chiếu • Máy chiếu lớp
+                        <span className="text-xs text-red-200/75">
+                          7 trang trình chiếu · Máy chiếu lớp
                         </span>
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/20 text-rose-200 border border-rose-500/30">
                       GVCN &amp; Admin
                     </span>
                   </div>
 
-                  <p className="text-xs text-slate-300 leading-relaxed mb-4">
+                  <p className="text-xs text-stone-300 leading-relaxed mb-4">
                     Mở bảng điều khiển trình chiếu giờ sinh hoạt lớp trên 2 màn hình: chiếu điểm 4 tổ, công bố thứ hạng theo bước, soi chi tiết và bổ sung điểm trực tiếp.
                   </p>
 
-                  <div className="p-2.5 rounded-xl bg-black/20 border border-white/5 text-xs text-slate-300 space-y-1 mb-4">
+                  <div className="p-2.5 rounded-xl bg-black/25 border border-white/5 text-xs text-stone-300 space-y-1 mb-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] text-slate-400">Chế độ hiển thị:</span>
-                      <span className="font-bold text-sky-300">Extend (2 màn hình)</span>
+                      <span className="text-[11px] text-stone-400">Chế độ hiển thị:</span>
+                      <span className="font-bold text-rose-300">Extend (2 màn hình)</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] text-slate-400">Phạm vi tuần:</span>
+                      <span className="text-[11px] text-stone-400">Phạm vi tuần:</span>
                       <span className="font-bold text-amber-300">Tuần {currentWeek}</span>
                     </div>
                   </div>
@@ -917,7 +917,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="flex items-center gap-2 pt-2">
                   <button
                     onClick={onOpenPresentation}
-                    className="flex-1 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-sky-600/30 transition cursor-pointer"
+                    className="flex-1 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-600/30 transition cursor-pointer"
                   >
                     <MonitorPlay className="w-3.5 h-3.5" />
                     <span>Mở trình chiếu điểm</span>
@@ -985,7 +985,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       {isScopeHidden ? MASK_RANK : isFirst ? <Trophy className="w-5 h-5 text-amber-950" /> : `#${item.rank}`}
                     </div>
                     <div>
-                      <h3 className="font-black text-base text-slate-800 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">
+                      <h3 className="font-black text-base text-slate-800 dark:text-white group-hover:text-red-700 dark:group-hover:text-red-400 transition">
                         Tổ {item.group}
                       </h3>
                       <span className="text-[11px] text-slate-400 dark:text-slate-400">
@@ -1005,8 +1005,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {/* Score Big Display */}
                 <div className="bg-slate-50/80 rounded-2xl p-3 border border-slate-100 mb-3 text-center">
                   <span className="text-[11px] font-semibold text-slate-400 block">Điểm trung bình thi đua</span>
-                  <div className="text-2xl font-black text-slate-800 mt-0.5 flex items-center justify-center gap-1">
-                    <span className={isScopeHidden ? 'text-slate-400' : (item.averageScore >= 0 ? 'text-blue-700' : 'text-rose-600')}>
+                  <div className="text-2xl font-black text-slate-800 mt-0.5 flex items-center justify-center gap-1 tabular-nums">
+                    <span className={isScopeHidden ? 'text-slate-400' : (item.averageScore >= 0 ? 'text-red-700' : 'text-rose-600')}>
                       {isScopeHidden ? MASK_SCORE : (item.averageScore > 0 ? `+${item.averageScore}` : item.averageScore)}
                     </span>
                     <span className="text-xs font-semibold text-slate-400">{isScopeHidden ? '' : 'đ/HS'}</span>
@@ -1041,7 +1041,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
 
                 {/* Card footer link */}
-                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-bold text-blue-600 group-hover:text-blue-700">
+                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-bold text-red-700 group-hover:text-red-800">
                   <span>Xem sổ điểm Tổ {item.group}</span>
                   <ChevronRight className="w-3.5 h-3.5 transition group-hover:translate-x-0.5" />
                 </div>
@@ -1058,7 +1058,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex items-center justify-between mb-4">
             <div>
               <div className="flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-blue-600" />
+                <TrendingUp className="w-4 h-4 text-red-600" />
                 <h3 className="font-black text-sm sm:text-base text-slate-800">
                   Xu Hướng Điểm Trung Bình Các Tổ Qua Các Tuần
                 </h3>
@@ -1079,26 +1079,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={trendsData} margin={{ top: 10, right: 20, left: -10, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#f1f5f9'} />
-                  <XAxis dataKey="weekName" tick={{ fontSize: 11 }} stroke="#94a3b8" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#2f2024' : '#f5f5f4'} />
+                  <XAxis dataKey="weekName" tick={{ fontSize: 11 }} stroke="#a8a29e" />
+                  <YAxis tick={{ fontSize: 11 }} stroke="#a8a29e" />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                      backgroundColor: isDark ? '#181113' : '#ffffff',
                       borderRadius: '16px',
-                      border: `1px solid ${isDark ? '#1e293b' : '#e2e8f0'}`,
+                      border: `1px solid ${isDark ? '#2f2024' : '#e7e5e4'}`,
                       boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.2)',
                       fontSize: '12px',
-                      color: isDark ? '#f8fafc' : '#0f172a',
+                      color: isDark ? '#f8fafc' : '#1c1917',
                     }}
-                    itemStyle={{ color: isDark ? '#f8fafc' : '#0f172a' }}
+                    itemStyle={{ color: isDark ? '#f8fafc' : '#1c1917' }}
                   />
                   <Legend iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-                  <Line type="monotone" dataKey="Tổ 1" stroke="#2563eb" strokeWidth={2.5} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls={false} />
+                  <Line type="monotone" dataKey="Tổ 1" stroke="#dc2626" strokeWidth={2.5} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls={false} />
                   <Line type="monotone" dataKey="Tổ 2" stroke="#10b981" strokeWidth={2.5} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls={false} />
-                  <Line type="monotone" dataKey="Tổ 3" stroke="#f59e0b" strokeWidth={2.5} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls={false} />
-                  <Line type="monotone" dataKey="Tổ 4" stroke="#8b5cf6" strokeWidth={2.5} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls={false} />
-                  <Line type="monotone" dataKey="TB Lớp" stroke="#64748b" strokeDasharray="4 4" strokeWidth={2} dot={{ r: 3 }} connectNulls={false} />
+                  <Line type="monotone" dataKey="Tổ 3" stroke="#d97706" strokeWidth={2.5} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls={false} />
+                  <Line type="monotone" dataKey="Tổ 4" stroke="#991b1b" strokeWidth={2.5} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls={false} />
+                  <Line type="monotone" dataKey="TB Lớp" stroke="#78716c" strokeDasharray="4 4" strokeWidth={2} dot={{ r: 3 }} connectNulls={false} />
                 </LineChart>
               </ResponsiveContainer>
             )}
@@ -1144,13 +1144,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </Pie>
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                      backgroundColor: isDark ? '#181113' : '#ffffff',
                       borderRadius: '12px',
-                      border: `1px solid ${isDark ? '#1e293b' : '#e2e8f0'}`,
+                      border: `1px solid ${isDark ? '#2f2024' : '#e7e5e4'}`,
                       fontSize: '11px',
-                      color: isDark ? '#f8fafc' : '#0f172a',
+                      color: isDark ? '#f8fafc' : '#1c1917',
                     }}
-                    itemStyle={{ color: isDark ? '#f8fafc' : '#0f172a' }}
+                    itemStyle={{ color: isDark ? '#f8fafc' : '#1c1917' }}
                   />
                 </PieChart>
               </ResponsiveContainer>
@@ -1195,19 +1195,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={weeklyPlusMinusData} margin={{ top: 10, right: 20, left: -10, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#f1f5f9'} />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="#94a3b8" />
-                <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#2f2024' : '#f5f5f4'} />
+                <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="#a8a29e" />
+                <YAxis tick={{ fontSize: 11 }} stroke="#a8a29e" />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                    backgroundColor: isDark ? '#181113' : '#ffffff',
                     borderRadius: '16px',
-                    border: `1px solid ${isDark ? '#1e293b' : '#e2e8f0'}`,
+                    border: `1px solid ${isDark ? '#2f2024' : '#e7e5e4'}`,
                     boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.2)',
                     fontSize: '12px',
-                    color: isDark ? '#f8fafc' : '#0f172a',
+                    color: isDark ? '#f8fafc' : '#1c1917',
                   }}
-                  itemStyle={{ color: isDark ? '#f8fafc' : '#0f172a' }}
+                  itemStyle={{ color: isDark ? '#f8fafc' : '#1c1917' }}
                 />
                 <Legend iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
                 <Bar dataKey="Điểm cộng (+)" fill="#10b981" radius={[6, 6, 0, 0]} />
@@ -1432,7 +1432,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <Clock className="w-5 h-5 text-blue-600" />
+            <Clock className="w-5 h-5 text-red-600" />
             <h3 className="font-black text-sm sm:text-base text-slate-800">
               Nhật Ký Nhập Điểm Thi Đua Gần Đây
             </h3>

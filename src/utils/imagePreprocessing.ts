@@ -479,3 +479,57 @@ export async function prepareDocumentForOcr(
     tesseractConfidence: tess.confidence,
   };
 }
+
+/**
+ * Ensures uploaded image data URLs stay well under Firestore's 1MB document limit
+ * while keeping text crisp and readable for GVCN review and subsequent OCR.
+ */
+export async function compressImageForFirestore(
+  dataUrl: string,
+  maxBytes = 680_000
+): Promise<string> {
+  if (
+    typeof window === 'undefined' ||
+    typeof document === 'undefined' ||
+    !dataUrl ||
+    !dataUrl.startsWith('data:image/') ||
+    dataUrl.startsWith('data:image/svg+xml') ||
+    dataUrl.length <= maxBytes
+  ) {
+    return dataUrl;
+  }
+
+  try {
+    const img = await loadImageElement(dataUrl);
+    const origW = img.naturalWidth || img.width;
+    const origH = img.naturalHeight || img.height;
+    if (!origW || !origH) return dataUrl;
+
+    const attempts: Array<{ maxDim: number; quality: number }> = [
+      { maxDim: 1600, quality: 0.86 },
+      { maxDim: 1400, quality: 0.78 },
+      { maxDim: 1150, quality: 0.7 },
+    ];
+
+    for (const { maxDim, quality } of attempts) {
+      const scale = Math.min(1, maxDim / Math.max(origW, origH));
+      const w = Math.max(1, Math.round(origW * scale));
+      const h = Math.max(1, Math.round(origH * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) break;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, w, h);
+      const candidate = canvas.toDataURL('image/jpeg', quality);
+      if (candidate.length <= maxBytes || quality === 0.7) {
+        return candidate;
+      }
+    }
+    return dataUrl;
+  } catch {
+    return dataUrl;
+  }
+}

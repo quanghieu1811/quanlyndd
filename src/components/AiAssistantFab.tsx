@@ -39,15 +39,9 @@ export const AiAssistantFab: React.FC<AiAssistantFabProps> = ({ onOpen, isOpen }
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         aria-label="Mở Trợ lý AI Nền nếp Học đường"
-        className="relative w-14 h-14 rounded-full bg-linear-to-tr from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-700 hover:to-indigo-700 text-white shadow-xl shadow-blue-500/30 hover:shadow-blue-500/50 flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer ring-4 ring-white/80 dark:ring-slate-900/80"
+        className="relative w-14 h-14 rounded-full bg-linear-to-tr from-red-800 via-red-600 to-rose-600 hover:from-red-900 hover:to-red-700 text-white shadow-xl shadow-red-700/35 hover:shadow-red-700/50 flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer ring-4 ring-white/85 dark:ring-[#181113]/85"
         title="Trợ lý AI Nền nếp Học đường"
       >
-        {/* Pulsing ring animation */}
-        <span className="absolute -top-1 -right-1 flex h-4 w-4">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-          <span className="relative inline-flex rounded-full h-4 w-4 bg-amber-500 border-2 border-white dark:border-slate-900" />
-        </span>
-
         <Sparkles className="w-6 h-6 text-amber-200 group-hover:rotate-12 transition-transform duration-300" />
       </button>
     </aside>

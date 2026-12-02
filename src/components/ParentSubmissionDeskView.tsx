@@ -43,7 +43,11 @@ import {
 
 import { SchoolClass } from '../types.ts';
 import { MASK_STUDENT_NAME } from '../utils/privacyMasking.ts';
-import { prepareDocumentForOcr, preprocessImageForOcr } from '../utils/imagePreprocessing.ts';
+import {
+  prepareDocumentForOcr,
+  preprocessImageForOcr,
+  compressImageForFirestore,
+} from '../utils/imagePreprocessing.ts';
 
 interface ParentSubmissionDeskViewProps {
   students: Student[];
@@ -228,12 +232,22 @@ export const ParentSubmissionDeskView: React.FC<ParentSubmissionDeskViewProps> =
       return;
     }
 
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (isPdf && file.size > 700 * 1024) {
+      setSubmitError('Tệp PDF vượt quá giới hạn lưu trữ 700KB. Vui lòng nén nhỏ hơn hoặc chụp ảnh trang tài liệu.');
+      return;
+    }
+
+    setSubmitError(null);
     setSubFileName(file.name);
 
     const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = reader.result as string;
-      setSubFileUrl(dataUrl);
+    reader.onload = async () => {
+      const rawDataUrl = reader.result as string;
+      const finalDataUrl = rawDataUrl.startsWith('data:image/')
+        ? await compressImageForFirestore(rawDataUrl)
+        : rawDataUrl;
+      setSubFileUrl(finalDataUrl);
       // NOTE: Không chạy OCR ngay khi up ảnh!
       // Quá trình tách chữ (OCR) chỉ chạy sau khi bấm nộp hồ sơ và sau khi Gemini Decision xử lý xong.
     };

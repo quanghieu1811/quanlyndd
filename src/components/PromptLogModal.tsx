@@ -222,7 +222,7 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-200">
       <div className="bg-white dark:bg-slate-900 w-full max-w-4xl rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="px-6 py-4 bg-linear-to-r from-blue-700 via-indigo-700 to-purple-800 text-white flex items-center justify-between shrink-0 shadow-md">
+        <div className="px-6 py-4 bg-linear-to-r from-red-900 via-red-700 to-rose-700 text-white flex items-center justify-between shrink-0 shadow-md">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center border border-white/20 shadow-inner">
               <Terminal className="w-5 h-5 text-amber-300" />
@@ -234,7 +234,7 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
                   Live Audit Log
                 </span>
               </div>
-              <p className="text-xs text-blue-100">
+              <p className="text-xs text-red-100">
                 Minh chứng cấu hình System Prompt nền trên server &amp; phân quyền riêng tư AI
               </p>
             </div>
@@ -249,11 +249,11 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
         </div>
 
         {/* Real-Time AI Load, Active Users & Multi-Key Pool Telemetry Banner */}
-        <div className="mx-6 mt-4 p-4 rounded-2xl bg-linear-to-r from-blue-50 via-indigo-50 to-emerald-50 dark:from-slate-800/80 dark:via-indigo-950/40 dark:to-emerald-950/30 border border-blue-200/80 dark:border-slate-700 space-y-3 shadow-xs">
+        <div className="mx-6 mt-4 p-4 rounded-2xl bg-linear-to-r from-red-50 via-rose-50 to-amber-50/40 dark:from-slate-800/80 dark:via-red-950/30 dark:to-stone-900/40 border border-red-200/80 dark:border-slate-700 space-y-3 shadow-xs">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-600/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
-                <Gauge className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              <div className="w-10 h-10 rounded-xl bg-red-600/10 text-red-700 dark:bg-red-500/20 dark:text-red-400 flex items-center justify-center shrink-0 mt-0.5">
+                <Gauge className="w-5 h-5 text-red-700 dark:text-red-400" />
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -276,17 +276,17 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
                 <span
                   className={`w-2.5 h-2.5 rounded-full ${
                     liveStatus?.overloadLevel === 'overloaded' || liveStatus?.overloadLevel === 'no_keys'
-                      ? 'bg-rose-500 animate-ping'
+                      ? 'bg-rose-600'
                       : liveStatus?.overloadLevel === 'elevated'
-                      ? 'bg-amber-500 animate-pulse'
+                      ? 'bg-amber-500'
                       : liveStatus?.overloadLevel === 'moderate'
-                      ? 'bg-sky-500 animate-pulse'
-                      : 'bg-emerald-500 animate-pulse'
+                      ? 'bg-amber-400'
+                      : 'bg-emerald-500'
                   }`}
                 />
                 <div>
                   <div className="text-[10px] text-slate-400 font-medium">Mức độ quá tải:</div>
-                  <div className="font-bold text-slate-800 dark:text-slate-100">
+                  <div className="font-bold text-slate-800 dark:text-slate-100 tabular-nums">
                     {liveStatus ? `${liveStatus.overloadLabel} (${liveStatus.loadPercent}%)` : 'Đang đo...'}
                   </div>
                 </div>
@@ -305,10 +305,10 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
             <div className="bg-white/90 dark:bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
               <div className="text-[10px] text-slate-500 flex items-center gap-1 font-semibold">
-                <Users className="w-3 h-3 text-blue-500" />
+                <Users className="w-3 h-3 text-red-600" />
                 Người đang dùng AI
               </div>
-              <div className="font-black text-slate-900 dark:text-white mt-0.5">
+              <div className="font-black text-slate-900 dark:text-white mt-0.5 tabular-nums">
                 {liveStatus ? liveStatus.activeAiUsers : '—'}{' '}
                 <span className="text-[10px] font-medium text-slate-500">
                   ({liveStatus ? liveStatus.activeWebUsers : '—'} trên web)
@@ -318,10 +318,10 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
 
             <div className="bg-white/90 dark:bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
               <div className="text-[10px] text-slate-500 flex items-center gap-1 font-semibold">
-                <Activity className="w-3 h-3 text-indigo-500" />
+                <Activity className="w-3 h-3 text-rose-600" />
                 Đang xử lý đồng thời
               </div>
-              <div className="font-black text-slate-900 dark:text-white mt-0.5">
+              <div className="font-black text-slate-900 dark:text-white mt-0.5 tabular-nums">
                 {liveStatus ? liveStatus.concurrentRequests : 0}{' '}
                 <span className="text-[10px] font-medium text-slate-500">
                   (Chat: {liveStatus?.activeChatRequests ?? 0}, OCR: {liveStatus?.activeOcrRequests ?? 0})
@@ -334,7 +334,7 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
                 <Zap className="w-3 h-3 text-amber-500" />
                 Lưu lượng 60s gần nhất
               </div>
-              <div className="font-black text-slate-900 dark:text-white mt-0.5">
+              <div className="font-black text-slate-900 dark:text-white mt-0.5 tabular-nums">
                 {liveStatus ? liveStatus.requestsInLastMinute : 0} lượt{' '}
                 <span className="text-[10px] font-mono font-medium text-slate-500">
                   • {(liveStatus ? liveStatus.tokensInLastMinute : tokenMetrics?.tpmUsedInLastMinute || 0).toLocaleString()} tok
@@ -347,7 +347,7 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
                 <KeyRound className="w-3 h-3 text-emerald-500" />
                 Cụm API Key &amp; Độ trễ
               </div>
-              <div className="font-black text-slate-900 dark:text-white mt-0.5">
+              <div className="font-black text-slate-900 dark:text-white mt-0.5 tabular-nums">
                 {liveStatus ? `${liveStatus.keyPool.readyKeys}/${liveStatus.keyPool.totalKeys} Key` : '—'}{' '}
                 <span className="text-[10px] font-medium text-slate-500">
                   {liveStatus && liveStatus.avgLatencyMs > 0 ? `• ~${liveStatus.avgLatencyMs}ms` : '• Sẵn sàng'}
@@ -362,11 +362,11 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
               <div
                 className={`h-full transition-all duration-500 ${
                   liveStatus.overloadLevel === 'overloaded' || liveStatus.overloadLevel === 'no_keys'
-                    ? 'bg-rose-500'
+                    ? 'bg-rose-600'
                     : liveStatus.overloadLevel === 'elevated'
                     ? 'bg-amber-500'
                     : liveStatus.overloadLevel === 'moderate'
-                    ? 'bg-sky-500'
+                    ? 'bg-amber-400'
                     : 'bg-emerald-500'
                 }`}
                 style={{ width: `${Math.max(4, liveStatus.loadPercent)}%` }}
@@ -381,11 +381,11 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
             onClick={() => setActiveModule('gvcn')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-t-2xl text-xs font-black transition border-t border-x cursor-pointer ${
               activeModule === 'gvcn'
-                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 border-slate-200 dark:border-slate-800 shadow-xs'
+                ? 'bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 border-slate-200 dark:border-slate-800 shadow-xs'
                 : 'bg-transparent text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <UserCheck className="w-4 h-4 text-indigo-500" />
+            <UserCheck className="w-4 h-4 text-red-600" />
             <span>3. Module Trợ lý Sư phạm (GVCN)</span>
           </button>
 
@@ -410,9 +410,9 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
           {activeModule === 'gvcn' && (
             <div className="space-y-5 animate-in fade-in duration-150">
               {/* Context intro banner */}
-              <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex items-start gap-3">
-                <Info className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
-                <div className="text-xs text-indigo-900 dark:text-indigo-200 space-y-1">
+              <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 flex items-start gap-3">
+                <Info className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                <div className="text-xs text-red-950 dark:text-red-200 space-y-1">
                   <span className="font-bold block text-sm">
                     3. NHẬT KÝ LỆNH (PROMPT LOG) - MODULE TRỢ LÝ SƯ PHẠM (GVCN)
                   </span>
@@ -426,12 +426,12 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <Code className="w-4 h-4 text-blue-600" />
+                    <Code className="w-4 h-4 text-red-700" />
                     <span>Lệnh nền (System Prompt):</span>
                   </label>
                   <button
                     onClick={() => handleCopy('gvcn-sys', gvcnSystemPrompt)}
-                    className="flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    className="flex items-center gap-1 text-[11px] font-bold text-red-700 dark:text-red-400 hover:underline cursor-pointer"
                   >
                     {copiedField === 'gvcn-sys' ? (
                       <>
@@ -491,19 +491,19 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
                     rows={3}
                     value={gvcnInput}
                     onChange={(e) => setGvcnInput(e.target.value)}
-                    className="w-full text-xs font-mono p-3.5 rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 outline-none leading-relaxed"
+                    className="w-full text-xs font-mono p-3.5 rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-red-600 outline-none leading-relaxed"
                   />
                   <div className="mt-1 flex items-center justify-between">
                     <button
                       onClick={() => setGvcnInput(defaultGvcnUserPrompt)}
-                      className="text-[11px] text-slate-500 hover:text-blue-600 underline cursor-pointer"
+                      className="text-[11px] text-slate-500 hover:text-red-700 underline cursor-pointer"
                     >
                       Khôi phục câu mẫu ban đầu
                     </button>
                     <button
                       onClick={handleRunGvcnTest}
                       disabled={isGvcnLoading}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer shadow-xs disabled:opacity-50"
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs transition cursor-pointer shadow-xs disabled:opacity-50"
                     >
                       {isGvcnLoading ? (
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -734,13 +734,13 @@ Nếu phụ huynh hỏi về học sinh khác, hãy lịch sự từ chối vì 
         {/* Modal Footer */}
         <div className="px-6 py-3.5 bg-slate-100 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 shrink-0">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
             <span>Hệ thống AI tích hợp Gemini / Gemma Engine</span>
           </div>
 
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs transition cursor-pointer"
+            className="px-5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs transition cursor-pointer"
           >
             Đóng bảng nhật ký
           </button>

@@ -403,34 +403,34 @@ export const PresentationStageView: React.FC<PresentationStageViewProps> = ({
   const isDarkStage = state.stageTheme === 'dark';
   const palette = isDarkStage
     ? {
-        canvas: 'bg-[#0b1120] text-[#f8fafc]',
-        surface: 'bg-[#131d33] border-[#263554]',
-        surfaceAlt: 'bg-[#192642] border-[#2e4066]',
-        muted: 'text-[#94a3b8]',
-        accentText: 'text-[#38bdf8]',
-        accentBg: 'bg-[#0284c7] text-[#ffffff]',
+        canvas: 'bg-[#0f0a0b] text-[#f8fafc]',
+        surface: 'bg-[#181113] border-[#2f2024]',
+        surfaceAlt: 'bg-[#221619] border-[#3d252b]',
+        muted: 'text-[#a8a29e]',
+        accentText: 'text-[#fb7185]',
+        accentBg: 'bg-[#b91c1c] text-[#ffffff]',
         emeraldText: 'text-[#34d399]',
         emeraldBg: 'bg-[#064e3b]/60 border-[#10b981]/40 text-[#6ee7b7]',
         roseText: 'text-[#fb7185]',
         roseBg: 'bg-[#4c0519]/60 border-[#f43f5e]/40 text-[#fda4af]',
         amberText: 'text-[#fbbf24]',
         amberBg: 'bg-[#451a03]/60 border-[#f59e0b]/40 text-[#fde68a]',
-        divider: 'border-[#1e293b]',
+        divider: 'border-[#2f2024]',
       }
     : {
-        canvas: 'bg-[#f8fafc] text-[#0f172a]',
-        surface: 'bg-[#ffffff] border-[#e2e8f0]',
-        surfaceAlt: 'bg-[#f1f5f9] border-[#cbd5e1]',
-        muted: 'text-[#64748b]',
-        accentText: 'text-[#1d4ed8]',
-        accentBg: 'bg-[#1d4ed8] text-[#ffffff]',
+        canvas: 'bg-[#fafaf9] text-[#0f172a]',
+        surface: 'bg-[#ffffff] border-[#e7e5e4]',
+        surfaceAlt: 'bg-[#f5f5f4] border-[#d6d3d1]',
+        muted: 'text-[#57534e]',
+        accentText: 'text-[#b91c1c]',
+        accentBg: 'bg-[#b91c1c] text-[#ffffff]',
         emeraldText: 'text-[#047857]',
         emeraldBg: 'bg-[#ecfdf5] border-[#a7f3d0] text-[#065f46]',
         roseText: 'text-[#be123c]',
         roseBg: 'bg-[#fff1f2] border-[#fecdd3] text-[#9f1239]',
         amberText: 'text-[#b45309]',
         amberBg: 'bg-[#fffbeb] border-[#fde68a] text-[#92400e]',
-        divider: 'border-[#e2e8f0]',
+        divider: 'border-[#e7e5e4]',
       };
 
   const scaleConfig = isPreview
@@ -1005,9 +1005,9 @@ export const PresentationStageView: React.FC<PresentationStageViewProps> = ({
 
       {/* Blackout / Curtain Overlay */}
       {state.blackout && (
-        <div className="absolute inset-0 z-40 bg-[#050811] text-[#f8fafc] flex flex-col items-center justify-center text-center p-8">
-          <Monitor className="w-14 h-14 text-[#38bdf8] mb-4 opacity-85" />
-          <div className="text-sm font-semibold text-[#94a3b8] mb-2">
+        <div className="absolute inset-0 z-40 bg-[#080405] text-[#f8fafc] flex flex-col items-center justify-center text-center p-8">
+          <Monitor className="w-14 h-14 text-[#f87171] mb-4 opacity-85" />
+          <div className="text-sm font-semibold text-[#a8a29e] mb-2">
             {systemConfig.schoolName} · {activeClass.name}
           </div>
           <h2 className={`${isPreview ? 'text-lg' : 'text-3xl'} font-bold text-balance max-w-2xl`}>
