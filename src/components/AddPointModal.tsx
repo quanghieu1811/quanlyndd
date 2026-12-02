@@ -31,12 +31,14 @@ import {
   Lock,
   Clock,
   Unlock,
+  Users,
 } from 'lucide-react';
 
 interface AddPointModalProps {
   isOpen: boolean;
   onClose: () => void;
   targetStudent: Student | null;
+  preselectedStudents?: Student[];
   studentsInGroup: Student[];
   currentWeek: number;
   currentGroup: number;
@@ -47,6 +49,7 @@ interface AddPointModalProps {
   rules?: RuleItem[];
   availableSubjects?: string[];
   defaultSubject?: string;
+  onSuccess?: (addedCount: number) => void;
 }
 
 interface QueuedItem {
@@ -79,6 +82,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
   isOpen,
   onClose,
   targetStudent,
+  preselectedStudents,
   studentsInGroup,
   currentWeek,
   currentGroup,
@@ -89,6 +93,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
   rules = [],
   availableSubjects,
   defaultSubject = 'Toán',
+  onSuccess,
 }) => {
   const { currentUser, isAllPermitted, canManageGroup, canManageClass } = useAuth();
   const isPhhs = currentUser?.role === 'phhs';
@@ -107,6 +112,16 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
   const isLeaderBlocked = !isAllPermitted && !canLeaderEnter;
   const [selectedStudentId, setSelectedStudentId] = useState<string>(
     targetStudent?.id || studentsInGroup[0]?.id || ''
+  );
+  const [isMultiStudentMode, setIsMultiStudentMode] = useState<boolean>(
+    Boolean(preselectedStudents && preselectedStudents.length > 0)
+  );
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(
+    preselectedStudents && preselectedStudents.length > 0
+      ? preselectedStudents.map((s) => s.id)
+      : targetStudent
+      ? [targetStudent.id]
+      : []
   );
 
   const subjectList = useMemo(() => {
@@ -193,14 +208,20 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
     return sortStudentsByABC(studentsInGroup);
   }, [studentsInGroup]);
 
-  // Sync when target student changes
+  // Sync when modal opens or target / preselected students change
   React.useEffect(() => {
-    if (targetStudent) {
-      setSelectedStudentId(targetStudent.id);
-    } else if (sortedStudentsInGroup.length > 0) {
-      setSelectedStudentId(sortedStudentsInGroup[0].id);
+    if (!isOpen) return;
+    if (preselectedStudents && preselectedStudents.length > 0) {
+      setIsMultiStudentMode(true);
+      setSelectedStudentIds(preselectedStudents.map((s) => s.id));
+      setSelectedStudentId(preselectedStudents[0].id);
+    } else {
+      setIsMultiStudentMode(false);
+      const fallbackId = targetStudent?.id || sortedStudentsInGroup[0]?.id || '';
+      setSelectedStudentId(fallbackId);
+      setSelectedStudentIds(fallbackId ? [fallbackId] : []);
     }
-  }, [targetStudent, sortedStudentsInGroup]);
+  }, [isOpen, targetStudent, preselectedStudents, sortedStudentsInGroup]);
 
   // Reset queue when modal is closed
   React.useEffect(() => {
@@ -246,6 +267,19 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
   }
 
   const currentStudent = sortedStudentsInGroup.find((s) => s.id === selectedStudentId);
+  const activeStudents = isMultiStudentMode
+    ? sortedStudentsInGroup.filter((s) => selectedStudentIds.includes(s.id))
+    : currentStudent
+    ? [currentStudent]
+    : [];
+
+  const toggleMultiStudent = (studentId: string) => {
+    setSelectedStudentIds((prev) =>
+      prev.includes(studentId)
+        ? prev.filter((id) => id !== studentId)
+        : [...prev, studentId]
+    );
+  };
 
   const handleSelectRule = (rule: RuleItem) => {
     setSelectedRuleId(rule.id);
@@ -315,8 +349,12 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
       return false;
     }
 
-    if (!currentStudent) {
-      setError('Vui lòng chọn học sinh.');
+    if (activeStudents.length === 0) {
+      setError(
+        isMultiStudentMode
+          ? 'Vui lòng chọn ít nhất một học sinh trong danh sách.'
+          : 'Vui lòng chọn học sinh.'
+      );
       return false;
     }
 
@@ -349,36 +387,39 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
       setError('Tài khoản này không có quyền nhập điểm.');
       return;
     }
-    if (!validateForm() || !currentStudent) return;
+    if (!validateForm() || activeStudents.length === 0) return;
 
     let category: PointRecord['category'] = 'custom';
     if (activeTab === 'reward') category = 'class_reward';
     else if (activeTab === 'penalty_class') category = 'class_penalty';
     else if (activeTab === 'penalty_school') category = 'school_penalty';
 
-    const newItems: QueuedItem[] = selectedDays.map((day) => {
-      const reason = `[${day} • Môn ${effectiveSubject}] ${faultOrReward.trim()}`;
-      return {
-        id: Math.random().toString(36).substring(2, 9),
-        studentId: currentStudent.id,
-        studentName: currentStudent.name,
-        pointType,
-        points: Number(points),
-        category,
-        multiplier: activeTab === 'penalty_school' ? 2 : 1,
-        ruleTitle:
-          ruleTitle ||
-          (pointType === 'plus' ? 'Cộng điểm thi đua' : 'Trừ điểm vi phạm'),
-        faultOrReward: faultOrReward.trim(),
-        subject: effectiveSubject,
-        dayOfWeek: day,
-        reason,
-      };
-    });
+    const newItems: QueuedItem[] = [];
+    for (const stu of activeStudents) {
+      for (const day of selectedDays) {
+        const reason = `[${day} • Môn ${effectiveSubject}] ${faultOrReward.trim()}`;
+        newItems.push({
+          id: Math.random().toString(36).substring(2, 9),
+          studentId: stu.id,
+          studentName: stu.name,
+          pointType,
+          points: Number(points),
+          category,
+          multiplier: activeTab === 'penalty_school' ? 2 : 1,
+          ruleTitle:
+            ruleTitle ||
+            (pointType === 'plus' ? 'Cộng điểm thi đua' : 'Trừ điểm vi phạm'),
+          faultOrReward: faultOrReward.trim(),
+          subject: effectiveSubject,
+          dayOfWeek: day,
+          reason,
+        });
+      }
+    }
 
     setQueuedItems((prev) => [...prev, ...newItems]);
     setSuccessToast(
-      `Đã thêm ${newItems.length} mục vào hàng chờ! Có thể tiếp tục nhập thêm mục khác.`
+      `Đã thêm ${newItems.length} mục (${activeStudents.length} HS × ${selectedDays.length} ngày) vào hàng chờ!`
     );
     setTimeout(() => setSuccessToast(null), 3000);
 
@@ -429,46 +470,22 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
 
     let itemsToSave = [...queuedItems];
 
-    // If queue is empty, validate and save current form input as single record
+    // If queue is empty, validate and save current form input as direct records
     if (itemsToSave.length === 0) {
-      if (!validateForm() || !currentStudent) return;
+      if (!validateForm() || activeStudents.length === 0) return;
 
       let category: PointRecord['category'] = 'custom';
       if (activeTab === 'reward') category = 'class_reward';
       else if (activeTab === 'penalty_class') category = 'class_penalty';
       else if (activeTab === 'penalty_school') category = 'school_penalty';
 
-      const directItems: QueuedItem[] = selectedDays.map((day) => ({
-        id: Math.random().toString(36).substring(2, 9),
-        studentId: currentStudent.id,
-        studentName: currentStudent.name,
-        pointType,
-        points: Number(points),
-        category,
-        multiplier: activeTab === 'penalty_school' ? 2 : 1,
-        ruleTitle:
-          ruleTitle ||
-          (pointType === 'plus' ? 'Cộng điểm thi đua' : 'Trừ điểm vi phạm'),
-        faultOrReward: faultOrReward.trim(),
-        subject: effectiveSubject,
-        dayOfWeek: day,
-        reason: `[${day} • Môn ${effectiveSubject}] ${faultOrReward.trim()}`,
-      }));
-
-      itemsToSave = directItems;
-    } else {
-      // If there's ALSO valid text in the form currently, include it seamlessly
-      if (faultOrReward.trim() && currentStudent) {
-        let category: PointRecord['category'] = 'custom';
-        if (activeTab === 'reward') category = 'class_reward';
-        else if (activeTab === 'penalty_class') category = 'class_penalty';
-        else if (activeTab === 'penalty_school') category = 'school_penalty';
-
-        selectedDays.forEach((day) => {
-          itemsToSave.push({
+      const directItems: QueuedItem[] = [];
+      for (const stu of activeStudents) {
+        for (const day of selectedDays) {
+          directItems.push({
             id: Math.random().toString(36).substring(2, 9),
-            studentId: currentStudent.id,
-            studentName: currentStudent.name,
+            studentId: stu.id,
+            studentName: stu.name,
             pointType,
             points: Number(points),
             category,
@@ -480,6 +497,37 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
             subject: effectiveSubject,
             dayOfWeek: day,
             reason: `[${day} • Môn ${effectiveSubject}] ${faultOrReward.trim()}`,
+          });
+        }
+      }
+
+      itemsToSave = directItems;
+    } else {
+      // If there's ALSO valid text in the form currently, include it seamlessly
+      if (faultOrReward.trim() && activeStudents.length > 0) {
+        let category: PointRecord['category'] = 'custom';
+        if (activeTab === 'reward') category = 'class_reward';
+        else if (activeTab === 'penalty_class') category = 'class_penalty';
+        else if (activeTab === 'penalty_school') category = 'school_penalty';
+
+        activeStudents.forEach((stu) => {
+          selectedDays.forEach((day) => {
+            itemsToSave.push({
+              id: Math.random().toString(36).substring(2, 9),
+              studentId: stu.id,
+              studentName: stu.name,
+              pointType,
+              points: Number(points),
+              category,
+              multiplier: activeTab === 'penalty_school' ? 2 : 1,
+              ruleTitle:
+                ruleTitle ||
+                (pointType === 'plus' ? 'Cộng điểm thi đua' : 'Trừ điểm vi phạm'),
+              faultOrReward: faultOrReward.trim(),
+              subject: effectiveSubject,
+              dayOfWeek: day,
+              reason: `[${day} • Môn ${effectiveSubject}] ${faultOrReward.trim()}`,
+            });
           });
         });
       }
@@ -526,6 +574,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
         await batchAddPointRecords(recordsToInsert);
       }
 
+      onSuccess?.(recordsToInsert.length);
       onClose();
     } catch (err: any) {
       setError(err.message || 'Lỗi khi lưu điểm vào Firebase.');
@@ -657,7 +706,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
               
               {/* 1. Chọn Học sinh */}
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 bg-white dark:bg-slate-800/50 shadow-xs space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
                     <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-black shrink-0 shadow-xs">
                       1
@@ -666,47 +715,118 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                       Chọn Học sinh Tổ {currentGroup} <span className="text-rose-500">*</span>
                     </label>
                   </div>
-                  {currentStudent && (
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                      {currentStudent.roleInGroup || 'Thành viên'}
-                    </span>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMultiStudentMode((prev) => {
+                        const next = !prev;
+                        if (next && selectedStudentIds.length === 0 && selectedStudentId) {
+                          setSelectedStudentIds([selectedStudentId]);
+                        }
+                        if (!next && selectedStudentIds.length > 0) {
+                          setSelectedStudentId(selectedStudentIds[0]);
+                        }
+                        return next;
+                      });
+                    }}
+                    className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                      isMultiStudentMode
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                        : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Users className="w-3 h-3" />
+                    <span>{isMultiStudentMode ? `Đang chọn ${activeStudents.length} HS` : 'Chọn nhiều HS'}</span>
+                  </button>
                 </div>
 
-                <select
-                  id="select-student-point"
-                  value={selectedStudentId}
-                  onChange={(e) => setSelectedStudentId(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 px-3 text-xs font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none shadow-2xs"
-                >
-                  {sortedStudentsInGroup.map((s, idx) => (
-                    <option key={s.id} value={s.id}>
-                      STT {idx + 1} (Lớp: #{s.stt || ''}) • {s.name} ({s.roleInGroup || 'Thành viên'})
-                    </option>
-                  ))}
-                </select>
+                {isMultiStudentMode ? (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-blue-700 dark:text-blue-300">
+                        Tích chọn các học sinh áp dụng cùng mức điểm ({activeStudents.length}/{sortedStudentsInGroup.length})
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedStudentIds(sortedStudentsInGroup.map((s) => s.id))}
+                          className="font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                        >
+                          Chọn tất cả
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedStudentIds([])}
+                          className="font-bold text-slate-500 hover:text-rose-600 hover:underline cursor-pointer"
+                        >
+                          Bỏ chọn
+                        </button>
+                      </div>
+                    </div>
 
-                {/* Quick Student Avatars / Chips */}
-                <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pt-1 pr-1">
-                  {sortedStudentsInGroup.map((s, idx) => {
-                    const isSelected = s.id === selectedStudentId;
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => setSelectedStudentId(s.id)}
-                        className={`px-2 py-1 rounded-lg text-[11px] transition cursor-pointer font-semibold border flex items-center gap-1 ${
-                          isSelected
-                            ? 'bg-blue-600 text-white border-blue-600 font-bold shadow-xs'
-                            : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-                        }`}
-                      >
-                        <span className="opacity-70 text-[10px]">#{s.stt || idx + 1}</span>
-                        <span>{s.name.split(' ').slice(-1)[0]}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                    <div className="max-h-36 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-1">
+                      {sortedStudentsInGroup.map((s, idx) => {
+                        const isChecked = selectedStudentIds.includes(s.id);
+                        return (
+                          <label
+                            key={s.id}
+                            className={`px-2.5 py-1.5 rounded-xl text-[11px] transition cursor-pointer font-semibold border flex items-center gap-2 select-none ${
+                              isChecked
+                                ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-100 border-blue-400 dark:border-blue-700 font-bold shadow-2xs'
+                                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleMultiStudent(s.id)}
+                              className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 shrink-0"
+                            />
+                            <span className="opacity-65 text-[10px] shrink-0">#{s.stt || idx + 1}</span>
+                            <span className="truncate">{s.name}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <select
+                      id="select-student-point"
+                      value={selectedStudentId}
+                      onChange={(e) => setSelectedStudentId(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 px-3 text-xs font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none shadow-2xs"
+                    >
+                      {sortedStudentsInGroup.map((s, idx) => (
+                        <option key={s.id} value={s.id}>
+                          STT {idx + 1} (Lớp: #{s.stt || ''}) • {s.name} ({s.roleInGroup || 'Thành viên'})
+                        </option>
+                      ))}
+                    </select>
+
+                    {/* Quick Student Avatars / Chips */}
+                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pt-1 pr-1">
+                      {sortedStudentsInGroup.map((s, idx) => {
+                        const isSelected = s.id === selectedStudentId;
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => setSelectedStudentId(s.id)}
+                            className={`px-2 py-1 rounded-lg text-[11px] transition cursor-pointer font-semibold border flex items-center gap-1 ${
+                              isSelected
+                                ? 'bg-blue-600 text-white border-blue-600 font-bold shadow-xs'
+                                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            }`}
+                          >
+                            <span className="opacity-70 text-[10px]">#{s.stt || idx + 1}</span>
+                            <span>{s.name.split(' ').slice(-1)[0]}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* 2. Chọn Các Lỗi / Quy chế / Danh mục */}
@@ -1243,6 +1363,9 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                           <span className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-black flex items-center justify-center shrink-0">
                             {idx + 1}
                           </span>
+                          <span className="px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-bold text-[10px] shrink-0">
+                            {item.studentName}
+                          </span>
                           <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 font-black text-[10px] shrink-0">
                             {item.dayOfWeek}
                           </span>
@@ -1383,6 +1506,8 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                   <Check className="w-4 h-4" />
                   Lưu tất cả ({queuedItems.length} mục) vào Sổ điểm
                 </>
+              ) : isMultiStudentMode && activeStudents.length > 1 ? (
+                `Xác nhận ${pointType === 'plus' ? '+ Cộng' : '- Trừ'} ${points}đ cho ${activeStudents.length} HS`
               ) : (
                 `Xác nhận ${pointType === 'plus' ? '+ Cộng' : '- Trừ'} ${points} điểm`
               )}

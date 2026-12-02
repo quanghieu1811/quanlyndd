@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Student,
   PointRecord,
@@ -22,6 +22,7 @@ import { PointHistoryModal } from './PointHistoryModal.tsx';
 import { StudentWeeklyProgressModal } from './StudentWeeklyProgressModal.tsx';
 import { CreateScoreReportModal } from './CreateScoreReportModal.tsx';
 import { RequestSupplementalScoreModal } from './RequestSupplementalScoreModal.tsx';
+import { BatchDeletePointsModal } from './BatchDeletePointsModal.tsx';
 import {
   MASK_SCORE,
   MASK_RANK,
@@ -116,6 +117,11 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isRequestSupplementalOpen, setIsRequestSupplementalOpen] = useState(false);
   const [lockNoticeToast, setLockNoticeToast] = useState<string | null>(null);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [isBulkAddMode, setIsBulkAddMode] = useState(false);
+  const [isBatchDeleteModalOpen, setIsBatchDeleteModalOpen] = useState(false);
+  const [batchActionToast, setBatchActionToast] = useState<string | null>(null);
+  const selectAllCheckboxRef = useRef<HTMLInputElement>(null);
 
   const currentWeekConfig = weekLocks[currentWeek];
   const isLocked = isWeekLocked(currentWeekConfig);
@@ -264,8 +270,73 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
     return [...list].sort((a, b) => a.rankInGroup - b.rankInGroup || b.totalPlus - a.totalPlus);
   }, [studentRows, searchTerm, shouldHideScores, isPhhs, currentUser]);
 
+  const showBulkCheckboxes = Boolean(canEdit && !shouldHideScores);
+
+  useEffect(() => {
+    setSelectedStudentIds([]);
+  }, [groupNumber, currentWeek, classId, showBulkCheckboxes]);
+
+  const selectedStudentsList = useMemo(
+    () => groupStudents.filter((s) => selectedStudentIds.includes(s.id)),
+    [groupStudents, selectedStudentIds]
+  );
+
+  const selectedStudentsWeeklyRecordsCount = useMemo(() => {
+    if (selectedStudentIds.length === 0) return 0;
+    const selectedSet = new Set(selectedStudentIds);
+    return studentRows
+      .filter((r) => selectedSet.has(r.student.id))
+      .reduce((sum, r) => sum + r.recordsCount, 0);
+  }, [studentRows, selectedStudentIds]);
+
+  const visibleSelectableIds = useMemo(
+    () => filteredStudentRows.map((r) => r.student.id),
+    [filteredStudentRows]
+  );
+
+  const visibleSelectedCount = useMemo(
+    () => visibleSelectableIds.filter((id) => selectedStudentIds.includes(id)).length,
+    [visibleSelectableIds, selectedStudentIds]
+  );
+
+  const allVisibleSelected =
+    visibleSelectableIds.length > 0 && visibleSelectedCount === visibleSelectableIds.length;
+  const someVisibleSelected =
+    visibleSelectedCount > 0 && visibleSelectedCount < visibleSelectableIds.length;
+
+  useEffect(() => {
+    if (selectAllCheckboxRef.current) {
+      selectAllCheckboxRef.current.indeterminate = someVisibleSelected;
+    }
+  }, [someVisibleSelected]);
+
+  const toggleSelectAllVisible = () => {
+    if (!showBulkCheckboxes) return;
+    if (allVisibleSelected) {
+      const visibleSet = new Set(visibleSelectableIds);
+      setSelectedStudentIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      setSelectedStudentIds((prev) => Array.from(new Set([...prev, ...visibleSelectableIds])));
+    }
+  };
+
+  const toggleStudentSelection = (studentId: string) => {
+    if (!showBulkCheckboxes) return;
+    setSelectedStudentIds((prev) =>
+      prev.includes(studentId) ? prev.filter((id) => id !== studentId) : [...prev, studentId]
+    );
+  };
+
+  const handleOpenBulkAdd = () => {
+    if (!showBulkCheckboxes || selectedStudentsList.length === 0) return;
+    setIsBulkAddMode(true);
+    setTargetStudentForAdd(selectedStudentsList[0] || null);
+    setIsAddModalOpen(true);
+  };
+
   const handleOpenAddPoint = (student: Student) => {
     if (!canEdit || isPhhs) return;
+    setIsBulkAddMode(false);
     setTargetStudentForAdd(student);
     setIsAddModalOpen(true);
   };
@@ -314,7 +385,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
       </div>
 
       {/* Header card for Group */}
-      <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+      <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs animate-fade-in-up">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5">
@@ -429,6 +500,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
               <button
                 id="btn-quick-add-point"
                 onClick={() => {
+                  setIsBulkAddMode(false);
                   setTargetStudentForAdd(groupStudents[0] || null);
                   setIsAddModalOpen(true);
                 }}
@@ -732,7 +804,10 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
         )}
 
         {/* Group Score Metrics */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-4 pt-4 border-t border-slate-100">
+        <div
+          key={`metrics-${groupNumber}-${currentWeek}-${classId}`}
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-4 pt-4 border-t border-slate-100 animate-stagger-children"
+        >
           <div className="bg-slate-50/80 p-3 rounded-xl border border-slate-100">
             <span className="text-[11px] font-medium text-slate-500 block">Sĩ số tổ</span>
             <span className="text-lg font-black text-slate-800 flex items-center gap-1">
@@ -782,7 +857,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
       </div>
 
       {/* Main Score Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden animate-fade-in-up">
         <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-sm font-bold text-slate-800">
@@ -807,11 +882,98 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
           </div>
         </div>
 
+        {/* Batch Action Toast */}
+        {batchActionToast && (
+          <div className="mx-4 mt-3 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-200 flex items-center justify-between gap-2 print:hidden animate-fade-in-up">
+            <div className="flex items-center gap-2">
+              <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>{batchActionToast}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBatchActionToast(null)}
+              className="text-emerald-700 dark:text-emerald-300 hover:underline font-bold cursor-pointer"
+            >
+              Đóng
+            </button>
+          </div>
+        )}
+
+        {/* Bulk Selection Action Bar */}
+        {showBulkCheckboxes && selectedStudentIds.length > 0 && (
+          <div className="mx-4 my-3 p-3 rounded-2xl bg-gradient-to-r from-blue-50 via-indigo-50/80 to-blue-50 dark:from-blue-950/60 dark:via-indigo-950/50 dark:to-blue-950/60 border border-blue-200 dark:border-blue-800 flex flex-col md:flex-row md:items-center justify-between gap-3 print:hidden animate-fade-in-up">
+            <div className="flex items-center gap-2.5 flex-wrap text-xs">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-600 text-white font-black shadow-2xs">
+                <Users className="w-3.5 h-3.5" />
+                <span>Đã chọn {selectedStudentIds.length} HS</span>
+              </span>
+              <span className="text-slate-600 dark:text-slate-300 font-semibold">
+                ({selectedStudentsWeeklyRecordsCount} lượt điểm trong Tuần {currentWeek})
+              </span>
+              {!allVisibleSelected && visibleSelectableIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={toggleSelectAllVisible}
+                  className="text-blue-700 dark:text-blue-300 font-bold hover:underline cursor-pointer"
+                >
+                  Chọn tất cả ({visibleSelectableIds.length})
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedStudentIds([])}
+                className="text-slate-500 dark:text-slate-400 hover:text-rose-600 font-bold hover:underline cursor-pointer"
+              >
+                Bỏ chọn
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={handleOpenBulkAdd}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-600/20 transition cursor-pointer active:scale-95"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Cộng / Trừ điểm hàng loạt ({selectedStudentIds.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsBatchDeleteModalOpen(true)}
+                disabled={selectedStudentsWeeklyRecordsCount === 0}
+                title={
+                  selectedStudentsWeeklyRecordsCount === 0
+                    ? 'Các học sinh đã chọn chưa có điểm nào trong tuần này để xóa'
+                    : `Xem và xóa hàng loạt điểm trong Tuần ${currentWeek} của ${selectedStudentIds.length} học sinh`
+                }
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white shadow-sm shadow-rose-600/20 transition cursor-pointer active:scale-95"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Xóa điểm hàng loạt ({selectedStudentsWeeklyRecordsCount})</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Table representation: STT, Họ và tên, Điểm gốc, Điểm cộng, Điểm trừ, Tổng điểm, Xếp hạng tổ */}
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/90 text-[11px] font-bold text-slate-600 border-b border-slate-200 uppercase tracking-wider">
+                {showBulkCheckboxes && (
+                  <th className="py-3 pl-4 pr-2 w-10 text-center print:hidden">
+                    <input
+                      ref={selectAllCheckboxRef}
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleSelectAllVisible}
+                      title={allVisibleSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả học sinh đang hiển thị'}
+                      aria-label="Chọn tất cả học sinh"
+                      className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer align-middle"
+                    />
+                  </th>
+                )}
                 <th className="py-3 px-4 w-16 text-center">STT</th>
                 <th className="py-3 px-4 min-w-[180px]">Họ và tên</th>
                 <th className="py-3 px-4 text-center w-24">Điểm gốc</th>
@@ -822,23 +984,40 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
                 <th className="py-3 px-4 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
+            <tbody
+              key={`tbody-${groupNumber}-${currentWeek}-${classId}`}
+              className="divide-y divide-slate-100 text-xs text-slate-700 animate-stagger-children"
+            >
               {filteredStudentRows.map((row, index) => {
                 const myChild = Boolean(currentUser) && isMyChild(row.student);
                 const hideScores = shouldHideScores;
                 const maskIdentity = shouldHideScores || !currentUser || (isPhhs && !myChild);
+                const isRowSelected = showBulkCheckboxes && selectedStudentIds.includes(row.student.id);
 
                 return (
                   <tr
                     key={row.student.id}
                     className={`transition ${
-                      myChild
+                      isRowSelected
+                        ? 'bg-blue-50/70 dark:bg-blue-950/35 hover:bg-blue-100/60 dark:hover:bg-blue-950/50'
+                        : myChild
                         ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-l-4 border-l-emerald-500 hover:bg-emerald-100/60'
                         : row.isPenaltyWarning && !hideScores
                         ? 'bg-rose-50/30 hover:bg-slate-50/70'
                         : 'hover:bg-slate-50/70'
                     }`}
                   >
+                    {showBulkCheckboxes && (
+                      <td className="py-3.5 pl-4 pr-2 text-center print:hidden">
+                        <input
+                          type="checkbox"
+                          checked={isRowSelected}
+                          onChange={() => toggleStudentSelection(row.student.id)}
+                          aria-label={`Chọn ${row.student.name}`}
+                          className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer align-middle"
+                        />
+                      </td>
+                    )}
                     {/* Cột 1: STT */}
                     <td className="py-3.5 px-4 text-center font-bold text-slate-500">
                       <div className="flex flex-col items-center">
@@ -1163,11 +1342,15 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
         </div>
       </div>
 
-      {/* Add Point Modal */}
+      {/* Add Point Modal (supports single & bulk selected students) */}
       <AddPointModal
         isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
+        onClose={() => {
+          setIsAddModalOpen(false);
+          setIsBulkAddMode(false);
+        }}
         targetStudent={targetStudentForAdd}
+        preselectedStudents={isBulkAddMode ? selectedStudentsList : undefined}
         studentsInGroup={groupStudents}
         currentWeek={currentWeek}
         currentGroup={groupNumber}
@@ -1178,6 +1361,32 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
         rules={rules}
         availableSubjects={systemConfig?.subjects}
         defaultSubject={systemConfig?.defaultSubject}
+        onSuccess={(addedCount) => {
+          if (isBulkAddMode) {
+            setSelectedStudentIds([]);
+            setBatchActionToast(`Đã ghi nhận thành công ${addedCount} lượt điểm hàng loạt!`);
+            setTimeout(() => setBatchActionToast(null), 5000);
+          }
+        }}
+      />
+
+      {/* Batch Delete Points Modal */}
+      <BatchDeletePointsModal
+        isOpen={isBatchDeleteModalOpen}
+        onClose={() => setIsBatchDeleteModalOpen(false)}
+        selectedStudents={selectedStudentsList}
+        records={records}
+        currentWeek={currentWeek}
+        currentGroup={groupNumber}
+        classId={classId}
+        isLocked={isLocked}
+        weekLockConfig={currentWeekConfig}
+        activeSupplementalGrant={activeSupplementalGrant}
+        onSuccess={(deletedCount) => {
+          setSelectedStudentIds([]);
+          setBatchActionToast(`Đã xóa thành công ${deletedCount} bản ghi điểm hàng loạt!`);
+          setTimeout(() => setBatchActionToast(null), 5000);
+        }}
       />
 
       {/* Printable Signature Block (visible only on paper print) */}

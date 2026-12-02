@@ -1305,57 +1305,125 @@ export async function addPointRecord(record: Omit<PointRecord, 'id'>): Promise<s
   return docRef.id;
 }
 
-// Batch add multiple point records in a single atomic transaction
+// Batch add multiple point records in atomic transactions (chunked by 400 for Firestore limits)
 export async function batchAddPointRecords(records: Omit<PointRecord, 'id'>[]): Promise<string[]> {
   if (records.length === 0) return [];
   const classId = records[0]?.classId || '8A1';
   const targetDb = getTargetDb(classId);
-  const batch = writeBatch(targetDb);
   const ids: string[] = [];
   const itemsToMirror: Array<{ id: string; data: Record<string, any> }> = [];
 
-  for (const record of records) {
-    const cleanRecord: Record<string, any> = { ...record };
-    for (const key of Object.keys(cleanRecord)) {
-      if (cleanRecord[key] === undefined) {
-        delete cleanRecord[key];
+  try {
+    const BATCH_SIZE = 400;
+    for (let i = 0; i < records.length; i += BATCH_SIZE) {
+      const chunk = records.slice(i, i + BATCH_SIZE);
+      const batch = writeBatch(targetDb);
+
+      for (const record of chunk) {
+        const cleanRecord: Record<string, any> = { ...record };
+        for (const key of Object.keys(cleanRecord)) {
+          if (cleanRecord[key] === undefined) {
+            delete cleanRecord[key];
+          }
+        }
+        const newDocRef = doc(collection(targetDb, RECORDS_COLL));
+        batch.set(newDocRef, cleanRecord);
+        ids.push(newDocRef.id);
+
+        if (isClass8A1(cleanRecord.classId)) {
+          itemsToMirror.push({ id: newDocRef.id, data: cleanRecord });
+        }
+      }
+
+      await batch.commit();
+    }
+
+    if (itemsToMirror.length > 0) {
+      if (targetDb !== db) {
+        const BATCH_SIZE = 400;
+        for (let i = 0; i < itemsToMirror.length; i += BATCH_SIZE) {
+          const chunk = itemsToMirror.slice(i, i + BATCH_SIZE);
+          const schoolBatch = writeBatch(db);
+          chunk.forEach((item) => schoolBatch.set(doc(db, RECORDS_COLL, item.id), item.data));
+          schoolBatch.commit().catch(() => {});
+        }
+      } else {
+        batchMirrorToLegacy8A1(RECORDS_COLL, itemsToMirror).catch(() => {});
       }
     }
-    const newDocRef = doc(collection(targetDb, RECORDS_COLL));
-    batch.set(newDocRef, cleanRecord);
-    ids.push(newDocRef.id);
 
-    if (isClass8A1(cleanRecord.classId)) {
-      itemsToMirror.push({ id: newDocRef.id, data: cleanRecord });
-    }
+    return ids;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, RECORDS_COLL);
+    throw err;
   }
-
-  await batch.commit();
-
-  if (itemsToMirror.length > 0) {
-    if (targetDb !== db) {
-      const schoolBatch = writeBatch(db);
-      itemsToMirror.forEach((item) => schoolBatch.set(doc(db, RECORDS_COLL, item.id), item.data));
-      schoolBatch.commit().catch(() => {});
-    } else {
-      batchMirrorToLegacy8A1(RECORDS_COLL, itemsToMirror).catch(() => {});
-    }
-  }
-
-  return ids;
 }
 
 // Delete a point record (no notification generated per user request)
 export async function deletePointRecord(id: string, recordInfo?: PointRecord): Promise<void> {
   const classId = recordInfo?.classId || '8A1';
   const targetDb = getTargetDb(classId);
-  await deleteDoc(doc(targetDb, RECORDS_COLL, id));
-  if (isClass8A1(classId)) {
-    if (targetDb !== db) {
-      deleteDoc(doc(db, RECORDS_COLL, id)).catch(() => {});
-    } else {
-      deleteFromLegacy8A1(RECORDS_COLL, id).catch(() => {});
+  try {
+    await deleteDoc(doc(targetDb, RECORDS_COLL, id));
+    if (isClass8A1(classId)) {
+      if (targetDb !== db) {
+        deleteDoc(doc(db, RECORDS_COLL, id)).catch(() => {});
+      } else {
+        deleteFromLegacy8A1(RECORDS_COLL, id).catch(() => {});
+      }
     }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `${RECORDS_COLL}/${id}`);
+    throw err;
+  }
+}
+
+// Batch delete multiple point records atomically (chunked by 400 for Firestore limits)
+export async function batchDeletePointRecords(
+  records: Array<Pick<PointRecord, 'id'> & { classId?: string }>,
+  fallbackClassId = '8A1'
+): Promise<number> {
+  if (records.length === 0) return 0;
+
+  // Group records by classId so each target DB gets clean atomic batches
+  const grouped = new Map<string, string[]>();
+  for (const r of records) {
+    const cls = r.classId || fallbackClassId || '8A1';
+    const arr = grouped.get(cls) || [];
+    arr.push(r.id);
+    grouped.set(cls, arr);
+  }
+
+  let deletedCount = 0;
+  try {
+    const BATCH_SIZE = 400;
+    for (const [cls, ids] of grouped.entries()) {
+      const targetDb = getTargetDb(cls);
+      for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+        const chunk = ids.slice(i, i + BATCH_SIZE);
+        const batch = writeBatch(targetDb);
+        chunk.forEach((id) => batch.delete(doc(targetDb, RECORDS_COLL, id)));
+        await batch.commit();
+        deletedCount += chunk.length;
+      }
+
+      if (isClass8A1(cls)) {
+        if (targetDb !== db) {
+          for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+            const chunk = ids.slice(i, i + BATCH_SIZE);
+            const schoolBatch = writeBatch(db);
+            chunk.forEach((id) => schoolBatch.delete(doc(db, RECORDS_COLL, id)));
+            schoolBatch.commit().catch(() => {});
+          }
+        } else {
+          batchDeleteFromLegacy8A1(RECORDS_COLL, ids).catch(() => {});
+        }
+      }
+    }
+    return deletedCount;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, RECORDS_COLL);
+    throw err;
   }
 }
 

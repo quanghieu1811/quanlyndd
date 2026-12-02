@@ -62,6 +62,49 @@ html.dark {
   animation: twinkle 2.5s ease-in-out infinite;
 }
 
+/* ==========================================================================
+   ENTRANCE ANIMATIONS (FADE-IN FROM BOTTOM)
+   ========================================================================== */
+@keyframes fadeInUp {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-stagger-children > * {
+  animation: fadeInUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-stagger-children > *:nth-child(1) { animation-delay: 0ms; }
+.animate-stagger-children > *:nth-child(2) { animation-delay: 35ms; }
+.animate-stagger-children > *:nth-child(3) { animation-delay: 70ms; }
+.animate-stagger-children > *:nth-child(4) { animation-delay: 105ms; }
+.animate-stagger-children > *:nth-child(5) { animation-delay: 140ms; }
+.animate-stagger-children > *:nth-child(6) { animation-delay: 175ms; }
+.animate-stagger-children > *:nth-child(7) { animation-delay: 210ms; }
+.animate-stagger-children > *:nth-child(8) { animation-delay: 245ms; }
+.animate-stagger-children > *:nth-child(9) { animation-delay: 280ms; }
+.animate-stagger-children > *:nth-child(10) { animation-delay: 315ms; }
+.animate-stagger-children > *:nth-child(11) { animation-delay: 350ms; }
+.animate-stagger-children > *:nth-child(12) { animation-delay: 385ms; }
+.animate-stagger-children > *:nth-child(n + 13) { animation-delay: 420ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up,
+  .animate-stagger-children > * {
+    animation: none !important;
+  }
+}
+
 /* Glassmorphic cards on top of Mid-Autumn background */
 .mid-autumn-glass {
   backdrop-filter: blur(12px);
@@ -458,6 +501,13 @@ html.dark ::-webkit-scrollbar-thumb:hover {
     print-color-adjust: exact !important;
     text-shadow: none !important;
     box-shadow: none !important;
+  }
+
+  .animate-fade-in-up,
+  .animate-stagger-children > * {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 
   /* Display print-specific elements */
