@@ -234,13 +234,13 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
       } else if (classRank <= 10) {
         badge = {
           title: 'Top 10 Tiêu biểu',
-          color: 'bg-red-100 text-red-900 border-red-200 dark:bg-red-950/70 dark:text-red-300 dark:border-red-700',
+          color: 'bg-blue-100 text-blue-900 border-blue-200 dark:bg-blue-950/70 dark:text-blue-300 dark:border-blue-700',
           icon: '🌸',
         };
       } else if (classRank <= 20) {
         badge = {
           title: 'Thi đua Tốt',
-          color: 'bg-stone-100 text-stone-800 border-stone-300 dark:bg-stone-800 dark:text-stone-200 dark:border-stone-700',
+          color: 'bg-indigo-100 text-indigo-900 border-indigo-200 dark:bg-indigo-950/70 dark:text-indigo-300 dark:border-indigo-700',
           icon: '⭐',
         };
       } else if (classRank <= 28) {
@@ -428,8 +428,8 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                 <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               </span>
             ) : (
-              <span className="p-1.5 rounded-lg bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300">
-                <Eye className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+              <span className="p-1.5 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                <Eye className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
               </span>
             )}
             <div>
@@ -463,7 +463,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-red-700 to-rose-600 text-white flex items-center justify-center shadow-md shadow-red-700/20 shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-600 text-white flex items-center justify-center shadow-md shadow-amber-500/20 shrink-0">
               <Trophy className="w-6 h-6" />
             </div>
             <div>
@@ -486,7 +486,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
           <div className="flex items-center gap-2 flex-wrap">
             {/* Quick Month Dropdown */}
             <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 rounded-2xl p-1 border border-slate-200 dark:border-slate-700">
-              <Calendar className="w-4 h-4 text-red-600 dark:text-red-400 ml-2" />
+              <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400 ml-2" />
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
@@ -553,12 +553,12 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
               </span>
             </div>
 
-            <div className="bg-red-50/70 dark:bg-red-950/40 p-3 rounded-2xl border border-red-200/80 dark:border-red-800/60">
-              <span className="text-[11px] font-bold text-red-700 dark:text-red-400 block">📊 ĐTB Học Sinh Tháng</span>
-              <span className="text-2xl font-black text-red-900 dark:text-red-200 mt-0.5 block tabular-nums">
+            <div className="bg-blue-50/70 dark:bg-blue-950/40 p-3 rounded-2xl border border-blue-200/80 dark:border-blue-800/60">
+              <span className="text-[11px] font-bold text-blue-700 dark:text-blue-400 block">📊 ĐTB Học Sinh Tháng</span>
+              <span className="text-2xl font-black text-blue-900 dark:text-blue-200 mt-0.5 block">
                 {`${avgMonthScore}đ`}
               </span>
-              <span className="text-[10px] text-red-600 dark:text-red-400 block font-medium tabular-nums">
+              <span className="text-[10px] text-blue-600 dark:text-blue-400 block font-medium">
                 {`Trung bình ${students.length || 36} học sinh`}
               </span>
             </div>
@@ -583,12 +583,12 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
               })()}
             </div>
 
-            <div className="bg-stone-100/80 dark:bg-stone-800/70 p-3 rounded-2xl border border-stone-200 dark:border-stone-700">
-              <span className="text-[11px] font-bold text-red-700 dark:text-red-400 block">🌸 Kiện Tướng Hoa Điểm 10</span>
-              <span className="text-base font-black text-stone-900 dark:text-stone-100 truncate mt-0.5 block">
+            <div className="bg-indigo-50/70 dark:bg-indigo-950/40 p-3 rounded-2xl border border-indigo-200/80 dark:border-indigo-800/60">
+              <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-400 block">🌸 Kiện Tướng Hoa Điểm 10</span>
+              <span className="text-base font-black text-indigo-900 dark:text-indigo-200 truncate mt-0.5 block">
                 {!currentUser || (isPhhs && !isMyChild(topPlusStudent?.student)) ? MASK_STUDENT_NAME : (topPlusStudent?.student.name || '—')}
               </span>
-              <span className="text-[10px] text-stone-600 dark:text-stone-400 block font-semibold tabular-nums">
+              <span className="text-[10px] text-indigo-700 dark:text-indigo-400 block font-semibold">
                 {`+${topPlusStudent?.plus || 0} điểm thưởng trong tháng`}
               </span>
             </div>
@@ -597,10 +597,10 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
       </div>
 
       {/* TOP 3 PODIUM HONORS (BỤC VINH DANH THÁNG) */}
-      <div className="bg-gradient-to-b from-red-950 via-[#2a0b0e] to-stone-950 text-white rounded-3xl p-5 sm:p-7 shadow-lg relative overflow-hidden">
+      <div className="bg-gradient-to-b from-blue-900 via-indigo-900 to-slate-900 text-white rounded-3xl p-5 sm:p-7 shadow-lg relative overflow-hidden">
         {/* Background decorative glows */}
         <div className="absolute top-0 right-0 w-80 h-80 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 left-0 w-80 h-80 bg-red-500/15 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="absolute bottom-0 left-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
         <div className="relative z-10 text-center max-w-xl mx-auto mb-6">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 font-black text-xs border border-amber-400/30 mb-2">
@@ -616,7 +616,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
           <div className="relative z-10 max-w-xl mx-auto rounded-2xl bg-white/10 border border-white/15 p-6 text-center backdrop-blur-md">
             <Lock className="w-8 h-8 text-amber-300 mx-auto mb-2" />
             <p className="font-black text-sm text-white">Bục Vinh Danh Top 3 {activeMonthInfo.label} Đang Tạm Ẩn</p>
-            <p className="text-xs text-red-100/80 mt-1">
+            <p className="text-xs text-blue-100/80 mt-1">
               Danh sách Quán quân và Á quân tháng sẽ được công bố khi GVCN mở công khai.
             </p>
           </div>
@@ -647,7 +647,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                   {isChild && (
                     <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-400 text-amber-950 mt-0.5">Con của bạn</span>
                   )}
-                  <span className="text-[10px] text-red-200 block font-medium">
+                  <span className="text-[10px] text-blue-200 block font-medium">
                     Tổ {top2.student.group}
                   </span>
                   <div className="mt-2 px-2 py-0.5 rounded-lg bg-white/20 text-white font-black text-xs sm:text-sm">
@@ -719,7 +719,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                   {isChild && (
                     <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-400 text-amber-950 mt-0.5">Con của bạn</span>
                   )}
-                  <span className="text-[10px] text-red-200 block font-medium">
+                  <span className="text-[10px] text-blue-200 block font-medium">
                     Tổ {top3.student.group}
                   </span>
                   <div className="mt-2 px-2 py-0.5 rounded-lg bg-white/20 text-white font-black text-xs sm:text-sm">
@@ -744,7 +744,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                 onClick={() => setGroupFilter('all')}
                 className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
                   groupFilter === 'all'
-                    ? 'bg-white dark:bg-slate-700 text-red-700 dark:text-red-300 shadow-2xs font-extrabold'
+                    ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-2xs font-extrabold'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
                 }`}
               >
@@ -756,7 +756,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                   onClick={() => setGroupFilter(g)}
                   className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
                     groupFilter === g
-                      ? 'bg-white dark:bg-slate-700 text-red-700 dark:text-red-300 shadow-2xs font-extrabold'
+                      ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-2xs font-extrabold'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
                   }`}
                 >
@@ -775,7 +775,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm theo tên học sinh..."
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-red-500"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-blue-500"
               />
             </div>
 
@@ -1041,7 +1041,7 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                           <span className="text-slate-400 text-[11px] font-semibold">= Giữ</span>
                         )
                       ) : (
-                        <span className="text-red-600 dark:text-red-400 font-semibold text-[10px]">🌟 Tháng 1</span>
+                        <span className="text-blue-500 font-semibold text-[10px]">🌟 Tháng 1</span>
                       )}
                     </td>
 

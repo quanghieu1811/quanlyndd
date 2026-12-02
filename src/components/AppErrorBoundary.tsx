@@ -50,8 +50,8 @@ export class AppErrorBoundary extends React.Component<
     }
 
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-[#0f0a0b] text-slate-800 dark:text-slate-100 flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#181113] border border-slate-200 dark:border-[#2f2024] shadow-xl p-6 sm:p-8 text-center space-y-4">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-6 sm:p-8 text-center space-y-4">
           <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800 flex items-center justify-center mx-auto">
             <AlertTriangle className="w-7 h-7" />
           </div>
@@ -75,7 +75,7 @@ export class AppErrorBoundary extends React.Component<
             <button
               type="button"
               onClick={this.handleHardReload}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Tải lại trang</span>

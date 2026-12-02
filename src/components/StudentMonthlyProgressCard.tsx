@@ -183,7 +183,7 @@ export const StudentMonthlyProgressCard: React.FC<StudentMonthlyProgressCardProp
         <div className="bg-slate-50/70 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <TrendingUp className="w-4 h-4 text-red-600 dark:text-red-400" />
+              <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               Diễn biến Điểm Ròng &amp; Thứ Hạng Theo Tháng:
             </span>
           </div>
@@ -225,7 +225,7 @@ export const StudentMonthlyProgressCard: React.FC<StudentMonthlyProgressCardProp
                   type="monotone"
                   dataKey="classAvg"
                   name="ĐTB Toàn Lớp"
-                  stroke="#b91c1c"
+                  stroke="#3b82f6"
                   strokeDasharray="4 4"
                   strokeWidth={2}
                   dot={{ r: 3 }}
@@ -256,7 +256,7 @@ export const StudentMonthlyProgressCard: React.FC<StudentMonthlyProgressCardProp
               <th className="py-3 px-3 min-w-[130px]">Tuần &amp; Chủ đề thi đua</th>
               <th className="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400">Thưởng (+)</th>
               <th className="py-3 px-3 text-center text-rose-600 dark:text-rose-400">Trừ (-)</th>
-              <th className="py-3 px-3 text-center text-red-700 dark:text-red-400 font-bold">Điểm Ròng</th>
+              <th className="py-3 px-3 text-center text-blue-700 dark:text-blue-400 font-bold">Điểm Ròng</th>
               <th className="py-3 px-3 text-center text-amber-700 dark:text-amber-400 font-bold">Hạng Lớp</th>
               <th className="py-3 px-3 text-center">Hạng Tổ {shouldHideScores ? '' : student.group}</th>
               <th className="py-3 px-3 text-center">Biến Động</th>
@@ -413,7 +413,7 @@ export const StudentMonthlyProgressCard: React.FC<StudentMonthlyProgressCardProp
                           Tốt (Top 15)
                         </span>
                       ) : m.classRank <= 28 ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 dark:bg-red-950/70 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-950/80 text-blue-900 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                           Đạt (Top 28)
                         </span>
                       ) : (

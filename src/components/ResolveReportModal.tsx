@@ -72,7 +72,7 @@ export const ResolveReportModal: React.FC<ResolveReportModalProps> = ({
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50 dark:bg-slate-800/50">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-red-700 text-white flex items-center justify-center shadow-md shadow-red-700/20">
+            <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/20">
               <UserCheck className="w-5 h-5" />
             </div>
             <div>
@@ -101,7 +101,7 @@ export const ResolveReportModal: React.FC<ResolveReportModalProps> = ({
               <span className="font-black text-slate-800 dark:text-slate-100 text-sm">
                 {report.studentName} (Tổ {report.group})
               </span>
-              <span className="px-2 py-0.5 rounded-lg bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 font-bold text-[10px] tabular-nums">
+              <span className="px-2 py-0.5 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-bold text-[10px]">
                 Tuần {report.week}
               </span>
             </div>
@@ -126,7 +126,7 @@ export const ResolveReportModal: React.FC<ResolveReportModalProps> = ({
                     onOpenGroupScore(report.group);
                     onClose();
                   }}
-                  className="text-red-700 font-bold hover:underline cursor-pointer"
+                  className="text-blue-600 font-bold hover:underline cursor-pointer"
                 >
                   Mở Sổ Điểm Tổ {report.group} →
                 </button>
@@ -188,14 +188,14 @@ export const ResolveReportModal: React.FC<ResolveReportModalProps> = ({
                   ? 'Ví dụ: Đã kiểm tra lại với cô giáo Toán, đã xóa điểm trừ và cộng bù 2 điểm cho bạn...'
                   : 'Ví dụ: Đã đối chiếu với sổ trực ban và giáo viên bộ môn, điểm trừ này là hoàn toàn chính xác do bạn không làm bài...'
               }
-              className="w-full p-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-600"
+              className="w-full p-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
             />
           </div>
 
           {/* Processing user indicator */}
           <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 pt-1">
-            <Shield className="w-3.5 h-3.5 text-red-600" />
+            <Shield className="w-3.5 h-3.5 text-blue-600" />
             <span>Người xác nhận: <strong className="text-slate-700 dark:text-slate-200">{currentUser.displayName}</strong> ({currentUser.username})</span>
           </div>
 
@@ -211,7 +211,7 @@ export const ResolveReportModal: React.FC<ResolveReportModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex items-center gap-2 px-5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-black shadow-md shadow-red-700/20 transition cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-2 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black shadow-md shadow-blue-600/20 transition cursor-pointer disabled:opacity-50"
             >
               <FileCheck className="w-4 h-4" />
               <span>{isSubmitting ? 'Đang lưu...' : 'Lưu Kết Quả Xử Lý'}</span>

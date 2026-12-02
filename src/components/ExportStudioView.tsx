@@ -83,7 +83,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
   // Selected Scope: Month or Week
   const [selectedMonth, setSelectedMonth] = useState<number>(() => detectAcademicMonthFromWeek(currentWeek).month);
   const [selectedWeek, setSelectedWeek] = useState<number>(currentWeek);
-  const [posterTheme, setPosterTheme] = useState<PosterTheme>('ruby_crimson');
+  const [posterTheme, setPosterTheme] = useState<PosterTheme>('royal_gold');
   const [exportQuality, setExportQuality] = useState<number>(4); // 4 = Ultra 4K, 2.5 = 2K HD
   const [customQuote, setCustomQuote] = useState<string>(
     'Nhiệt liệt biểu dương và chúc mừng thành tích thi đua xuất sắc của tập thể và các cá nhân!'
@@ -396,7 +396,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
       title: 'Poster 3: Tháng - 4 Tổ',
       badge: 'Cờ Thi Đua & Xếp Hạng 4 Tổ',
       icon: Crown,
-      color: 'from-red-700 to-amber-600',
+      color: 'from-purple-500 to-indigo-600',
     },
     {
       id: 'poster_week_student',
@@ -404,7 +404,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
       title: 'Poster 4: Tuần - Cá Nhân',
       badge: 'Top 5 Bảng Vàng Tuần',
       icon: Star,
-      color: 'from-red-600 to-rose-700',
+      color: 'from-blue-500 to-indigo-600',
     },
     {
       id: 'poster_week_group',
@@ -813,14 +813,14 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Banner & Mode Navigation */}
-      <div className="bg-gradient-to-br from-red-950 via-[#2a0b0e] to-stone-950 text-white rounded-3xl p-5 sm:p-6 border border-red-900/50 shadow-xl relative overflow-hidden print:hidden">
+      <div className="bg-slate-900 text-white rounded-3xl p-5 sm:p-6 border border-slate-800 shadow-xl relative overflow-hidden print:hidden">
         {/* Background ambient lighting */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-red-500/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-0 right-0 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="flex items-start sm:items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-red-600 via-rose-600 to-amber-500 text-white flex items-center justify-center shadow-lg shadow-red-700/20 shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-purple-500 via-indigo-500 to-blue-500 text-white flex items-center justify-center shadow-lg shadow-purple-500/20 shrink-0">
               <Printer className="w-6 h-6" />
             </div>
             <div>
@@ -855,17 +855,17 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
           )}
 
           {/* Quick Unified Tab Switcher (7 Sub-tabs) */}
-          <div className="flex items-center gap-1 bg-stone-950/80 p-1.5 rounded-2xl border border-red-900/40 flex-wrap shadow-inner">
+          <div className="flex items-center gap-1 bg-slate-950/80 p-1.5 rounded-2xl border border-slate-800 flex-wrap shadow-inner">
             {/* 1. In Báo Cáo A4 */}
             <button
               onClick={() => setActiveTemplate('print_reports')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 activeTemplate === 'print_reports'
-                  ? 'bg-red-700 text-white shadow-md font-black'
-                  : 'text-stone-300 hover:text-white hover:bg-red-950/60'
+                  ? 'bg-blue-600 text-white shadow-md font-black'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
               }`}
             >
-              <Printer className="w-3.5 h-3.5 text-red-200" />
+              <Printer className="w-3.5 h-3.5 text-blue-300" />
               <span>1. In A4 &amp; Word</span>
             </button>
 
@@ -875,7 +875,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 activeTemplate === 'poster_month_student'
                   ? 'bg-amber-500 text-slate-950 shadow-md font-black'
-                  : 'text-stone-300 hover:text-white hover:bg-red-950/60'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
               }`}
             >
               <Trophy className="w-3.5 h-3.5 text-amber-400" />
@@ -888,7 +888,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 activeTemplate === 'poster_month_improved'
                   ? 'bg-emerald-500 text-slate-950 shadow-md font-black'
-                  : 'text-emerald-400 hover:text-white hover:bg-red-950/60'
+                  : 'text-emerald-400 hover:text-white hover:bg-slate-800/80'
               }`}
             >
               <Rocket className="w-3.5 h-3.5 text-emerald-300" />
@@ -900,8 +900,8 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
               onClick={() => setActiveTemplate('poster_month_group')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 activeTemplate === 'poster_month_group'
-                  ? 'bg-red-800 text-white shadow-md font-black'
-                  : 'text-stone-300 hover:text-white hover:bg-red-950/60'
+                  ? 'bg-purple-600 text-white shadow-md font-black'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
               }`}
             >
               <Crown className="w-3.5 h-3.5 text-amber-400" />
@@ -913,8 +913,8 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
               onClick={() => setActiveTemplate('poster_week_student')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 activeTemplate === 'poster_week_student'
-                  ? 'bg-red-600 text-white shadow-md font-black'
-                  : 'text-stone-300 hover:text-white hover:bg-red-950/60'
+                  ? 'bg-blue-600 text-white shadow-md font-black'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
               }`}
             >
               <Star className="w-3.5 h-3.5 text-amber-400" />
@@ -927,7 +927,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 activeTemplate === 'poster_week_group'
                   ? 'bg-rose-600 text-white shadow-md font-black'
-                  : 'text-stone-300 hover:text-white hover:bg-red-950/60'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
               }`}
             >
               <Flame className="w-3.5 h-3.5 text-amber-400" />
@@ -973,10 +973,10 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
             <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                  <Palette className="w-4 h-4 text-red-700" />
+                  <Palette className="w-4 h-4 text-purple-600" />
                   Tùy Chỉnh Thiết Kế
                 </h3>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800">
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
                   Tỉ lệ vuông 1:1
                 </span>
               </div>
@@ -1080,7 +1080,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
                   <label className="text-xs font-bold text-slate-600 dark:text-slate-400">
                     Khẩu Hiệu / Lời Chúc Mừng:
                   </label>
-                  <span className="text-[10px] text-red-700 dark:text-red-400 font-bold">
+                  <span className="text-[10px] text-purple-600 dark:text-purple-400 font-bold">
                     Hiển thị trên poster
                   </span>
                 </div>
@@ -1103,7 +1103,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
                         onClick={() => setCustomQuote(q)}
                         className={`w-full text-left text-[10px] px-2 py-1.5 rounded-lg border transition cursor-pointer truncate block ${
                           customQuote === q
-                            ? 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-700 text-red-700 dark:text-red-300 font-bold'
+                            ? 'bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 font-bold'
                             : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}
                         title={q}
@@ -1145,7 +1145,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
                     onClick={() => setExportQuality(4)}
                     className={`p-2 rounded-xl text-xs font-bold border transition cursor-pointer text-center ${
                       exportQuality === 4
-                        ? 'border-red-600 bg-red-50 dark:bg-red-950/50 text-red-900 dark:text-red-200 font-black'
+                        ? 'border-purple-600 bg-purple-50 dark:bg-purple-950/50 text-purple-900 dark:text-purple-200 font-black'
                         : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -1155,7 +1155,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
                     onClick={() => setExportQuality(2.5)}
                     className={`p-2 rounded-xl text-xs font-bold border transition cursor-pointer text-center ${
                       exportQuality === 2.5
-                        ? 'border-red-600 bg-red-50 dark:bg-red-950/50 text-red-900 dark:text-red-200 font-black'
+                        ? 'border-purple-600 bg-purple-50 dark:bg-purple-950/50 text-purple-900 dark:text-purple-200 font-black'
                         : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -1169,7 +1169,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
                 <button
                   onClick={handleDownloadImage}
                   disabled={isExportingImage}
-                  className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-red-700 via-red-600 to-rose-600 hover:from-red-800 hover:to-rose-700 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-red-600/20 transition cursor-pointer active:scale-95 disabled:opacity-50"
+                  className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-purple-500/20 transition cursor-pointer active:scale-95 disabled:opacity-50"
                   title="Tải file hình ảnh Poster định dạng PNG 4K trực tiếp về thiết bị"
                 >
                   <Download className="w-4 h-4 shrink-0" />
@@ -1193,7 +1193,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
                     </>
                   ) : (
                     <>
-                      <Copy className="w-4 h-4 text-red-600 shrink-0" />
+                      <Copy className="w-4 h-4 text-indigo-500 shrink-0" />
                       <span>Sao Chép Ảnh (Dán trực tiếp Zalo / Facebook)</span>
                     </>
                   )}
@@ -1300,7 +1300,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
                             <span className="text-xs sm:text-sm font-black text-white text-center leading-tight mt-0.5 px-0.5 truncate w-full drop-shadow-sm">
                               {currentStudentRankings[1].student.name}
                             </span>
-                            <span className="text-[10px] text-amber-100 font-bold">
+                            <span className="text-[10px] text-blue-200 font-bold">
                               Tổ {currentStudentRankings[1].student.group}
                             </span>
                           </div>
@@ -1358,7 +1358,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
                             <span className="text-xs sm:text-sm font-black text-white text-center leading-tight mt-0.5 px-0.5 truncate w-full drop-shadow-sm">
                               {currentStudentRankings[2].student.name}
                             </span>
-                            <span className="text-[10px] text-amber-100 font-bold">
+                            <span className="text-[10px] text-blue-200 font-bold">
                               Tổ {currentStudentRankings[2].student.group}
                             </span>
                           </div>
@@ -1726,7 +1726,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
               {/* Excel Option 2: Full 35 Weeks Matrix */}
               <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex flex-col justify-between space-y-4">
                 <div>
-                  <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/80 text-red-700 dark:text-red-400 flex items-center justify-center font-black mb-3">
+                  <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-400 flex items-center justify-center font-black mb-3">
                     2
                   </div>
                   <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">
@@ -1738,7 +1738,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
                 </div>
                 <button
                   onClick={handleExportFullMatrixExcel}
-                  className="w-full py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs active:scale-95"
+                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs active:scale-95"
                 >
                   <Download className="w-4 h-4" />
                   <span>Tải Ma Trận Điểm 35 Tuần</span>
@@ -1770,7 +1770,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
               {/* Excel Option 4: Weekly Detailed Report (NEW) */}
               <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex flex-col justify-between space-y-4">
                 <div>
-                  <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-400 flex items-center justify-center font-black mb-3">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-400 flex items-center justify-center font-black mb-3">
                     4
                   </div>
                   <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">
@@ -1782,7 +1782,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
                 </div>
                 <button
                   onClick={handleExportWeeklyExcel}
-                  className="w-full py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs active:scale-95"
+                  className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs active:scale-95"
                 >
                   <Download className="w-4 h-4" />
                   <span>Tải Báo Cáo 3 Sheet Tuần</span>

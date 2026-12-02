@@ -54,10 +54,10 @@ export const CityScienceContestModal: React.FC<CityScienceContestModalProps> = (
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header Banner with Academic Science Aesthetic */}
-        <div className="relative bg-gradient-to-br from-red-950 via-red-800 to-rose-800 text-white px-6 py-6 sm:px-8 sm:py-7 overflow-hidden">
+        <div className="relative bg-gradient-to-br from-blue-700 via-indigo-700 to-blue-900 text-white px-6 py-6 sm:px-8 sm:py-7 overflow-hidden">
           {/* Subtle Decorative Elements */}
           <div className="absolute -top-12 -right-12 w-44 h-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-          <div className="absolute -bottom-10 -left-10 w-36 h-36 rounded-full bg-amber-400/15 blur-xl pointer-events-none" />
+          <div className="absolute -bottom-10 -left-10 w-36 h-36 rounded-full bg-cyan-400/15 blur-xl pointer-events-none" />
 
           {/* Close button at top-right */}
           <button
@@ -86,7 +86,7 @@ export const CityScienceContestModal: React.FC<CityScienceContestModalProps> = (
               >
                 Hệ Thống Quản Lý Học Tập &amp; Nề Nếp Kỷ Nguyên Số
               </h2>
-              <p className="text-xs sm:text-sm text-red-100/90 mt-1 font-medium">
+              <p className="text-xs sm:text-sm text-blue-100/90 mt-1 font-medium">
                 Dự án Khoa học Kỹ thuật dành cho Học sinh Trung học • Năm học 2026 - 2027
               </p>
             </div>
@@ -96,9 +96,9 @@ export const CityScienceContestModal: React.FC<CityScienceContestModalProps> = (
         {/* Content Body */}
         <div className="p-6 sm:p-8 space-y-5 text-slate-700 dark:text-slate-200">
           {/* Main Notice Box */}
-          <div className="bg-red-50/70 dark:bg-red-950/40 rounded-2xl p-4 sm:p-5 border border-red-100 dark:border-red-900/60">
+          <div className="bg-blue-50/70 dark:bg-blue-950/40 rounded-2xl p-4 sm:p-5 border border-blue-100 dark:border-blue-900/60">
             <div className="flex items-start gap-3">
-              <div className="p-2 bg-red-700 text-white rounded-xl shrink-0 mt-0.5">
+              <div className="p-2 bg-blue-600 text-white rounded-xl shrink-0 mt-0.5">
                 <Lightbulb className="w-4 h-4" />
               </div>
               <div className="text-xs sm:text-sm leading-relaxed space-y-2">
@@ -107,7 +107,7 @@ export const CityScienceContestModal: React.FC<CityScienceContestModalProps> = (
                 </p>
                 <p className="text-slate-600 dark:text-slate-300">
                   Website này là sản phẩm đề tài nghiên cứu đang được hoàn thiện và ứng dụng thực tế để
-                  tham gia <strong className="text-red-700 dark:text-red-400 font-bold">Cuộc thi Khoa học Kỹ thuật (KHKT) cấp Thành phố</strong>.
+                  tham gia <strong className="text-blue-700 dark:text-blue-400 font-bold">Cuộc thi Khoa học Kỹ thuật (KHKT) cấp Thành phố</strong>.
                 </p>
                 <p className="text-slate-600 dark:text-slate-300">
                   Nhóm tác giả rất mong nhận được những đánh giá, góp ý chân thành từ tất cả mọi người trong quá trình trải nghiệm để hệ thống ngày càng hoàn thiện, thực tiễn và phục vụ tốt hơn cho nhà trường.
@@ -119,7 +119,7 @@ export const CityScienceContestModal: React.FC<CityScienceContestModalProps> = (
           {/* Highlights of the Project */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-start gap-2.5">
-              <Compass className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+              <Compass className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
               <div>
                 <h4 className="text-xs font-bold text-slate-900 dark:text-white">Chuyển đổi số</h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
@@ -157,7 +157,7 @@ export const CityScienceContestModal: React.FC<CityScienceContestModalProps> = (
                 type="checkbox"
                 checked={dontShowToday}
                 onChange={(e) => setDontShowToday(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-300 text-red-700 focus:ring-red-600 cursor-pointer"
+                className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
               />
               <span className="text-xs text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition">
                 Không hiển thị lại trong hôm nay
@@ -167,7 +167,7 @@ export const CityScienceContestModal: React.FC<CityScienceContestModalProps> = (
             {/* Acknowledge Button */}
             <button
               onClick={handleDismiss}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-red-700 to-rose-700 hover:from-red-800 hover:to-rose-800 text-white shadow-md shadow-red-700/20 active:scale-98 transition cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-md shadow-blue-600/20 active:scale-98 transition cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>Đã hiểu &amp; Tiếp tục</span>

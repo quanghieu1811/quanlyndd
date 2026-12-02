@@ -29,7 +29,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           onActionDone?.();
         }}
         title="Cài đặt ứng dụng về màn hình chính để mở nhanh và dùng ngoại tuyến"
-        className={`flex items-center justify-center gap-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold shadow-xs transition cursor-pointer whitespace-nowrap ${
+        className={`flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs transition cursor-pointer whitespace-nowrap ${
           fullWidth ? 'w-full min-h-[44px] px-4 text-sm' : compact ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-1.5 text-xs'
         }`}
       >
@@ -46,7 +46,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           type="button"
           onClick={() => setShowIOSGuide(true)}
           title="Hướng dẫn thêm ứng dụng vào Màn hình chính iPhone / iPad"
-          className={`flex items-center justify-center gap-1.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/60 font-bold transition cursor-pointer whitespace-nowrap ${
+          className={`flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 font-bold transition cursor-pointer whitespace-nowrap ${
             fullWidth ? 'w-full min-h-[44px] px-4 text-sm' : compact ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-1.5 text-xs'
           }`}
         >
@@ -56,7 +56,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
         {showIOSGuide && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-            <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#181113] border border-slate-200 dark:border-[#2f2024] p-5 shadow-2xl space-y-4">
+            <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
                   Cài đặt trên iPhone / iPad
@@ -64,14 +64,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowIOSGuide(false)}
-                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
               <ol className="space-y-2.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 <li className="flex items-start gap-2">
-                  <Share className="w-4 h-4 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
+                  <Share className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                   <span>
                     1. Mở trang web bằng trình duyệt <strong>Safari</strong> và chạm biểu tượng <strong>Chia sẻ (Share)</strong> ở thanh dưới cùng.
                   </span>
@@ -89,7 +89,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   setShowIOSGuide(false);
                   onActionDone?.();
                 }}
-                className="w-full min-h-[42px] rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold cursor-pointer transition"
+                className="w-full min-h-[42px] rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition"
               >
                 Đã hiểu
               </button>

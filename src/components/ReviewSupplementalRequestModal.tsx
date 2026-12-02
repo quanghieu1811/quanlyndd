@@ -88,7 +88,7 @@ export const ReviewSupplementalRequestModal: React.FC<ReviewSupplementalRequestM
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/80">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-red-700 text-white flex items-center justify-center shadow-md shadow-red-700/20 shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/20 shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
@@ -114,7 +114,7 @@ export const ReviewSupplementalRequestModal: React.FC<ReviewSupplementalRequestM
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-red-600" />
+                <User className="w-3.5 h-3.5 text-blue-600" />
                 {request.requesterName}
               </span>
               <span className="text-[11px] text-slate-500 flex items-center gap-1">
@@ -234,7 +234,7 @@ export const ReviewSupplementalRequestModal: React.FC<ReviewSupplementalRequestM
                   ? 'VD: Đồng ý mở bổ sung, lưu ý chỉ nhập đúng điểm GVBM đã xác nhận...'
                   : 'Nhập rõ lý do không duyệt đơn để tổ trưởng nắm được...'
               }
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2.5 px-3 text-slate-800 dark:text-slate-100 outline-none focus:border-red-600"
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2.5 px-3 text-slate-800 dark:text-slate-100 outline-none focus:border-blue-500"
             />
           </div>
 

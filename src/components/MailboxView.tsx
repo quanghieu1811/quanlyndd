@@ -136,8 +136,6 @@ export const MailboxView: React.FC<MailboxViewProps> = ({
   const [initialReviewDecision, setInitialReviewDecision] = useState<'approved' | 'rejected'>('approved');
   const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
   const [confirmDeleteSuppId, setConfirmDeleteSuppId] = useState<string | null>(null);
-  const [confirmDeleteReportId, setConfirmDeleteReportId] = useState<string | null>(null);
-  const [confirmDeleteSuggestionId, setConfirmDeleteSuggestionId] = useState<string | null>(null);
   const [suppActionBusyId, setSuppActionBusyId] = useState<string | null>(null);
   const [suppActionError, setSuppActionError] = useState<string | null>(null);
 
@@ -396,9 +394,9 @@ export const MailboxView: React.FC<MailboxViewProps> = ({
   }, [suggestions, currentUser, isAdmin]);
 
   const handleDeleteReport = async (reportId: string) => {
+    if (!window.confirm('Bạn có chắc chắn muốn xóa phiếu báo cáo này?')) return;
     try {
       await deleteScoreReport(reportId);
-      setConfirmDeleteReportId(null);
     } catch (e) {
       console.error('Error deleting report:', e);
     }
@@ -431,9 +429,9 @@ export const MailboxView: React.FC<MailboxViewProps> = ({
   };
 
   const handleDeleteSuggestion = async (suggestionId: string) => {
+    if (!window.confirm('Bạn có chắc muốn xóa thư góp ý này?')) return;
     try {
       await deleteFeatureSuggestion(suggestionId);
-      setConfirmDeleteSuggestionId(null);
     } catch (e) {
       console.error('Error deleting suggestion:', e);
     }
@@ -887,31 +885,13 @@ export const MailboxView: React.FC<MailboxViewProps> = ({
                         )}
 
                         {(isAdmin || currentUser?.role === 'gvcn') && (
-                          confirmDeleteReportId === report.id ? (
-                            <div className="flex items-center gap-1 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-xl px-2 py-1 text-[11px]">
-                              <button
-                                onClick={() => handleDeleteReport(report.id)}
-                                className="font-bold text-rose-600 hover:underline cursor-pointer"
-                              >
-                                Xác nhận xóa
-                              </button>
-                              <span className="text-slate-300">|</span>
-                              <button
-                                onClick={() => setConfirmDeleteReportId(null)}
-                                className="font-semibold text-slate-500 hover:text-slate-700 cursor-pointer"
-                              >
-                                Hủy
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              onClick={() => setConfirmDeleteReportId(report.id)}
-                              className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 transition cursor-pointer"
-                              title="Xóa phiếu báo cáo này"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )
+                          <button
+                            onClick={() => handleDeleteReport(report.id)}
+                            className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 transition cursor-pointer"
+                            title="Xóa phiếu báo cáo này"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         )}
                       </div>
                     </div>
@@ -1116,31 +1096,13 @@ export const MailboxView: React.FC<MailboxViewProps> = ({
                               >
                                 {item.adminNotes ? 'Sửa ghi chú' : '+ Thêm ghi chú'}
                               </button>
-                              {confirmDeleteSuggestionId === item.id ? (
-                                <div className="flex items-center gap-1 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-lg px-2 py-0.5 text-[11px]">
-                                  <button
-                                    onClick={() => handleDeleteSuggestion(item.id)}
-                                    className="font-bold text-rose-600 hover:underline cursor-pointer"
-                                  >
-                                    Xóa
-                                  </button>
-                                  <span className="text-slate-300">|</span>
-                                  <button
-                                    onClick={() => setConfirmDeleteSuggestionId(null)}
-                                    className="font-semibold text-slate-500 hover:text-slate-700 cursor-pointer"
-                                  >
-                                    Hủy
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  onClick={() => setConfirmDeleteSuggestionId(item.id)}
-                                  className="p-1 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
-                                  title="Xóa thư góp ý này"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
+                              <button
+                                onClick={() => handleDeleteSuggestion(item.id)}
+                                className="p-1 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
+                                title="Xóa thư góp ý này"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
                             </div>
                           </div>
                         )}

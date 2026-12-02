@@ -591,13 +591,13 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="p-2.5 rounded-2xl bg-red-700 text-white shadow-md shadow-red-700/20">
+              <span className="p-2.5 rounded-2xl bg-blue-600 text-white shadow-md shadow-blue-500/20">
                 <Printer className="w-5 h-5" />
               </span>
               <div>
                 <h2 className="text-lg sm:text-xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
                   <span>Trung Tâm In Ấn &amp; Báo Cáo A4 Chính Quy</span>
-                  <span className="px-2 py-0.5 rounded-full text-xs font-black bg-red-100 dark:bg-red-950/80 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800">
+                  <span className="px-2 py-0.5 rounded-full text-xs font-black bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                     Chuẩn A4 • Sắc Nét
                   </span>
                 </h2>
@@ -622,7 +622,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
 
             <button
               onClick={handleTriggerPrint}
-              className="px-5 py-3 rounded-2xl bg-gradient-to-r from-red-700 to-rose-600 hover:from-red-800 hover:to-rose-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-red-700/25 transition cursor-pointer active:scale-95"
+              className="px-5 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 transition cursor-pointer active:scale-95"
             >
               <Printer className="w-4 h-4" />
               <span>In / Lưu PDF (Ctrl + P)</span>
@@ -637,13 +637,13 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
             onClick={() => setReportType('report_weekly_class')}
             className={`p-3.5 rounded-2xl border text-left transition cursor-pointer flex flex-col justify-between ${
               reportType === 'report_weekly_class'
-                ? 'bg-red-50 dark:bg-red-950/50 border-red-600 ring-2 ring-red-600/20 text-red-950 dark:text-red-100'
+                ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-500 ring-2 ring-blue-500/20 text-blue-950 dark:text-blue-100'
                 : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 hover:border-slate-300 text-slate-700 dark:text-slate-300'
             }`}
           >
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-black uppercase text-red-700 dark:text-red-400">Mẫu 1</span>
-              <FileText className="w-4 h-4 text-red-700 dark:text-red-400" />
+              <span className="text-xs font-black uppercase text-blue-600 dark:text-blue-400">Mẫu 1</span>
+              <FileText className="w-4 h-4 text-blue-600" />
             </div>
             <span className="text-sm font-bold block">Báo Cáo Tổng Kết Tuần</span>
             <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
@@ -818,11 +818,11 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                 onClick={() => setShowSignatures(!showSignatures)}
                 className={`w-full py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
                   showSignatures
-                    ? 'border-red-600 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 font-black'
+                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-black'
                     : 'border-slate-200 dark:border-slate-700 text-slate-500'
                 }`}
               >
-                <Check className={`w-3.5 h-3.5 ${showSignatures ? 'text-red-600' : 'text-slate-400'}`} />
+                <Check className={`w-3.5 h-3.5 ${showSignatures ? 'text-blue-600' : 'text-slate-400'}`} />
                 <span>{showSignatures ? 'Hiển thị khối chữ ký' : 'Ẩn khối chữ ký'}</span>
               </button>
             </div>
@@ -852,7 +852,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
           <div className="space-y-2 pt-1 border-t border-slate-200 dark:border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <MessageSquare className="w-3.5 h-3.5 text-red-700 dark:text-red-400" />
+                <MessageSquare className="w-3.5 h-3.5 text-blue-600" />
                 <span>Nội dung nhận xét &amp; phương hướng rèn luyện:</span>
               </label>
 
@@ -863,9 +863,9 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                     setCommentModalTab(reportType === 'report_monthly_class' ? 'monthly' : 'weekly');
                     setIsCommentModalOpen(true);
                   }}
-                  className="px-2.5 py-1 bg-red-50 hover:bg-red-100 dark:bg-red-950/60 dark:hover:bg-red-900/60 text-red-700 dark:text-red-300 rounded-lg text-xs font-bold transition flex items-center gap-1 border border-red-200 dark:border-red-800 cursor-pointer"
+                  className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 rounded-lg text-xs font-bold transition flex items-center gap-1 border border-blue-200 dark:border-blue-800 cursor-pointer"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-red-700 dark:text-red-400" />
+                  <BookOpen className="w-3.5 h-3.5 text-blue-600" />
                   <span>📚 Kho Mẫu Nhận Xét (14 mẫu)</span>
                 </button>
               </div>
@@ -919,7 +919,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
               rows={3}
               value={customComment}
               onChange={(e) => setCustomComment(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 p-3 text-xs font-medium outline-none leading-relaxed focus:ring-2 focus:ring-red-600"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 p-3 text-xs font-medium outline-none leading-relaxed focus:ring-2 focus:ring-blue-500"
               placeholder="Nhập hoặc chỉnh sửa lời nhận xét của GVCN..."
             />
           </div>
@@ -998,7 +998,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                           <td className="border border-slate-700 py-1.5 px-2 font-bold">
                             {g.net > 0 ? `+${g.net}` : g.net}
                           </td>
-                          <td className="border border-slate-700 py-1.5 px-2 font-black text-red-900 tabular-nums">
+                          <td className="border border-slate-700 py-1.5 px-2 font-black text-blue-900">
                             {g.averageScore > 0 ? `+${g.averageScore}` : g.averageScore} đ
                           </td>
                           <td className="border border-slate-700 py-1.5 px-3 text-left">
@@ -1044,7 +1044,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                         <td className="border border-slate-700 py-1 px-2">Tổ {item.student.group}</td>
                         <td className="border border-slate-700 py-1 px-2 text-emerald-800">+{item.plus}</td>
                         <td className="border border-slate-700 py-1 px-2 text-rose-800">-{item.minus}</td>
-                        <td className="border border-slate-700 py-1 px-2 font-black text-red-900 tabular-nums">
+                        <td className="border border-slate-700 py-1 px-2 font-black text-blue-900">
                           {item.net > 0 ? `+${item.net}` : item.net} đ
                         </td>
                         <td className="border border-slate-700 py-1 px-3 text-left">
@@ -1212,7 +1212,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                           <td className="border border-slate-700 py-1.5 px-2 font-bold">
                             {g.net > 0 ? `+${g.net}` : g.net}
                           </td>
-                          <td className="border border-slate-700 py-1.5 px-2 font-black text-red-900 tabular-nums">
+                          <td className="border border-slate-700 py-1.5 px-2 font-black text-blue-900">
                             {g.averageScore > 0 ? `+${g.averageScore}` : g.averageScore} đ
                           </td>
                           <td className="border border-slate-700 py-1.5 px-3 text-left">
@@ -1258,7 +1258,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                         <td className="border border-slate-700 py-1 px-2">Tổ {item.student.group}</td>
                         <td className="border border-slate-700 py-1 px-2 text-emerald-800">+{item.plus}</td>
                         <td className="border border-slate-700 py-1 px-2 text-rose-800">-{item.minus}</td>
-                        <td className="border border-slate-700 py-1 px-2 font-black text-red-900 tabular-nums">
+                        <td className="border border-slate-700 py-1 px-2 font-black text-blue-900">
                           {item.net > 0 ? `+${item.net}` : item.net} đ
                         </td>
                         <td className="border border-slate-700 py-1 px-3 text-left font-medium">
@@ -1352,7 +1352,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[10px]">ĐIỂM TRUNG BÌNH (ĐTB)</span>
-                  <span className="text-sm font-black text-red-900 tabular-nums">
+                  <span className="text-sm font-black text-blue-900">
                     {(groupStudentScores.reduce((s, r) => s + r.net, 0) / (groupStudentsList.length || 1)).toFixed(2)} đ
                   </span>
                 </div>
@@ -1390,7 +1390,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                         </td>
                         <td className="border border-slate-700 py-2 px-2 text-emerald-800">+{item.plus}</td>
                         <td className="border border-slate-700 py-2 px-2 text-rose-800">-{item.minus}</td>
-                        <td className="border border-slate-700 py-2 px-2 font-black text-red-900 tabular-nums">
+                        <td className="border border-slate-700 py-2 px-2 font-black text-blue-900">
                           {item.net > 0 ? `+${item.net}` : item.net} đ
                         </td>
                         <td className="border border-slate-700 py-2 px-3 text-left italic">
@@ -1487,7 +1487,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                       </div>
                       <div>
                         <span className="text-slate-500 block text-[10px]">XẾP HẠNG TUẦN</span>
-                        <span className="font-black text-sm text-red-900 tabular-nums">
+                        <span className="font-black text-sm text-blue-900">
                           Hạng #{item.rank} / {students.length} HS
                         </span>
                       </div>
@@ -1621,7 +1621,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[10px]">ĐIỂM TRUNG BÌNH CẢ LỚP</span>
-                  <span className="text-sm font-black text-red-900 tabular-nums">
+                  <span className="text-sm font-black text-blue-900">
                     {(classLedgerData.reduce((s, r) => s + r.net, 0) / (classLedgerData.length || 1)).toFixed(2)} đ
                   </span>
                 </div>
@@ -1663,7 +1663,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                         <td className="border border-slate-700 py-1.5 px-1 text-rose-800 font-medium">
                           -{item.minus}
                         </td>
-                        <td className="border border-slate-700 py-1.5 px-1 font-black text-red-900 tabular-nums">
+                        <td className="border border-slate-700 py-1.5 px-1 font-black text-blue-900">
                           {item.net > 0 ? `+${item.net}` : item.net} đ
                         </td>
                         <td className="border border-slate-700 py-1.5 px-3 text-left italic text-[11px]">
@@ -1720,7 +1720,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
             {/* Header Modal */}
             <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-800/50">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-red-100 dark:bg-red-950/80 text-red-700 dark:text-red-400 flex items-center justify-center font-bold">
+                <div className="w-10 h-10 rounded-2xl bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">
                   <BookOpen className="w-5 h-5" />
                 </div>
                 <div>
@@ -1746,7 +1746,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                 onClick={() => setCommentModalTab('weekly')}
                 className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
                   commentModalTab === 'weekly'
-                    ? 'bg-red-700 text-white shadow-md shadow-red-700/20'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
                     : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
@@ -1774,14 +1774,14 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                   {WEEKLY_COMMENT_TEMPLATES.map((tmpl) => (
                     <div
                       key={tmpl.id}
-                      className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/60 hover:border-red-300 dark:hover:border-red-700 transition flex flex-col justify-between space-y-3"
+                      className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/60 hover:border-blue-300 dark:hover:border-blue-700 transition flex flex-col justify-between space-y-3"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-2">
-                          <span className="text-xs font-black text-red-700 dark:text-red-400 uppercase">
+                          <span className="text-xs font-black text-blue-600 dark:text-blue-400 uppercase">
                             {tmpl.title}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300">
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
                             {tmpl.badge}
                           </span>
                         </div>

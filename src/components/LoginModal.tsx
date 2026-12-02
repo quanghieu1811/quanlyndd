@@ -262,7 +262,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         )}
 
         <div className="text-center mb-5">
-          <div className="mx-auto w-12 h-12 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-400 flex items-center justify-center mb-2.5 shadow-xs border border-red-100 dark:border-red-900/50">
+          <div className="mx-auto w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2.5 shadow-xs">
             {pendingGoogleUser ? <Link2 className="w-6 h-6" /> : <Lock className="w-6 h-6" />}
           </div>
           <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">
@@ -274,11 +274,11 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         </div>
 
         {promptMessage && !pendingGoogleUser && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 p-3 text-xs text-red-950 dark:text-red-200 border border-red-200 dark:border-red-800">
-            <Shield className="w-4 h-4 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
+          <div className="mb-4 flex items-start gap-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 p-3 text-xs text-blue-900 dark:text-blue-200 border border-blue-200 dark:border-blue-800">
+            <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
             <div>
               <span className="font-bold block">Yêu cầu quyền chỉnh sửa:</span>
-              <p className="text-red-800 dark:text-red-300 text-[11px] mt-0.5">{promptMessage}</p>
+              <p className="text-blue-800 dark:text-blue-300 text-[11px] mt-0.5">{promptMessage}</p>
             </div>
           </div>
         )}
@@ -335,7 +335,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     href={`https://console.firebase.google.com/project/${firebaseProjectId}/authentication/settings`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-bold underline text-red-700 dark:text-red-400 inline-flex items-center gap-0.5"
+                    className="font-bold underline text-blue-600 dark:text-blue-400 inline-flex items-center gap-0.5"
                   >
                     <span>Cài đặt Firebase Authentication</span>
                     <ExternalLink className="w-2.5 h-2.5" />
@@ -381,7 +381,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 <select
                   value={classFilter}
                   onChange={(e) => setClassFilter(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-2 text-xs font-semibold outline-none focus:border-red-600"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-2 text-xs font-semibold outline-none focus:border-blue-500"
                 >
                   <option value="ALL">Tất cả lớp</option>
                   {availableClasses.map((cls) => (
@@ -402,7 +402,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     value={accountSearch}
                     onChange={(e) => setAccountSearch(e.target.value)}
                     placeholder="VD: gvcn, tổ 1, Minh Anh..."
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 pl-8 pr-2.5 text-xs outline-none focus:border-red-600"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 pl-8 pr-2.5 text-xs outline-none focus:border-blue-500"
                   />
                 </div>
               </div>
@@ -427,7 +427,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                         onClick={() => setSelectedLinkUsername(acc.username)}
                         className={`w-full flex items-center justify-between px-3 py-2 text-left transition cursor-pointer ${
                           isSelected
-                            ? 'bg-red-50 dark:bg-red-950/70 text-red-800 dark:text-red-200'
+                            ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-800 dark:text-blue-200'
                             : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
                         }`}
                       >
@@ -445,7 +445,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                             )}
                           </div>
                         </div>
-                        {isSelected && <CheckCircle2 className="w-4 h-4 text-red-600 shrink-0" />}
+                        {isSelected && <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />}
                       </button>
                     );
                   })
@@ -456,7 +456,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             {selectedAccountObj && (
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Mật khẩu hiện tại của <span className="text-red-700">@{selectedAccountObj.username}</span>
+                  Mật khẩu hiện tại của <span className="text-blue-600">@{selectedAccountObj.username}</span>
                 </label>
                 <div className="relative">
                   <KeyRound className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
@@ -466,7 +466,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     value={linkPassword}
                     onChange={(e) => setLinkPassword(e.target.value)}
                     placeholder="Nhập mật khẩu để xác nhận quyền sở hữu"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2.5 pl-9 pr-3 text-sm focus:border-red-600 focus:ring-1 focus:ring-red-600 outline-none"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2.5 pl-9 pr-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
                     required
                     autoFocus
                   />
@@ -479,7 +479,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 id="btn-confirm-link-google"
                 type="submit"
                 disabled={loading || !selectedLinkUsername}
-                className="w-full rounded-xl py-2.5 text-sm font-semibold text-white bg-red-700 hover:bg-red-800 shadow-md shadow-red-700/20 transition disabled:opacity-50 cursor-pointer active:scale-95"
+                className="w-full rounded-xl py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-600/20 transition disabled:opacity-50 cursor-pointer active:scale-95"
               >
                 {loading ? 'Đang xác nhận liên kết...' : 'Xác nhận liên kết & Đăng nhập'}
               </button>
@@ -515,7 +515,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="Nhập tên đăng nhập..."
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2.5 pl-9 pr-3 text-sm focus:border-red-600 focus:ring-1 focus:ring-red-600 outline-none"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2.5 pl-9 pr-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
                     required
                     autoFocus
                   />
@@ -534,7 +534,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Nhập mật khẩu"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2.5 pl-9 pr-3 text-sm focus:border-red-600 focus:ring-1 focus:ring-red-600 outline-none"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2.5 pl-9 pr-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
                     required
                   />
                 </div>
@@ -544,7 +544,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 id="btn-submit-login"
                 type="submit"
                 disabled={loading || googleLoading}
-                className="w-full rounded-xl py-2.5 text-sm font-semibold text-white bg-red-700 hover:bg-red-800 shadow-md shadow-red-700/20 transition disabled:opacity-50 cursor-pointer active:scale-95"
+                className="w-full rounded-xl py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-600/20 transition disabled:opacity-50 cursor-pointer active:scale-95"
               >
                 {loading ? 'Đang xác thực...' : 'Đăng nhập'}
               </button>
@@ -582,7 +582,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             <button
               type="button"
               onClick={handleCloseModal}
-              className="text-xs text-slate-500 hover:text-red-700 dark:text-slate-400 dark:hover:text-red-400 font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+              className="text-xs text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
             >
               <Eye className="w-3.5 h-3.5" />
               Tiếp tục xem ở Chế độ Khách (Bảng điểm Tổ &amp; Lớp)

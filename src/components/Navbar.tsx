@@ -178,12 +178,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="flex items-center gap-2.5 text-left cursor-pointer group transition"
             title="Bấm để về Trang Chào Mừng"
           >
-            <div className="w-10 h-10 rounded-xl bg-red-700 text-white flex items-center justify-center shadow-md shadow-red-700/25 group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shadow-md shadow-blue-700/20 group-hover:scale-105 transition-transform">
               <School className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm sm:text-base font-black text-stone-900 dark:text-white group-hover:text-red-700 dark:group-hover:text-red-400 transition tracking-tight">
+                <span className="text-sm sm:text-base font-black text-slate-800 dark:text-white group-hover:text-blue-600 transition tracking-tight">
                   {systemConfig?.schoolShortName || 'THCS NGUYỄN ĐĂNG ĐẠO'}
                 </span>
                 {systemConfig?.showContestBadge !== false && (
@@ -200,7 +200,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         onOpenCityContest?.();
                       }
                     }}
-                    className="hidden md:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[10px] font-bold bg-red-50 hover:bg-red-100 dark:bg-red-950/60 dark:hover:bg-red-900/60 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-800 transition cursor-pointer shadow-2xs whitespace-nowrap"
+                    className="hidden md:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition cursor-pointer shadow-2xs"
                     title="Bấm để xem thông tin Cuộc thi Khoa học Kỹ thuật cấp Thành phố"
                   >
                     <Sparkles className="w-3 h-3 text-amber-500 shrink-0" />
@@ -208,7 +208,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-stone-500 hidden sm:block">
+              <p className="text-[11px] text-slate-500 hidden sm:block">
                 {systemConfig?.slogan || 'Hệ thống Quản lý Học tập & Rèn luyện Thời đại Số'}
               </p>
             </div>
@@ -223,20 +223,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <>
                   <button
                     onClick={() => setClassSelectorOpen(!classSelectorOpen)}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 dark:bg-red-950/60 dark:hover:bg-red-900/60 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 text-xs font-black transition cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200 text-xs font-black transition cursor-pointer shadow-2xs"
                     title="Đổi lớp hiển thị hoặc xem các lớp"
                   >
-                    <Users className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0" />
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                     <span>{curClass.name}</span>
                     <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-150 ${classSelectorOpen ? 'rotate-180' : ''}`} />
                   </button>
 
                   {classSelectorOpen && (
                     <div
-                      className="absolute left-0 mt-2 w-64 rounded-2xl bg-white dark:bg-[#181113] shadow-2xl border border-stone-200 dark:border-red-900/40 p-2 z-50 animate-in fade-in zoom-in-95 duration-150 text-xs"
+                      className="absolute left-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 p-2 z-50 animate-in fade-in zoom-in-95 duration-150 text-xs"
                       onMouseLeave={() => setClassSelectorOpen(false)}
                     >
-                      <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-stone-400 border-b border-stone-100 dark:border-red-900/30 mb-1 flex items-center justify-between">
+                      <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1 flex items-center justify-between">
                         <span>Danh sách lớp ({classList.length})</span>
                         {onOpenSystemSettings && currentUser?.role === 'admin' && (
                           <button
@@ -244,7 +244,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                               setClassSelectorOpen(false);
                               onOpenSystemSettings();
                             }}
-                            className="text-red-700 hover:underline cursor-pointer font-bold"
+                            className="text-blue-600 hover:underline cursor-pointer font-bold"
                           >
                             + Thêm/Sửa lớp
                           </button>
@@ -262,8 +262,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                               }}
                               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl transition text-left cursor-pointer ${
                                 isCur
-                                  ? 'bg-red-700 text-white font-bold shadow-xs'
-                                  : 'text-stone-700 dark:text-stone-200 hover:bg-red-50/70 dark:hover:bg-red-950/40'
+                                  ? 'bg-blue-600 text-white font-bold shadow-xs'
+                                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                               }`}
                             >
                               <div>
@@ -275,7 +275,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                     </span>
                                   )}
                                 </div>
-                                <div className={`text-[10px] ${isCur ? 'text-red-100' : 'text-stone-400'}`}>
+                                <div className={`text-[10px] ${isCur ? 'text-blue-100' : 'text-slate-400'}`}>
                                   {cls.gvcn} • {cls.totalStudents} HS
                                 </div>
                               </div>
@@ -295,13 +295,13 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Week Selector, Notifications & User Account */}
         <div className="flex items-center gap-2 sm:gap-2.5">
           {/* Week picker */}
-          <div className="flex items-center gap-1.5 bg-stone-100 hover:bg-stone-200/80 rounded-xl px-2.5 py-1.5 border border-stone-200 text-xs font-semibold text-stone-700 transition">
-            <Calendar className="w-4 h-4 text-red-700 shrink-0" />
+          <div className="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200/80 rounded-xl px-2.5 py-1.5 border border-slate-200 text-xs font-semibold text-slate-700 transition">
+            <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
             <select
               id="select-active-week"
               value={currentWeek}
               onChange={(e) => setCurrentWeek(parseInt(e.target.value, 10))}
-              className="bg-transparent font-bold text-red-700 outline-none cursor-pointer text-xs pr-1"
+              className="bg-transparent font-bold text-blue-700 outline-none cursor-pointer text-xs pr-1"
             >
               <optgroup label="HỌC KỲ 1 (Tuần 1 – 18: từ 07/09/2026)">
                 {ACADEMIC_WEEKS.slice(0, 18).map((w) => (
@@ -370,9 +370,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               id="btn-navbar-ai-assistant"
               onClick={onOpenAiAssistant}
               title="Mở Trợ lý AI Nền nếp Học đường (Hỏi đáp điểm, quy chế, vi phạm)"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-linear-to-r from-red-700 via-red-600 to-rose-600 hover:from-red-800 hover:to-rose-700 text-white text-xs font-bold transition shadow-xs hover:shadow-md cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-linear-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold transition shadow-xs hover:shadow-md hover:scale-102 cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+              <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse shrink-0" />
               <span>Trợ lý AI</span>
             </button>
           )}
@@ -383,7 +383,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               id="btn-navbar-prompt-log"
               onClick={onOpenPromptLog}
               title="Xem Nhật ký lệnh (System Prompt Log Module 3 & 4)"
-              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 text-xs font-bold transition cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
+              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 text-xs font-bold transition cursor-pointer shadow-2xs"
             >
               <Terminal className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
               <span>Nhật ký lệnh (Prompt Log)</span>
@@ -394,9 +394,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={onOpenRules}
             title="Tra cứu Khung điểm PDF"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-800 border border-red-200/70 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition cursor-pointer"
           >
-            <BookOpen className="w-3.5 h-3.5 text-red-700" />
+            <BookOpen className="w-3.5 h-3.5" />
             <span className="hidden md:inline">Khung điểm PDF</span>
           </button>
 
@@ -405,9 +405,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               onClick={onOpenSystemSettings}
               title="Cài đặt hệ thống & Tùy biến thông tin Trường, Lớp, Môn học"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 hover:bg-red-50 dark:bg-red-950/50 dark:hover:bg-red-900/60 text-red-800 dark:text-red-300 border border-stone-200 hover:border-red-200 dark:border-red-800 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:hover:bg-purple-900/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-xs font-bold transition cursor-pointer"
             >
-              <Settings className="w-3.5 h-3.5 text-red-700 dark:text-red-400" />
+              <Settings className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
               <span className="hidden lg:inline">Tùy biến</span>
             </button>
           )}
@@ -422,11 +422,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-label="Chọn chế độ giao diện Sáng / Tối / Tự động"
             >
               {mode === 'dark' ? (
-                <Moon className="w-3.5 h-3.5 text-red-400" />
+                <Moon className="w-3.5 h-3.5 text-indigo-400" />
               ) : mode === 'light' ? (
                 <Sun className="w-3.5 h-3.5 text-amber-500" />
               ) : (
-                <Monitor className="w-3.5 h-3.5 text-red-600" />
+                <Monitor className="w-3.5 h-3.5 text-blue-500" />
               )}
               <span className="hidden xl:inline text-[11px] font-bold">
                 {mode === 'dark' ? 'Tối' : mode === 'light' ? 'Sáng' : 'Tự động'}
@@ -450,7 +450,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }}
                   className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl transition text-left cursor-pointer ${
                     mode === 'light'
-                      ? 'bg-red-50 text-red-700 font-bold'
+                      ? 'bg-blue-50 text-blue-700 font-bold'
                       : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -458,7 +458,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <Sun className="w-4 h-4 text-amber-500" />
                     <span>Giao diện Sáng</span>
                   </div>
-                  {mode === 'light' && <CheckCircle2 className="w-3.5 h-3.5 text-red-600" />}
+                  {mode === 'light' && <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />}
                 </button>
 
                 <button
@@ -468,15 +468,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }}
                   className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl transition text-left cursor-pointer ${
                     mode === 'dark'
-                      ? 'bg-red-50 text-red-700 font-bold'
+                      ? 'bg-blue-50 text-blue-700 font-bold'
                       : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <Moon className="w-4 h-4 text-red-500" />
+                    <Moon className="w-4 h-4 text-indigo-400" />
                     <span>Giao diện Tối</span>
                   </div>
-                  {mode === 'dark' && <CheckCircle2 className="w-3.5 h-3.5 text-red-600" />}
+                  {mode === 'dark' && <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />}
                 </button>
 
                 <button
@@ -486,7 +486,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }}
                   className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl transition text-left cursor-pointer ${
                     mode === 'system'
-                      ? 'bg-red-50 text-red-700 font-bold'
+                      ? 'bg-blue-50 text-blue-700 font-bold'
                       : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -499,7 +499,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </span>
                     </div>
                   </div>
-                  {mode === 'system' && <CheckCircle2 className="w-3.5 h-3.5 text-red-600" />}
+                  {mode === 'system' && <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />}
                 </button>
               </div>
             )}
@@ -512,11 +512,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={onOpenNotifications}
             title="Thông báo & Nhắc nhở sự kiện"
-            className="relative p-2 rounded-xl bg-stone-100 hover:bg-red-50 text-stone-700 hover:text-red-700 transition cursor-pointer border border-stone-200"
+            className="relative p-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition cursor-pointer border border-slate-200"
           >
             <Bell className="w-4 h-4" />
             {unreadNotifsCount > 0 && (
-              <span className="absolute -top-1 -right-1 px-1.5 py-0.2 min-w-[18px] text-[10px] font-black bg-red-600 text-white rounded-full flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 px-1.5 py-0.2 min-w-[18px] text-[10px] font-black bg-rose-500 text-white rounded-full flex items-center justify-center animate-pulse">
                 {unreadNotifsCount > 9 ? '9+' : unreadNotifsCount}
               </span>
             )}
@@ -527,7 +527,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               onClick={onOpenCreateNotif}
               title={`Phát thông báo hoặc nhắc nhở sự kiện cho Lớp ${selectedClassId}`}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold transition shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Phát thông báo</span>
@@ -539,9 +539,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="relative">
               <button
                 onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                className="flex items-center gap-2 px-2.5 py-1 rounded-xl border border-slate-200 hover:border-red-300 bg-white transition cursor-pointer text-xs"
+                className="flex items-center gap-2 px-2.5 py-1 rounded-xl border border-slate-200 hover:border-slate-300 bg-white transition cursor-pointer text-xs"
               >
-                <div className="w-7 h-7 rounded-lg bg-red-100 text-red-800 font-bold flex items-center justify-center text-xs">
+                <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-800 font-bold flex items-center justify-center text-xs">
                   {currentUser.username.slice(0, 2).toUpperCase()}
                 </div>
                 <div className="text-left hidden sm:block">
@@ -560,7 +560,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <div className="px-3 py-2 border-b border-slate-100 mb-1">
                     <span className="text-[10px] text-slate-400 block">Đang đăng nhập:</span>
                     <span className="font-bold text-slate-800 block">{currentUser.displayName}</span>
-                    <span className="text-[11px] text-red-700 font-semibold block">
+                    <span className="text-[11px] text-blue-600 font-semibold block">
                       Tài khoản: {currentUser.username}
                     </span>
                     {linkedGoogleEmail && (
@@ -602,7 +602,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     }}
                     className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-50 transition text-left cursor-pointer"
                   >
-                    <User className="w-4 h-4 text-red-600" />
+                    <User className="w-4 h-4 text-blue-500" />
                     Chuyển tài khoản
                   </button>
 
@@ -612,9 +612,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setUserDropdownOpen(false);
                         onOpenWeekLockModal();
                       }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-red-700 hover:bg-red-50 transition text-left cursor-pointer font-medium"
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-indigo-700 hover:bg-indigo-50 transition text-left cursor-pointer font-medium"
                     >
-                      <CalendarClock className="w-4 h-4 text-red-600" />
+                      <CalendarClock className="w-4 h-4 text-indigo-600" />
                       {isAllPermitted ? 'Cài đặt lịch khóa sổ' : 'Xem lịch khóa sổ'}
                     </button>
                   )}
@@ -625,9 +625,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setUserDropdownOpen(false);
                         onOpenSystemSettings();
                       }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-red-800 hover:bg-red-50 transition text-left cursor-pointer font-bold"
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-purple-700 hover:bg-purple-50 transition text-left cursor-pointer font-bold"
                     >
-                      <Settings className="w-4 h-4 text-red-700" />
+                      <Settings className="w-4 h-4 text-purple-600" />
                       Tùy biến Trường &amp; Lớp
                     </button>
                   )}
@@ -641,7 +641,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         onClick={() => setMode('light')}
                         className={`flex flex-col items-center justify-center py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${
                           mode === 'light'
-                            ? 'bg-white text-red-700 shadow-xs'
+                            ? 'bg-white text-blue-700 shadow-xs'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                         title="Giao diện Sáng"
@@ -654,12 +654,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                         onClick={() => setMode('dark')}
                         className={`flex flex-col items-center justify-center py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${
                           mode === 'dark'
-                            ? 'bg-white text-red-700 shadow-xs'
+                            ? 'bg-white text-blue-700 shadow-xs'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                         title="Giao diện Tối"
                       >
-                        <Moon className="w-3.5 h-3.5 mb-0.5 text-red-500" />
+                        <Moon className="w-3.5 h-3.5 mb-0.5 text-indigo-400" />
                         <span>Tối</span>
                       </button>
 
@@ -667,7 +667,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         onClick={() => setMode('system')}
                         className={`flex flex-col items-center justify-center py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${
                           mode === 'system'
-                            ? 'bg-white text-red-700 shadow-xs'
+                            ? 'bg-white text-blue-700 shadow-xs'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                         title="Tự động theo thiết bị"
@@ -695,13 +695,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           ) : (
             <div className="flex items-center gap-1.5 sm:gap-2">
-              <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-[#23181b] text-stone-700 dark:text-stone-200 text-xs font-semibold border border-stone-200 dark:border-red-900/40">
-                <Eye className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
+              <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700">
+                <Eye className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 <span>Chế độ Khách (Xem tổ &amp; lớp)</span>
               </div>
               <button
                 onClick={onOpenLogin}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold shadow-xs cursor-pointer transition active:scale-95 whitespace-nowrap shrink-0"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer transition active:scale-95"
               >
                 <User className="w-3.5 h-3.5" />
                 <span>Đăng nhập</span>
@@ -716,8 +716,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           Khối 2: Quản lý Lớp (Dropdown 2.1 Tuần, 2.2 Tháng, 2.3 Điểm từng bạn -> Thả sang phải)
           Khối 3: Bảng điều khiển Admin
       */}
-      <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-2 border-t border-stone-100 dark:border-red-900/30">
-        <nav className="flex items-center justify-between sm:justify-start gap-2 sm:gap-2.5 text-xs font-bold flex-wrap">
+      <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-2 border-t border-slate-100 dark:border-slate-800">
+        <nav className="flex items-center justify-between sm:justify-start gap-2 sm:gap-3 text-xs font-bold flex-wrap">
           {/* TRANG CHỦ / CHÀO MỪNG */}
           <div>
             <button
@@ -726,19 +726,21 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setGroupMenuOpen(false);
                 setClassMenuOpen(false);
               }}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border transition cursor-pointer ${
                 activeTab === 'welcome'
-                  ? 'bg-red-700 text-white border-red-700 shadow-xs font-black'
-                  : 'bg-stone-100 dark:bg-[#23181b] text-stone-700 dark:text-stone-200 border-stone-200 dark:border-red-900/40 hover:bg-red-50 hover:text-red-800 hover:border-red-200 dark:hover:bg-red-950/50'
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-xs font-black'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700'
               }`}
               title="Về Trang Chào Mừng & Tổng Quan"
             >
-              <Home className={`w-4 h-4 ${activeTab === 'welcome' ? 'text-white' : 'text-red-600'}`} />
+              <Home className="w-4 h-4 text-blue-500 group-hover:text-blue-600" />
               <span>Chào Mừng</span>
             </button>
           </div>
 
-          {/* KHỐI THẢ XUỐNG 1: QUẢN LÝ TỔ */}
+
+
+          {/* KHỐI THẢ XUỐNG 1: QUẢN LÝ TỔ (SỜ VÀO LÀ THẢ XUỐNG SMOOTH) */}
           <div
             className="relative"
             onMouseEnter={handleGroupMouseEnter}
@@ -749,13 +751,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setGroupMenuOpen(!groupMenuOpen);
                 setClassMenuOpen(false);
               }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer ${
                 activeTab.startsWith('group_')
-                  ? 'bg-red-700 text-white border-red-700 shadow-xs font-black'
-                  : 'bg-stone-100 dark:bg-[#23181b] text-stone-700 dark:text-stone-200 border-stone-200 dark:border-red-900/40 hover:bg-red-50 hover:text-red-800 hover:border-red-200 dark:hover:bg-red-950/50'
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700'
               }`}
             >
-              <Users className={`w-4 h-4 ${activeTab.startsWith('group_') ? 'text-white' : 'text-red-600'}`} />
+              <Users className="w-4 h-4" />
               <span>
                 {activeTab === 'group_1'
                   ? '1.1. Tổ 1'
@@ -780,8 +782,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onMouseEnter={handleGroupMouseEnter}
                 onMouseLeave={handleGroupMouseLeave}
               >
-                <div className="w-60 rounded-2xl bg-white/95 dark:bg-[#181113]/95 backdrop-blur-md p-2 shadow-2xl border border-stone-200/90 dark:border-red-900/40 text-xs">
-                  <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-stone-400 border-b border-stone-100 dark:border-red-900/30 mb-1 flex items-center justify-between">
+                {/* Invisible bridge to prevent mouse leaving hover area */}
+                <div className="w-60 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-2 shadow-2xl border border-slate-200/90 dark:border-slate-800 text-xs">
+                  <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1 flex items-center justify-between">
                     <span>1. Chọn Sổ Điểm Tổ</span>
                     <span>4 Tổ</span>
                   </div>
@@ -799,28 +802,28 @@ export const Navbar: React.FC<NavbarProps> = ({
                         }}
                         className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all duration-150 text-left cursor-pointer mb-0.5 ${
                           isCurrent
-                            ? 'bg-red-50 dark:bg-red-950/70 text-red-800 dark:text-red-300 font-black shadow-xs'
-                            : 'text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-red-950/40 hover:translate-x-0.5'
+                            ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 font-black shadow-xs'
+                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:translate-x-0.5'
                         }`}
                       >
                         <div className="flex items-center gap-2.5">
                           <span
                             className={`w-6 h-6 rounded-lg text-xs font-black flex items-center justify-center transition ${
                               isCurrent
-                                ? 'bg-red-700 text-white shadow-xs'
-                                : 'bg-stone-200 dark:bg-[#312126] text-stone-700 dark:text-stone-300'
+                                ? 'bg-blue-600 text-white shadow-xs'
+                                : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                             }`}
                           >
                             {g}
                           </span>
                           <div>
                             <span className="block font-bold">1.{g}. Sổ Điểm Tổ {g}</span>
-                            <span className="text-[10px] text-stone-400">
+                            <span className="text-[10px] text-slate-400">
                               {groupCount} học sinh
                             </span>
                           </div>
                         </div>
-                        {isCurrent && <CheckCircle2 className="w-4 h-4 text-red-600 dark:text-red-400" />}
+                        {isCurrent && <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
                       </button>
                     );
                   })}
@@ -829,7 +832,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
 
-          {/* KHỐI THẢ XUỐNG 2: QUẢN LÝ LỚP & THI ĐUA */}
+          {/* KHỐI THẢ XUỐNG 2: QUẢN LÝ LỚP & THI ĐUA (SỜ VÀO LÀ THẢ XUỐNG SMOOTH + 2.3 THẢ SANG PHẢI) */}
           <div
             className="relative"
             onMouseEnter={handleClassMouseEnter}
@@ -840,20 +843,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setClassMenuOpen(!classMenuOpen);
                 setGroupMenuOpen(false);
               }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer ${
                 activeTab === 'class_ranking' || activeTab === 'monthly_ranking' || activeTab === 'student_progress'
-                  ? 'bg-red-700 text-white border-red-700 shadow-xs font-black'
-                  : 'bg-stone-100 dark:bg-[#23181b] text-stone-700 dark:text-stone-200 border-stone-200 dark:border-red-900/40 hover:bg-red-50 hover:text-red-800 hover:border-red-200 dark:hover:bg-red-950/50'
+                  ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700'
               }`}
             >
               {activeTab === 'class_ranking' ? (
-                <Trophy className="w-4 h-4 text-amber-300" />
+                <Trophy className="w-4 h-4" />
               ) : activeTab === 'monthly_ranking' ? (
                 <CalendarDays className="w-4 h-4 text-amber-300" />
               ) : activeTab === 'student_progress' ? (
                 <TrendingUp className="w-4 h-4 text-amber-300" />
               ) : (
-                <Trophy className="w-4 h-4 text-amber-600" />
+                <Trophy className="w-4 h-4 text-amber-500" />
               )}
               <span>
                 {activeTab === 'class_ranking'
@@ -883,8 +886,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onMouseEnter={handleClassMouseEnter}
                 onMouseLeave={handleClassMouseLeave}
               >
-                <div className="w-72 rounded-2xl bg-white/95 dark:bg-[#181113]/95 backdrop-blur-md p-2 shadow-2xl border border-stone-200/90 dark:border-red-900/40 text-xs">
-                  <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-stone-400 border-b border-stone-100 dark:border-red-900/30 mb-1 flex items-center justify-between">
+                <div className="w-72 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-2 shadow-2xl border border-slate-200/90 dark:border-slate-800 text-xs">
+                  <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1 flex items-center justify-between">
                     <span>2. Quản Lý Thi Đua Lớp</span>
                     <span>3 Mục</span>
                   </div>
@@ -898,8 +901,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     }}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all duration-150 text-left cursor-pointer mb-1 ${
                       activeTab === 'class_ranking'
-                        ? 'bg-red-50 dark:bg-red-950/70 text-red-800 dark:text-red-300 font-black shadow-xs'
-                        : 'text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-red-950/40 hover:translate-x-0.5'
+                        ? 'bg-amber-50 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 font-black shadow-xs'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:translate-x-0.5'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
@@ -908,10 +911,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </div>
                       <div>
                         <span className="block font-bold">2.1. Xếp loại Tuần</span>
-                        <span className="text-[10px] text-stone-400 block">Xếp loại &amp; thi đua 4 tổ theo tuần</span>
+                        <span className="text-[10px] text-slate-400 block">Xếp loại &amp; thi đua 4 tổ theo tuần</span>
                       </div>
                     </div>
-                    {activeTab === 'class_ranking' && <CheckCircle2 className="w-4 h-4 text-red-600" />}
+                    {activeTab === 'class_ranking' && <CheckCircle2 className="w-4 h-4 text-amber-600" />}
                   </button>
 
                   {/* 2.2. Xếp hạng Tháng */}
@@ -923,8 +926,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     }}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all duration-150 text-left cursor-pointer mb-1 ${
                       activeTab === 'monthly_ranking'
-                        ? 'bg-red-50 dark:bg-red-950/70 text-red-800 dark:text-red-300 font-black shadow-xs'
-                        : 'text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-red-950/40 hover:translate-x-0.5'
+                        ? 'bg-amber-50 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 font-black shadow-xs'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:translate-x-0.5'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
@@ -933,13 +936,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </div>
                       <div>
                         <span className="block font-bold">2.2. Xếp hạng Tháng</span>
-                        <span className="text-[10px] text-stone-400 block">Tổng kết thi đua 4 tổ theo tháng</span>
+                        <span className="text-[10px] text-slate-400 block">Tổng kết thi đua 4 tổ theo tháng</span>
                       </div>
                     </div>
-                    {activeTab === 'monthly_ranking' && <CheckCircle2 className="w-4 h-4 text-red-600" />}
+                    {activeTab === 'monthly_ranking' && <CheckCircle2 className="w-4 h-4 text-amber-600" />}
                   </button>
 
-                  {/* 2.3. Điểm & Xếp hạng từng bạn */}
+                  {/* 2.3. Điểm & Xếp hạng từng bạn (KÈM KHỐI THẢ SANG BÊN PHẢI) */}
                   <div
                     className="relative"
                     onMouseEnter={handleProgressMouseEnter}
@@ -957,30 +960,31 @@ export const Navbar: React.FC<NavbarProps> = ({
                       }}
                       className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all duration-150 text-left cursor-pointer ${
                         activeTab === 'student_progress'
-                          ? 'bg-red-50 dark:bg-red-950/70 text-red-800 dark:text-red-300 font-black shadow-xs'
-                          : 'text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-red-950/40 hover:translate-x-0.5'
+                          ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300 font-black shadow-xs'
+                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:translate-x-0.5'
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-400 flex items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
                           <TrendingUp className="w-4 h-4" />
                         </div>
                         <div>
                           <span className="block font-bold">2.3. Điểm &amp; Xếp hạng từng bạn</span>
-                          <span className="text-[10px] text-stone-400 block">Rê chuột mở menu bên phải →</span>
+                          <span className="text-[10px] text-slate-400 block">Rê chuột mở menu bên phải →</span>
                         </div>
                       </div>
-                      <ChevronRight className={`w-4 h-4 transition-transform duration-150 ${progressSubmenuOpen ? 'text-red-600 translate-x-1' : 'text-stone-400'}`} />
+                      <ChevronRight className={`w-4 h-4 transition-transform duration-150 ${progressSubmenuOpen ? 'text-blue-600 translate-x-1' : 'text-slate-400'}`} />
                     </button>
 
+                    {/* KHỐI THẢ SANG BÊN PHẢI CHO MỤC 2.3 (VỚI INVISIBLE BRIDGE TRÁNH RỚT HOVER) */}
                     {progressSubmenuOpen && (
                       <div
                         className="absolute left-full top-0 -mt-1 pl-2 z-50 animate-in fade-in slide-in-from-left-2 duration-150"
                         onMouseEnter={handleProgressMouseEnter}
                         onMouseLeave={handleProgressMouseLeave}
                       >
-                        <div className="w-68 rounded-2xl bg-white/95 dark:bg-[#181113]/95 backdrop-blur-md p-2 shadow-2xl border border-stone-200/90 dark:border-red-900/40 text-xs">
-                          <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-red-700 dark:text-red-400 border-b border-stone-100 dark:border-red-900/30 mb-1 flex items-center justify-between">
+                        <div className="w-68 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-2 shadow-2xl border border-slate-200/90 dark:border-slate-800 text-xs">
+                          <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 border-b border-slate-100 dark:border-slate-800 mb-1 flex items-center justify-between">
                             <span>Mục 2.3: Chế độ xem</span>
                             <span>4 Mục</span>
                           </div>
@@ -998,14 +1002,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                             }}
                             className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-all duration-150 cursor-pointer mb-0.5 ${
                               activeTab === 'student_progress' && studentProgressSubMode === 'matrix'
-                                ? 'bg-red-50 dark:bg-red-950/80 text-red-800 dark:text-red-300 font-black'
-                                : 'text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-red-950/40 hover:translate-x-0.5'
+                                ? 'bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 font-black'
+                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:translate-x-0.5'
                             }`}
                           >
-                            <Layers className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+                            <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                             <div>
                               <span className="block font-bold">2.3.1. Bảng Điểm Qua Các Tuần</span>
-                              <span className="text-[10px] text-stone-400">Ma trận điểm tuần 36 học sinh</span>
+                              <span className="text-[10px] text-slate-400">Ma trận điểm tuần 36 học sinh</span>
                             </div>
                           </button>
 
@@ -1023,13 +1027,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                             className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-all duration-150 cursor-pointer mb-0.5 ${
                               activeTab === 'student_progress' && studentProgressSubMode === 'monthly_leaderboard'
                                 ? 'bg-amber-50 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 font-black'
-                                : 'text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-red-950/40 hover:translate-x-0.5'
+                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:translate-x-0.5'
                             }`}
                           >
                             <Trophy className="w-4 h-4 text-amber-500 shrink-0" />
                             <div>
                               <span className="block font-bold text-amber-900 dark:text-amber-200">2.3.2. Xếp Hạng Theo Tháng</span>
-                              <span className="text-[10px] text-stone-400">Bảng vàng thi đua tháng 36 HS</span>
+                              <span className="text-[10px] text-slate-400">Bảng vàng thi đua tháng 36 HS</span>
                             </div>
                           </button>
 
@@ -1046,14 +1050,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                             }}
                             className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-all duration-150 cursor-pointer mb-0.5 ${
                               activeTab === 'student_progress' && studentProgressSubMode === 'detail'
-                                ? 'bg-red-50 dark:bg-red-950/80 text-red-800 dark:text-red-300 font-black'
-                                : 'text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-red-950/40 hover:translate-x-0.5'
+                                ? 'bg-indigo-50 dark:bg-indigo-950/80 text-indigo-900 dark:text-indigo-300 font-black'
+                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:translate-x-0.5'
                             }`}
                           >
-                            <User className="w-4 h-4 text-red-600 shrink-0" />
+                            <User className="w-4 h-4 text-indigo-500 shrink-0" />
                             <div>
                               <span className="block font-bold">2.3.3. Chi Tiết Cá Nhân</span>
-                              <span className="text-[10px] text-stone-400">Hồ sơ, biểu đồ, sự vụ khen/phạt</span>
+                              <span className="text-[10px] text-slate-400">Hồ sơ, biểu đồ, sự vụ khen/phạt</span>
                             </div>
                           </button>
 
@@ -1070,14 +1074,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                             }}
                             className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-all duration-150 cursor-pointer ${
                               activeTab === 'student_progress' && studentProgressSubMode === 'comparison'
-                                ? 'bg-rose-50 dark:bg-rose-950/80 text-rose-900 dark:text-rose-300 font-black'
-                                : 'text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-red-950/40 hover:translate-x-0.5'
+                                ? 'bg-purple-50 dark:bg-purple-950/80 text-purple-900 dark:text-purple-300 font-black'
+                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:translate-x-0.5'
                             }`}
                           >
-                            <Scale className="w-4 h-4 text-rose-600 shrink-0" />
+                            <Scale className="w-4 h-4 text-purple-500 shrink-0" />
                             <div>
                               <span className="block font-bold">2.3.4. So Sánh Đối Đầu</span>
-                              <span className="text-[10px] text-stone-400">So sánh điểm &amp; hạng 2 bạn</span>
+                              <span className="text-[10px] text-slate-400">So sánh điểm &amp; hạng 2 bạn</span>
                             </div>
                           </button>
                         </div>
@@ -1097,19 +1101,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setGroupMenuOpen(false);
                 setClassMenuOpen(false);
               }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer ${
                 activeTab === 'dashboard' || activeTab === 'presentation_control'
-                  ? 'bg-red-800 text-white border-red-800 shadow-xs font-black'
-                  : 'bg-stone-100 dark:bg-[#23181b] text-stone-700 dark:text-stone-200 border-stone-200 dark:border-red-900/40 hover:bg-red-50 hover:text-red-800 hover:border-red-200 dark:hover:bg-red-950/50'
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700'
               }`}
             >
-              <BarChart3 className={`w-4 h-4 ${activeTab === 'dashboard' || activeTab === 'presentation_control' ? 'text-amber-300' : 'text-red-600'}`} />
+              <BarChart3 className="w-4 h-4 text-indigo-400" />
               <span>3. Bảng điều khiển</span>
               <span
-                className={`hidden sm:inline-block text-[9px] px-1.5 py-0.2 rounded font-bold uppercase ${
+                className={`hidden sm:inline-block text-[9px] px-1.5 py-0.2 rounded-full font-bold uppercase ${
                   activeTab === 'dashboard' || activeTab === 'presentation_control'
-                    ? 'bg-red-950 text-red-100'
-                    : 'bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-300'
+                    ? 'bg-indigo-800 text-indigo-100'
+                    : 'bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
                 }`}
               >
                 Admin
@@ -1117,7 +1121,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           </div>
 
-          {/* KHỐI 4: IN ẤN, BÁO CÁO & XUẤT POSTER */}
+          {/* KHỐI 4: IN ẤN, BÁO CÁO & XUẤT POSTER (EXPORT STUDIO - CHỈ DÀNH CHO ADMIN VÀ GVCN) */}
           {isTeacherOrAdmin && (
             <div>
               <button
@@ -1126,13 +1130,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setGroupMenuOpen(false);
                   setClassMenuOpen(false);
                 }}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer ${
                   activeTab === 'export_results'
-                    ? 'bg-gradient-to-r from-red-700 to-rose-700 text-white border-red-700 shadow-xs font-black'
-                    : 'bg-stone-100 dark:bg-[#23181b] text-stone-700 dark:text-stone-200 border-stone-200 dark:border-red-900/40 hover:bg-red-50 hover:text-red-800 hover:border-red-200 dark:hover:bg-red-950/50'
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-blue-600 shadow-xs font-black'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700'
                 }`}
               >
-                <Printer className={`w-4 h-4 ${activeTab === 'export_results' ? 'text-white' : 'text-red-600'}`} />
+                <Printer className="w-4 h-4 text-blue-400" />
                 <span>4. In &amp; Báo cáo</span>
               </button>
             </div>
@@ -1146,20 +1150,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setGroupMenuOpen(false);
                 setClassMenuOpen(false);
               }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer ${
                 activeTab === 'mailbox'
-                  ? 'bg-rose-700 text-white border-rose-700 shadow-xs font-black'
-                  : 'bg-stone-100 dark:bg-[#23181b] text-stone-700 dark:text-stone-200 border-stone-200 dark:border-red-900/40 hover:bg-red-50 hover:text-red-800 hover:border-red-200 dark:hover:bg-red-950/50'
+                  ? 'bg-rose-600 text-white border-rose-600 shadow-xs font-black'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700'
               }`}
             >
-              <Mail className={`w-4 h-4 ${activeTab === 'mailbox' ? 'text-white' : 'text-rose-600'}`} />
+              <Mail className={`w-4 h-4 ${activeTab === 'mailbox' ? 'text-white' : 'text-rose-500'}`} />
               <span>5. Hòm thư &amp; Đơn bổ sung</span>
               {pendingSupplementalCount > 0 && (
                 <span
                   className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
                     activeTab === 'mailbox'
                       ? 'bg-white text-rose-700'
-                      : 'bg-amber-500 text-white'
+                      : 'bg-amber-500 text-white animate-pulse'
                   }`}
                   title={`${pendingSupplementalCount} đơn xin nhập điểm bổ sung chờ duyệt`}
                 >
@@ -1177,14 +1181,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setGroupMenuOpen(false);
                 setClassMenuOpen(false);
               }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer ${
                 activeTab === 'parent_submissions'
-                  ? 'bg-red-700 text-white border-red-700 shadow-xs font-black'
-                  : 'bg-stone-100 dark:bg-[#23181b] text-stone-700 dark:text-stone-200 border-stone-200 dark:border-red-900/40 hover:bg-red-50 hover:text-red-800 hover:border-red-200 dark:hover:bg-red-950/50'
+                  ? 'bg-purple-600 text-white border-purple-600 shadow-xs font-black'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700'
               }`}
               title="Cổng nộp giấy xin phép, minh chứng, BHYT và hồ sơ PHHS"
             >
-              <FolderCheck className={`w-4 h-4 ${activeTab === 'parent_submissions' ? 'text-white' : 'text-red-600'}`} />
+              <FolderCheck className="w-4 h-4 text-purple-400" />
               <span>6. Nộp hồ sơ PHHS</span>
             </button>
           </div>
@@ -1197,14 +1201,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setGroupMenuOpen(false);
                 setClassMenuOpen(false);
               }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition cursor-pointer ${
                 activeTab === 'student_confessions'
-                  ? 'bg-gradient-to-r from-red-700 to-rose-600 text-white border-red-700 shadow-xs font-black'
-                  : 'bg-stone-100 dark:bg-[#23181b] text-stone-700 dark:text-stone-200 border-stone-200 dark:border-red-900/40 hover:bg-red-50 hover:text-red-800 hover:border-red-200 dark:hover:bg-red-950/50'
+                  ? 'bg-gradient-to-r from-pink-600 to-rose-600 text-white border-pink-600 shadow-xs font-black'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700'
               }`}
               title="Góc tâm sự tuổi học trò - Không cần đăng nhập, tự do chọn công khai hoặc gửi riêng cô chủ nhiệm"
             >
-              <MessageSquareHeart className={`w-4 h-4 ${activeTab === 'student_confessions' ? 'text-white' : 'text-rose-600'}`} />
+              <MessageSquareHeart className="w-4 h-4 text-pink-400" />
               <span>7. Tâm tư của em</span>
             </button>
           </div>

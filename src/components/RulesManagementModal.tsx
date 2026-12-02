@@ -342,7 +342,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
         {/* Header */}
         <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
@@ -350,7 +350,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
                 <h2 className="text-lg font-black text-slate-800 tracking-tight">
                   Quản Trị Khung Điểm &amp; Quy Chế Thi Đua (Lớp {classId})
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200 tabular-nums">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                   {rules.length} quy định
                 </span>
               </div>
@@ -429,7 +429,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm tên quy định, điểm..."
-                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-red-600/20 focus:border-red-600"
+                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
               {search && (
                 <button
@@ -445,7 +445,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
               <>
                 <button
                   onClick={handleOpenAdd}
-                  className="px-3.5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap shrink-0"
+                  className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Thêm Quy Định</span>
@@ -551,7 +551,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
                   <div
                     key={rule.id}
                     className={`p-3.5 sm:p-4 transition flex items-start sm:items-center justify-between gap-4 ${
-                      isSelected ? 'bg-red-50/80 ring-1 ring-inset ring-red-300' : 'hover:bg-slate-50/80'
+                      isSelected ? 'bg-rose-50/70 border-l-4 border-l-rose-500' : 'hover:bg-slate-50/80'
                     }`}
                   >
                     <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -609,7 +609,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
                       <div className="flex items-center gap-1.5 shrink-0 self-center">
                         <button
                           onClick={() => handleOpenEdit(rule)}
-                          className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                          className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
                           title="Sửa quy chế này"
                         >
                           <Pencil className="w-4 h-4" />
@@ -723,7 +723,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
                   placeholder="Ví dụ: Đạt giải Nhất thi Văn nghệ, Không thuộc bài..."
-                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-red-600/20 focus:border-red-600"
+                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 />
               </div>
 
@@ -737,7 +737,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
                   value={formDetail}
                   onChange={(e) => setFormDetail(e.target.value)}
                   placeholder="Ghi rõ tình huống hoặc điều kiện để áp dụng quy định này..."
-                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-red-600/20 focus:border-red-600"
+                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 />
               </div>
 
@@ -754,7 +754,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
                     required
                     value={formPoints}
                     onChange={(e) => setFormPoints(Math.max(1, Number(e.target.value)))}
-                    className="w-full px-3.5 py-2 text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-red-600/20 focus:border-red-600"
+                    className="w-full px-3.5 py-2 text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                   />
                 </div>
 
@@ -765,7 +765,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
                   <select
                     value={formMultiplier}
                     onChange={(e) => setFormMultiplier(Number(e.target.value))}
-                    className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-red-600/20 focus:border-red-600 font-bold"
+                    className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-bold"
                   >
                     <option value={1}>x1 (Điểm thông thường)</option>
                     <option value={2}>x2 (Lỗi trường / Sao đỏ)</option>
@@ -782,7 +782,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
                 <select
                   value={formReferenceDoc}
                   onChange={(e) => setFormReferenceDoc(e.target.value as any)}
-                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-red-600/20 focus:border-red-600"
+                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 >
                   <option value={classId}>Quy chế thi đua nội bộ Lớp {classId}</option>
                   <option value="THCS Nguyễn Đăng Đạo">Nội quy trường THCS Nguyễn Đăng Đạo</option>
@@ -801,7 +801,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2 rounded-xl bg-red-700 hover:bg-red-800 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   <span>{isSubmitting ? 'Đang lưu...' : 'Lưu Thay Đổi'}</span>

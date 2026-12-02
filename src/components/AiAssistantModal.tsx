@@ -74,7 +74,6 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
-  const [confirmClearHistory, setConfirmClearHistory] = useState<boolean>(false);
   const [showPromptLogModal, setShowPromptLogModal] = useState<boolean>(false);
   const [liveStatus, setLiveStatus] = useState<AiLiveStatus | null>(() => getLastAiLiveStatus());
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -319,8 +318,9 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
   };
 
   const handleClearHistory = () => {
-    setMessages([]);
-    setConfirmClearHistory(false);
+    if (window.confirm('Bạn có chắc chắn muốn xóa toàn bộ lịch sử trò chuyện này?')) {
+      setMessages([]);
+    }
   };
 
   if (!isOpen) return null;
@@ -392,32 +392,13 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
             >
               {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
-            {confirmClearHistory ? (
-              <div className="flex items-center gap-1 bg-rose-500/25 border border-rose-300/40 rounded-xl px-2 py-1 text-[11px]">
-                <button
-                  onClick={handleClearHistory}
-                  className="font-bold text-white hover:underline cursor-pointer"
-                >
-                  Xóa hết
-                </button>
-                <span className="text-white/40">|</span>
-                <button
-                  onClick={() => setConfirmClearHistory(false)}
-                  className="text-white/80 hover:text-white cursor-pointer"
-                >
-                  Hủy
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => setConfirmClearHistory(true)}
-                disabled={messages.length === 0}
-                className="p-2 rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer disabled:opacity-40"
-                title="Xóa lịch sử trò chuyện"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            )}
+            <button
+              onClick={handleClearHistory}
+              className="p-2 rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer"
+              title="Xóa lịch sử trò chuyện"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
             <button
               onClick={onClose}
               className="p-2 rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer"

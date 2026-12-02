@@ -370,7 +370,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
         <div className="space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-              <MonitorPlay className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0" />
+              <MonitorPlay className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
               <span>Điều Khiển Trình Chiếu Điểm (Chế Độ Extend)</span>
             </h1>
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -401,7 +401,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
             href={stageUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold shadow-xs transition whitespace-nowrap shrink-0"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition whitespace-nowrap shrink-0"
           >
             <ExternalLink className="w-4 h-4" />
             <span>Mở Cửa Sổ Máy Chiếu (Extend)</span>
@@ -438,13 +438,13 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
 
       {/* Active Spotlight Banner (When a student detail is open on Projector Stage) */}
       {spotlightStudentRow && (
-        <div className="bg-red-700 text-white rounded-2xl p-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="bg-blue-600 text-white rounded-2xl p-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
               <FileSearch className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-[11px] font-bold text-red-100 uppercase tracking-wider">
+              <div className="text-[11px] font-bold text-blue-100 uppercase tracking-wider">
                 Đang chiếu chi tiết điểm trên Máy chiếu
               </div>
               <div className="text-sm font-extrabold truncate">
@@ -458,7 +458,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
             <button
               type="button"
               onClick={() => setAddPointTarget(spotlightStudentRow.student)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-red-700 hover:bg-red-50 text-xs font-extrabold cursor-pointer transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-blue-700 hover:bg-blue-50 text-xs font-extrabold cursor-pointer transition"
             >
               <PlusCircle className="w-3.5 h-3.5" />
               <span>Bổ sung điểm</span>
@@ -466,7 +466,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
             <button
               type="button"
               onClick={() => commitState((prev) => ({ ...prev, spotlightStudentId: null }))}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-900 hover:bg-red-950 text-white text-xs font-bold cursor-pointer transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold cursor-pointer transition"
             >
               <X className="w-3.5 h-3.5" />
               <span>Đóng chi tiết</span>
@@ -527,7 +527,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                     onClick={() => commitState((prev) => ({ ...prev, stageTheme: themeVal }))}
                     className={`py-1.5 rounded-lg font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
                       state.stageTheme === themeVal
-                        ? 'bg-white dark:bg-slate-700 text-red-700 dark:text-white shadow-2xs'
+                        ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-white shadow-2xs'
                         : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
@@ -560,7 +560,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                     onClick={() => commitState((prev) => ({ ...prev, fontScale: item.id }))}
                     className={`py-1.5 rounded-lg font-bold transition cursor-pointer ${
                       state.fontScale === item.id
-                        ? 'bg-white dark:bg-slate-700 text-red-700 dark:text-white shadow-2xs'
+                        ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-white shadow-2xs'
                         : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
@@ -602,7 +602,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                     const nextIdx = (currentSlideIndex + 1) % PRESENTATION_SLIDES.length;
                     handleGoSlide(PRESENTATION_SLIDES[nextIdx].id);
                   }}
-                  className="flex items-center gap-1 px-3 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold cursor-pointer transition whitespace-nowrap"
+                  className="flex items-center gap-1 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition whitespace-nowrap"
                   title="Trang tiếp theo (Mũi tên phải)"
                 >
                   <span>Trang kế</span>
@@ -621,7 +621,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                     onClick={() => handleGoSlide(slideItem.id)}
                     className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
                       isActive
-                        ? 'bg-red-700 text-white border-red-700 shadow-xs'
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
                         : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
@@ -641,7 +641,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 text-xs">
             <div className="flex items-center justify-between gap-2">
               <div className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-red-700 dark:text-red-400" />
+                <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>Thao Tác Trang {currentSlideMeta.order}: {currentSlideMeta.shortTitle}</span>
               </div>
               {activeGroupNumber && (
@@ -667,7 +667,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                         key={row.student.id}
                         className={`px-3 py-2 flex items-center justify-between gap-3 ${
                           isSpotlight
-                            ? 'bg-red-50 dark:bg-red-950/40'
+                            ? 'bg-blue-50 dark:bg-blue-950/40'
                             : isPenalty
                             ? 'bg-rose-50/60 dark:bg-rose-950/20'
                             : ''
@@ -702,7 +702,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                             onClick={() => handleToggleSpotlight(row.student.id)}
                             className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-bold border transition cursor-pointer ${
                               isSpotlight
-                                ? 'bg-red-700 text-white border-red-700'
+                                ? 'bg-blue-600 text-white border-blue-600'
                                 : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
                             }`}
                           >
@@ -773,7 +773,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                       onClick={() => commitState((prev) => ({ ...prev, month: m.month }))}
                       className={`px-3 py-1.5 rounded-xl font-bold border transition cursor-pointer ${
                         state.month === m.month
-                          ? 'bg-red-700 text-white border-red-700'
+                          ? 'bg-blue-600 text-white border-blue-600'
                           : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
                       }`}
                     >
@@ -798,7 +798,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                         }
                         className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
                           state.topStudentsCount === cnt
-                            ? 'bg-white dark:bg-slate-700 text-red-700 dark:text-white shadow-2xs'
+                            ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-white shadow-2xs'
                             : 'text-slate-600 dark:text-slate-400'
                         }`}
                       >
@@ -817,7 +817,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                     }
                     className={`px-3.5 py-2 rounded-xl font-bold border transition cursor-pointer ${
                       state.maskPenaltyNames
-                        ? 'bg-red-700 text-white border-red-700'
+                        ? 'bg-blue-600 text-white border-blue-600'
                         : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                     }`}
                   >
@@ -851,7 +851,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                             <button
                               type="button"
                               onClick={() => handleToggleSpotlight(row.student.id)}
-                              className="px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-red-700 hover:text-white font-bold cursor-pointer"
+                              className="px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white font-bold cursor-pointer"
                               title="Chiếu chi tiết"
                             >
                               Chi tiết
@@ -896,7 +896,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                               <button
                                 type="button"
                                 onClick={() => handleToggleSpotlight(row.student.id)}
-                                className="px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-red-700 hover:text-white font-bold cursor-pointer"
+                                className="px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white font-bold cursor-pointer"
                                 title="Chiếu chi tiết"
                               >
                                 Chi tiết
@@ -924,7 +924,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 text-xs">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                <Users className="w-4 h-4 text-red-700 dark:text-red-400" />
+                <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                 <span>Tìm Nhanh Học Sinh (Mở Chi Tiết Điểm / Bổ Sung Điểm)</span>
               </div>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -951,7 +951,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                     onClick={() => setGroupFilter(g)}
                     className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${
                       groupFilter === g
-                        ? 'bg-white dark:bg-slate-700 text-red-700 dark:text-white shadow-2xs'
+                        ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-white shadow-2xs'
                         : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
@@ -986,7 +986,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                         onClick={() => handleToggleSpotlight(row.student.id)}
                         className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer ${
                           isSpotlight
-                            ? 'bg-red-700 text-white border-red-700'
+                            ? 'bg-blue-600 text-white border-blue-600'
                             : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
                         }`}
                       >
@@ -1012,7 +1012,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
-                <Tv className="w-4 h-4 text-red-700 dark:text-red-400" />
+                <Tv className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>Xem Trước Màn Hình Máy Chiếu (16:9)</span>
               </div>
               <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -1020,7 +1020,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
               </span>
             </div>
 
-            <div className="w-full aspect-video rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 shadow-inner bg-[#0f0a0b]">
+            <div className="w-full aspect-video rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 shadow-inner bg-[#0b1120]">
               <PresentationStageView
                 students={students}
                 records={records}
@@ -1037,7 +1037,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-2.5 text-xs">
             <div className="font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-              <Monitor className="w-4 h-4 text-red-700 dark:text-red-400" />
+              <Monitor className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
               <span>Hướng Dẫn Chiếu Chế Độ Extend (2 Màn Hình)</span>
             </div>
             <ol className="space-y-1.5 text-slate-600 dark:text-slate-300 list-decimal list-inside leading-relaxed">

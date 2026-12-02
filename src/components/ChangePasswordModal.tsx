@@ -99,7 +99,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
           <div>
             <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Đổi mật khẩu tài khoản</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Tài khoản: <span className="font-semibold text-red-700 dark:text-red-400">{currentUser.username}</span> ({currentUser.displayName})
+              Tài khoản: <span className="font-semibold text-blue-600 dark:text-blue-400">{currentUser.username}</span> ({currentUser.displayName})
             </p>
           </div>
         </div>
@@ -153,7 +153,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Ít nhất 6 ký tự"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-sm focus:border-red-600 focus:ring-1 focus:ring-red-600 outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
                   required
                 />
               </div>
@@ -168,7 +168,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Nhập lại mật khẩu mới"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-sm focus:border-red-600 focus:ring-1 focus:ring-red-600 outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
                   required
                 />
               </div>
@@ -185,7 +185,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
                   id="btn-confirm-change-password"
                   type="submit"
                   disabled={loading}
-                  className="flex-1 rounded-xl bg-red-700 py-2.5 text-xs font-semibold text-white shadow hover:bg-red-800 transition disabled:opacity-50 cursor-pointer"
+                  className="flex-1 rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white shadow hover:bg-blue-700 transition disabled:opacity-50 cursor-pointer"
                 >
                   {loading ? 'Đang lưu...' : 'Lưu mật khẩu mới'}
                 </button>
@@ -194,7 +194,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
 
             <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-2 mb-3">
-                <Users className="w-4 h-4 text-red-700 dark:text-red-400" />
+                <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
                   Cấp lại mật khẩu cho Tài khoản Hệ thống / Lớp / PHHS
                 </h4>
@@ -210,7 +210,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
                     value={targetUsername}
                     onChange={(e) => setTargetUsername(e.target.value)}
                     placeholder="Ví dụ: admin, gvcn, loptruong, to1..."
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-xs focus:border-red-600 focus:ring-1 focus:ring-red-600 outline-none"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none"
                   />
                   <datalist id="system-accounts-list">
                     {allAccounts.map((acc) => (
@@ -229,13 +229,13 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
                       value={targetNewPassword}
                       onChange={(e) => setTargetNewPassword(e.target.value)}
                       placeholder="Ít nhất 6 ký tự"
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-xs focus:border-red-600 focus:ring-1 focus:ring-red-600 outline-none"
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full rounded-xl bg-red-800 hover:bg-red-900 py-2 text-xs font-semibold text-white transition cursor-pointer disabled:opacity-50"
+                    className="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 py-2 text-xs font-semibold text-white transition cursor-pointer disabled:opacity-50"
                   >
                     {loading ? 'Đang cập nhật...' : 'Cập nhật mật khẩu tài khoản này'}
                   </button>

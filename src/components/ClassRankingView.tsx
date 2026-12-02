@@ -274,8 +274,8 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                 <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               </span>
             ) : (
-              <span className="p-1.5 rounded-lg bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300">
-                <Eye className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+              <span className="p-1.5 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+                <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
               </span>
             )}
             <div>
@@ -353,7 +353,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                 onClick={() => setViewScope('current_week')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                   viewScope === 'current_week'
-                    ? 'bg-white text-red-700 shadow-xs'
+                    ? 'bg-white text-blue-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-800'
                 }`}
               >
@@ -363,7 +363,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                 onClick={() => setViewScope('all_weeks')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                   viewScope === 'all_weeks'
-                    ? 'bg-white text-red-700 shadow-xs'
+                    ? 'bg-white text-blue-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-800'
                 }`}
               >
@@ -391,10 +391,10 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                       : topStudents[0]?.student || students[0]
                   )
                 }
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition cursor-pointer"
                 title="Xem Biểu Đồ & Lịch Sử Thi Đua Từng Học Sinh Qua Các Tuần"
               >
-                <TrendingUp className="w-3.5 h-3.5 text-red-600" />
+                <TrendingUp className="w-3.5 h-3.5 text-blue-600" />
                 Điểm qua các tuần
               </button>
             )}
@@ -457,8 +457,8 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                 <div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">Điểm trung bình (ĐTB):</div>
                   <div
-                    className={`text-2xl font-black tracking-tight tabular-nums ${
-                      hideGroup ? 'text-slate-400' : (g.averageScore >= 0 ? 'text-red-700 dark:text-red-400' : 'text-rose-600 dark:text-rose-400')
+                    className={`text-2xl font-black tracking-tight ${
+                      hideGroup ? 'text-slate-400' : (g.averageScore >= 0 ? 'text-blue-700 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400')
                     }`}
                   >
                     {hideGroup ? MASK_SCORE : (g.averageScore >= 0 ? `+${g.averageScore}` : g.averageScore)}
@@ -497,7 +497,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
           </div>
           <button
             onClick={onOpenRules}
-            className="text-xs text-red-700 hover:text-red-800 font-semibold cursor-pointer"
+            className="text-xs text-blue-600 hover:text-blue-700 font-semibold cursor-pointer"
           >
             Xem quy chế cộng/trừ {className} &amp; THCS Nguyễn Đăng Đạo &rarr;
           </button>
@@ -513,7 +513,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                 <th className="py-3 px-4 text-center">Tổng điểm cộng (+)</th>
                 <th className="py-3 px-4 text-center">Tổng điểm trừ (-)</th>
                 <th className="py-3 px-4 text-center">Tổng điểm tổ</th>
-                <th className="py-3 px-4 text-center bg-red-50/70 font-black text-red-900">
+                <th className="py-3 px-4 text-center bg-blue-50/50 font-black text-blue-900">
                   Điểm TB Tổ (Tổng / Sĩ số)
                 </th>
                 <th className="py-3 px-4 text-center">Đánh giá / Khen thưởng</th>
@@ -551,7 +551,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
 
                   <td className="py-3.5 px-4 font-bold text-slate-900">
                     <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-red-100 text-red-700 font-black flex items-center justify-center text-xs">
+                      <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 font-black flex items-center justify-center text-xs">
                         T{g.group}
                       </div>
                       <span>{g.name}</span>
@@ -574,7 +574,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                     <span
                       className={`font-black px-2.5 py-1 rounded-lg ${
                         hideGroup ? 'bg-slate-100 text-slate-400' : (g.totalScore >= 0
-                          ? 'bg-red-50 text-red-700'
+                          ? 'bg-blue-50 text-blue-700'
                           : 'bg-rose-50 text-rose-700')
                       }`}
                     >
@@ -582,8 +582,8 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                     </span>
                   </td>
 
-                  <td className="py-3.5 px-4 text-center bg-red-50/40">
-                    <span className={`text-sm font-black ${hideGroup ? 'text-slate-400' : 'text-red-700'}`}>
+                  <td className="py-3.5 px-4 text-center bg-blue-50/40">
+                    <span className={`text-sm font-black ${hideGroup ? 'text-slate-400' : 'text-blue-700'}`}>
                       {hideGroup ? MASK_SCORE : (g.averageScore >= 0 ? `+${g.averageScore}` : g.averageScore)}
                     </span>
                   </td>
@@ -597,7 +597,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                         Xuất sắc (Thưởng +2đ/HS cuối tháng)
                       </span>
                     ) : g.rank === 2 ? (
-                      <span className="text-[11px] text-red-700 font-semibold bg-red-50 px-2 py-0.5 rounded-full">
+                      <span className="text-[11px] text-blue-700 font-semibold bg-blue-50 px-2 py-0.5 rounded-full">
                         Tốt
                       </span>
                     ) : g.rank === 3 ? (
@@ -618,7 +618,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                       className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg font-semibold text-xs transition ${
                         hideGroup
                           ? 'bg-slate-50 text-slate-300 cursor-not-allowed'
-                          : 'bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-700 cursor-pointer'
+                          : 'bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 cursor-pointer'
                       }`}
                     >
                       Vào sổ điểm

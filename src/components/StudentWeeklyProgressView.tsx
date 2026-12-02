@@ -554,7 +554,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
     let badge = {
       title: 'Thi đua Tích cực',
-      color: 'bg-red-100 text-red-800 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-700/60',
+      color: 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-700/60',
       icon: '⭐',
       desc: 'Duy trì phong độ học tập và nề nếp ổn định',
     };
@@ -749,7 +749,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
             onClick={() => setViewMode('matrix')}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
               viewMode === 'matrix'
-                ? 'bg-red-700 text-white shadow-xs'
+                ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
@@ -761,11 +761,11 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
             onClick={() => setViewMode('monthly_leaderboard')}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
               viewMode === 'monthly_leaderboard'
-                ? 'bg-red-700 text-white shadow-xs'
+                ? 'bg-amber-500 text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
-            <Trophy className={`w-4 h-4 ${viewMode === 'monthly_leaderboard' ? 'text-amber-300' : 'text-amber-500'}`} />
+            <Trophy className="w-4 h-4 text-amber-300" />
             <span>2.3.2. Xếp Hạng Theo Tháng (36 HS)</span>
           </button>
 
@@ -774,7 +774,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
               onClick={() => setViewMode('detail')}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                 viewMode === 'detail'
-                  ? 'bg-red-700 text-white shadow-xs'
+                  ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -791,7 +791,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
               onClick={() => setViewMode('comparison')}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                 viewMode === 'comparison'
-                  ? 'bg-red-700 text-white shadow-xs'
+                  ? 'bg-purple-600 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -866,7 +866,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
           <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-start sm:items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-red-700 to-rose-600 text-white flex items-center justify-center shadow-md shadow-red-700/20 shrink-0">
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
                   <Layers className="w-6 h-6" />
                 </div>
                 <div>
@@ -874,8 +874,8 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                     <h1 className="text-xl sm:text-2xl font-black text-slate-800 tracking-tight">
                       Bảng Điểm Thi Đua {students.length} Học Sinh Qua Các Tuần
                     </h1>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-red-100 text-red-800 border border-red-200">
-                      {className} · {students.length} Học Sinh
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-blue-100 text-blue-800 border border-blue-200">
+                      {className} • {students.length} Học Sinh
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -911,16 +911,16 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
             {/* Quick 4 KPI Summary Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-5 border-t border-slate-100">
-              <div className="bg-red-50/70 p-3 rounded-2xl border border-red-200/80">
-                <span className="text-[11px] font-bold text-red-700 block">Quy Mô Lớp</span>
-                <span className="text-2xl font-black text-red-900 mt-0.5 block tabular-nums">
-                  {students.length || 36} <span className="text-xs font-medium text-red-600">Học sinh / 4 Tổ</span>
+              <div className="bg-blue-50/70 p-3 rounded-2xl border border-blue-200/80">
+                <span className="text-[11px] font-bold text-blue-700 block">Quy Mô Lớp</span>
+                <span className="text-2xl font-black text-blue-900 mt-0.5 block">
+                  {students.length || 36} <span className="text-xs font-medium text-blue-600">Học sinh / 4 Tổ</span>
                 </span>
               </div>
 
               <div className="bg-emerald-50/70 p-3 rounded-2xl border border-emerald-200/80">
                 <span className="text-[11px] font-bold text-emerald-700 block">ĐTB Lớp Tích Lũy</span>
-                <span className="text-2xl font-black text-emerald-700 mt-0.5 block tabular-nums">
+                <span className="text-2xl font-black text-emerald-700 mt-0.5 block">
                   {shouldHideScores ? MASK_SCORE : (matrixSummaryStats.avgScore > 0 ? `+${matrixSummaryStats.avgScore}` : matrixSummaryStats.avgScore)} {shouldHideScores ? '' : 'đ'}
                 </span>
               </div>
@@ -934,7 +934,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                       {maskLeaderName ? MASK_STUDENT_NAME : (matrixSummaryStats.topLeader?.student.name || '—')}
                     </span>
                     <span className="text-[10px] text-amber-700 block font-semibold">
-                      {shouldHideScores ? `Tổ ? · ${MASK_SCORE}đ` : `Tổ ${matrixSummaryStats.topLeader?.student.group} · +${matrixSummaryStats.topLeader?.netScore}đ`}
+                      {shouldHideScores ? `Tổ ? • ${MASK_SCORE}đ` : `Tổ ${matrixSummaryStats.topLeader?.student.group} • +${matrixSummaryStats.topLeader?.netScore}đ`}
                     </span>
                   </div>
                 );
@@ -943,12 +943,12 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
               {(() => {
                 const maskTopPlusName = !currentUser || shouldHideScores || (isPhhs && !isMyChild(matrixSummaryStats.topPlus?.student));
                 return (
-                  <div className="bg-stone-100/80 p-3 rounded-2xl border border-stone-200/80">
-                    <span className="text-[11px] font-bold text-red-700 block">🌸 Tích Cực Nhất (+)</span>
-                    <span className="text-base font-black text-stone-900 truncate mt-0.5 block">
+                  <div className="bg-indigo-50/70 p-3 rounded-2xl border border-indigo-200/80">
+                    <span className="text-[11px] font-bold text-indigo-700 block">🌸 Tích Cực Nhất (+)</span>
+                    <span className="text-base font-black text-indigo-900 truncate mt-0.5 block">
                       {maskTopPlusName ? MASK_STUDENT_NAME : (matrixSummaryStats.topPlus?.student.name || '—')}
                     </span>
-                    <span className="text-[10px] text-red-700 block font-semibold">
+                    <span className="text-[10px] text-indigo-700 block font-semibold">
                       {shouldHideScores ? `${MASK_SCORE}đ thưởng` : `+${matrixSummaryStats.topPlus?.totalPlus}đ thưởng`}
                     </span>
                   </div>
@@ -966,7 +966,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                     onClick={() => setMatrixGroupFilter('all')}
                     className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
                       matrixGroupFilter === 'all'
-                        ? 'bg-white text-red-700 shadow-2xs font-extrabold'
+                        ? 'bg-white text-blue-700 shadow-2xs font-extrabold'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -978,7 +978,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                       onClick={() => setMatrixGroupFilter(g)}
                       className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
                         matrixGroupFilter === g
-                          ? 'bg-white text-red-700 shadow-2xs font-extrabold'
+                          ? 'bg-white text-blue-700 shadow-2xs font-extrabold'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -997,8 +997,8 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                     value={matrixSearch}
                     onChange={(e) => setMatrixSearch(e.target.value)}
                     disabled={!currentUser || shouldHideScores}
-                    placeholder={!currentUser ? 'Ẩn danh chế độ Khách...' : 'Tìm theo tên học sinh...'}
-                    className="w-full rounded-xl border border-slate-200 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 disabled:bg-slate-50 disabled:text-slate-400"
+                    placeholder={!currentUser ? 'Ẩn danh chế độ Khách...' : 'Tìm kiếm theo tên học sinh...'}
+                    className="w-full rounded-xl border border-slate-200 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:bg-slate-50 disabled:text-slate-400"
                   />
                 </div>
 
@@ -1006,7 +1006,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                   <select
                     value={effectiveMatrixSortBy}
                     onChange={(e) => setMatrixSortBy(e.target.value as any)}
-                    className="rounded-xl border border-slate-200 py-1.5 px-2.5 text-xs font-semibold bg-white text-slate-700 outline-none focus:border-red-500 cursor-pointer max-w-[260px] truncate"
+                    className="rounded-xl border border-slate-200 py-1.5 px-2.5 text-xs font-semibold bg-white text-slate-700 outline-none focus:border-blue-500 cursor-pointer max-w-[260px] truncate"
                   >
                     {isRestrictedSort ? (
                       <>
@@ -1058,19 +1058,19 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/60">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-red-600"></span>
+                <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse"></span>
                 <span className="font-extrabold text-sm text-slate-800">
                   Dữ liệu Điểm Ròng Từng Tuần (Tuần 1 – Tuần {maxActiveWeek})
                 </span>
                 {effectiveMatrixSortBy.startsWith('week_') && (
-                  <span className="px-2 py-0.5 rounded-md bg-red-100 text-red-800 font-bold text-[11px] border border-red-200 flex items-center gap-1">
+                  <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 font-bold text-[11px] border border-blue-200 flex items-center gap-1">
                     <ArrowUpDown className="w-3 h-3" />
                     Đang xếp theo Tuần {effectiveMatrixSortBy.split('_')[1]} ({effectiveMatrixSortBy.endsWith('_desc') ? 'Cao → Thấp' : 'Thấp → Cao'})
                   </span>
                 )}
               </div>
               <span className="text-xs text-slate-500 font-medium">
-                Hiển thị <b>{matrixStudentsData.length}</b> / {students.length || 36} học sinh · Bấm tiêu đề cột hoặc dòng để xem
+                Hiển thị <b>{matrixStudentsData.length}</b> / {students.length || 36} học sinh • Bấm tiêu đề cột hoặc dòng để xem
               </span>
             </div>
 
@@ -1085,15 +1085,15 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                         !isRestrictedSort ? 'cursor-pointer hover:bg-slate-100' : ''
                       } ${
                         effectiveMatrixSortBy === 'rank' || effectiveMatrixSortBy === 'rank_desc'
-                          ? 'bg-red-100/70 text-red-900 font-black'
+                          ? 'bg-blue-100/60 text-blue-900 font-black'
                           : ''
                       }`}
                       title={isRestrictedSort ? 'Hạng đang bảo mật' : 'Bấm để sắp xếp theo Hạng tích lũy'}
                     >
                       <div className="flex items-center justify-center gap-0.5">
                         <span>Hạng</span>
-                        {effectiveMatrixSortBy === 'rank' && <span className="text-red-700 font-black">↑</span>}
-                        {effectiveMatrixSortBy === 'rank_desc' && <span className="text-red-700 font-black">↓</span>}
+                        {effectiveMatrixSortBy === 'rank' && <span className="text-blue-600 font-black">↑</span>}
+                        {effectiveMatrixSortBy === 'rank_desc' && <span className="text-blue-600 font-black">↓</span>}
                       </div>
                     </th>
 
@@ -1107,15 +1107,15 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                       onClick={() => handleToggleColumnSort('group')}
                       className={`py-3 px-2 text-center w-16 cursor-pointer transition hover:bg-slate-100 ${
                         effectiveMatrixSortBy === 'group' || effectiveMatrixSortBy === 'group_desc'
-                          ? 'bg-red-100/70 text-red-900 font-black'
+                          ? 'bg-blue-100/60 text-blue-900 font-black'
                           : ''
                       }`}
                       title="Bấm để sắp xếp theo Tổ"
                     >
                       <div className="flex items-center justify-center gap-0.5">
                         <span>Tổ</span>
-                        {effectiveMatrixSortBy === 'group' && <span className="text-red-700 font-black">↑</span>}
-                        {effectiveMatrixSortBy === 'group_desc' && <span className="text-red-700 font-black">↓</span>}
+                        {effectiveMatrixSortBy === 'group' && <span className="text-blue-600 font-black">↑</span>}
+                        {effectiveMatrixSortBy === 'group_desc' && <span className="text-blue-600 font-black">↓</span>}
                       </div>
                     </th>
 
@@ -1132,14 +1132,14 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                           key={w}
                           onClick={() => !isWeekColHidden && !isRestrictedSort && handleToggleColumnSort(`week_${w}`)}
                           className={`py-3 px-2 text-center min-w-[66px] transition ${
-                            isWeekColHidden || isRestrictedSort ? '' : 'cursor-pointer hover:bg-red-100/80'
+                            isWeekColHidden || isRestrictedSort ? '' : 'cursor-pointer hover:bg-blue-100/80'
                           } ${
                             isWeekColHidden
                               ? 'bg-amber-50/70 text-amber-700'
                               : isSortedWeek
-                              ? 'bg-red-700 text-white font-black shadow-xs'
+                              ? 'bg-blue-600 text-white font-black shadow-xs'
                               : isCurrentActive
-                              ? 'bg-red-100/70 text-red-900 font-black'
+                              ? 'bg-blue-100/70 text-blue-900 font-black'
                               : ''
                           }`}
                           title={isWeekColHidden ? `Tuần ${w} đang tạm ẩn` : `T.${w}`}
@@ -1192,9 +1192,9 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                     {/* Tổng Ròng */}
                     <th
                       onClick={() => handleToggleColumnSort('points')}
-                      className={`py-3 px-3 text-center font-black text-red-900 bg-red-50/70 min-w-[90px] cursor-pointer transition hover:bg-red-100/80 ${
+                      className={`py-3 px-3 text-center font-black text-blue-900 bg-blue-50/60 min-w-[90px] cursor-pointer transition hover:bg-blue-100/80 ${
                         matrixSortBy === 'points_desc' || matrixSortBy === 'points_asc'
-                          ? 'bg-red-200/70 font-black'
+                          ? 'bg-blue-200/70 font-black'
                           : ''
                       }`}
                       title="Bấm để sắp xếp theo Tổng điểm ròng"
@@ -1209,7 +1209,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                     {/* ĐTB/Tuần */}
                     <th
                       onClick={() => handleToggleColumnSort('avg')}
-                      className="py-3 px-3 text-center text-red-700 min-w-[75px] cursor-pointer transition hover:bg-red-50"
+                      className="py-3 px-3 text-center text-indigo-700 min-w-[75px] cursor-pointer transition hover:bg-indigo-50"
                       title="Bấm để sắp xếp theo Điểm TB mỗi tuần"
                     >
                       <div className="flex items-center justify-center gap-0.5">
@@ -1245,7 +1245,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                           isChild && !hideScores
                             ? 'bg-amber-50/90 ring-2 ring-amber-400 font-medium cursor-pointer'
                             : !hideScores && currentUser
-                            ? 'hover:bg-red-50/50 cursor-pointer'
+                            ? 'hover:bg-blue-50/50 cursor-pointer'
                             : 'bg-slate-50/40 cursor-default'
                         } group`}
                       >
@@ -1272,7 +1272,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
                         {/* Họ và Tên (Sticky) */}
                         <td className={`py-3 px-4 font-bold text-slate-800 sticky left-0 z-10 shadow-[1px_0_0_#e2e8f0] transition ${
-                          isChild && !hideScores ? 'bg-amber-50' : 'bg-white group-hover:bg-red-50/50'
+                          isChild && !hideScores ? 'bg-amber-50' : 'bg-white group-hover:bg-blue-50/50'
                         }`}>
                           <div className="flex items-center gap-2">
                             <div className={`w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center shrink-0 ${
@@ -1280,13 +1280,13 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                                 ? 'bg-slate-100 text-slate-400'
                                 : isChild
                                 ? 'bg-amber-500 text-white shadow-xs'
-                                : 'bg-red-100 text-red-700'
+                                : 'bg-blue-100 text-blue-700'
                             }`}>
                               {maskIdentity ? 'HS' : stu.name.split(' ').slice(-1)[0].slice(0, 2).toUpperCase()}
                             </div>
                             <div>
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className={`font-bold transition block ${maskIdentity ? 'text-slate-500 italic' : 'text-slate-900 group-hover:text-red-700'}`}>
+                                <span className={`font-bold transition block ${maskIdentity ? 'text-slate-500 italic' : 'text-slate-900 group-hover:text-blue-600'}`}>
                                   {maskIdentity ? MASK_STUDENT_NAME : stu.name}
                                 </span>
                                 {isChild && !hideScores && (
@@ -1327,9 +1327,9 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                               key={w}
                               className={`py-3 px-2 text-center transition ${
                                 isSortedWeek
-                                  ? 'bg-red-50/80 font-black'
+                                  ? 'bg-blue-50/80 font-black'
                                   : isCurrentActive
-                                  ? 'bg-red-50/40 font-semibold'
+                                  ? 'bg-blue-50/40 font-semibold'
                                   : ''
                               }`}
                             >
@@ -1340,7 +1340,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                                   className={`inline-block px-1.5 py-0.5 rounded-md font-bold text-[11px] ${
                                     isSortedWeek
                                       ? wScore > stuBaseScore
-                                        ? 'text-red-900 bg-red-100 border border-red-300 font-black'
+                                        ? 'text-blue-900 bg-blue-100 border border-blue-300 font-black'
                                         : wScore < stuBaseScore
                                         ? 'text-rose-900 bg-rose-100 border border-rose-300 font-black'
                                         : 'text-slate-700 bg-slate-200'
@@ -1379,7 +1379,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                         </td>
 
                         {/* Tổng Điểm Ròng */}
-                        <td className="py-3 px-3 text-center bg-red-50/40">
+                        <td className="py-3 px-3 text-center bg-blue-50/40">
                           {hideScores ? (
                             <span className="inline-block px-2 py-0.5 rounded-lg bg-slate-100 text-slate-400 font-bold text-xs">
                               {MASK_SCORE}
@@ -1400,7 +1400,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                         </td>
 
                         {/* ĐTB/Tuần */}
-                        <td className="py-3 px-3 text-center font-semibold text-red-700">
+                        <td className="py-3 px-3 text-center font-semibold text-indigo-700">
                           {hideScores ? (
                             <span className="text-slate-400 font-bold text-xs">{MASK_SCORE}</span>
                           ) : (
@@ -1430,7 +1430,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                                 e.stopPropagation();
                                 handleOpenStudentDetail(stu.id);
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-red-50 text-red-700 hover:bg-red-700 hover:text-white transition shadow-2xs border border-red-200 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white transition shadow-2xs border border-blue-200 cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               <span>Xem chi tiết</span>
@@ -1529,7 +1529,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                     <select
                       value={selectedStudentId}
                       onChange={(e) => setSelectedStudentId(e.target.value)}
-                      className="rounded-xl border border-red-200 bg-red-50/70 text-red-900 font-bold text-xs py-2 px-3 outline-none focus:border-red-500 cursor-pointer"
+                      className="rounded-xl border border-blue-200 bg-blue-50/70 text-blue-900 font-bold text-xs py-2 px-3 outline-none focus:border-blue-500 cursor-pointer"
                     >
                       {isPhhs
                         ? cumulativeLeaderboard.map((entry) => {
@@ -1562,7 +1562,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                   {/* Compare Mode Toggle */}
                   <button
                     onClick={() => setViewMode('comparison')}
-                    className="px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 font-bold text-xs transition cursor-pointer flex items-center gap-1.5"
+                    className="px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold text-xs transition cursor-pointer flex items-center gap-1.5"
                   >
                     <Scale className="w-3.5 h-3.5" />
                     <span>So sánh với bạn khác</span>
@@ -1602,7 +1602,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
           <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-700 to-rose-700 text-white font-black flex items-center justify-center text-xl shadow-lg shadow-red-700/25 shrink-0">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-black flex items-center justify-center text-xl shadow-lg shadow-blue-600/25 shrink-0">
                   {maskCurrentStudentIdentity
                     ? 'HS'
                     : currentStudent.name
@@ -1621,7 +1621,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                         Con của bạn
                       </span>
                     )}
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200">
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
                       Tổ {currentStudent.group}
                     </span>
                     {!maskCurrentStudentIdentity && currentStudent.roleInGroup && (
@@ -1653,7 +1653,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
               <div className="flex items-center gap-2 print:hidden self-start lg:self-auto">
                 <button
                   onClick={() => onSelectGroup(currentStudent.group)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 transition cursor-pointer flex items-center gap-1.5"
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 transition cursor-pointer flex items-center gap-1.5"
                 >
                   <Users className="w-3.5 h-3.5" />
                   Xem sổ điểm Tổ {currentStudent.group}
@@ -1663,8 +1663,8 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
             {/* 6 Key Metric Tiles */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 mt-5 pt-5 border-t border-slate-100">
-              <div className="bg-red-50/70 p-3.5 rounded-2xl border border-red-200/80">
-                <span className="text-[11px] font-semibold text-red-700 block">Tổng Điểm Tích Lũy</span>
+              <div className="bg-blue-50/60 p-3.5 rounded-2xl border border-blue-200/80">
+                <span className="text-[11px] font-semibold text-blue-700 block">Tổng Điểm Tích Lũy</span>
                 <div className="flex items-baseline gap-1 mt-0.5">
                   <span
                     className={`text-2xl font-black ${
@@ -1677,24 +1677,24 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                   >
                     {studentProfileKPI.netScore > 0 ? `+${studentProfileKPI.netScore}` : studentProfileKPI.netScore}
                   </span>
-                  <span className="text-xs text-red-600">điểm</span>
+                  <span className="text-xs text-blue-600">điểm</span>
                 </div>
-                <span className="text-[10px] text-red-600 mt-1 block">
+                <span className="text-[10px] text-blue-600 mt-1 block">
                   +{studentProfileKPI.totalPlus}đ / -{studentProfileKPI.totalMinus}đ
                 </span>
               </div>
 
-              <div className="bg-stone-100/80 p-3.5 rounded-2xl border border-stone-200/80">
-                <span className="text-[11px] font-semibold text-red-700 block">Điểm TB Mỗi Tuần</span>
+              <div className="bg-indigo-50/60 p-3.5 rounded-2xl border border-indigo-200/80">
+                <span className="text-[11px] font-semibold text-indigo-700 block">Điểm TB Mỗi Tuần</span>
                 <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="text-2xl font-black text-red-700">
+                  <span className="text-2xl font-black text-indigo-700">
                     {studentProfileKPI.averageScorePerWeek > 0
                       ? `+${studentProfileKPI.averageScorePerWeek}`
                       : studentProfileKPI.averageScorePerWeek}
                   </span>
-                  <span className="text-xs text-red-500">đ/tuần</span>
+                  <span className="text-xs text-indigo-500">đ/tuần</span>
                 </div>
-                <span className="text-[10px] text-stone-600 mt-1 block">
+                <span className="text-[10px] text-indigo-600 mt-1 block">
                   Tính trên {studentProfileKPI.visibleWeeksCount} tuần hiển thị
                 </span>
               </div>
@@ -1757,7 +1757,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <TrendingUp className="w-5 h-5 text-red-600" />
+                  <TrendingUp className="w-5 h-5 text-blue-600" />
                   <h3 className="font-black text-base text-slate-800">
                     Biểu Đồ Diễn Biến Điểm Thi Đua Của {maskCurrentStudentIdentity ? MASK_STUDENT_NAME : currentStudent.name} Qua Các Tuần
                   </h3>
@@ -1773,7 +1773,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                   onClick={() => setChartType('net_trend')}
                   className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
                     chartType === 'net_trend'
-                      ? 'bg-white text-red-700 shadow-xs'
+                      ? 'bg-white text-blue-700 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -1783,7 +1783,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                   onClick={() => setChartType('plus_minus_bar')}
                   className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
                     chartType === 'plus_minus_bar'
-                      ? 'bg-white text-red-700 shadow-xs'
+                      ? 'bg-white text-blue-700 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -1799,23 +1799,23 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                   <ComposedChart data={studentWeeklyData} margin={{ top: 10, right: 20, left: -10, bottom: 5 }}>
                     <defs>
                       <linearGradient id="studentScoreGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#dc2626" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#dc2626" stopOpacity={0.0} />
+                        <stop offset="5%" stopColor="#2563eb" stopOpacity={0.3} />
+                        <stop offset="95%" stopColor="#2563eb" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#2f2024' : '#f5f5f4'} />
-                    <XAxis dataKey="weekName" tick={{ fontSize: 11 }} stroke="#a8a29e" />
-                    <YAxis tick={{ fontSize: 11 }} stroke="#a8a29e" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#f1f5f9'} />
+                    <XAxis dataKey="weekName" tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                    <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: isDark ? '#181113' : '#ffffff',
+                        backgroundColor: isDark ? '#0f172a' : '#ffffff',
                         borderRadius: '16px',
-                        border: `1px solid ${isDark ? '#2f2024' : '#e7e5e4'}`,
+                        border: `1px solid ${isDark ? '#1e293b' : '#e2e8f0'}`,
                         boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.2)',
                         fontSize: '12px',
-                        color: isDark ? '#f8fafc' : '#1c1917',
+                        color: isDark ? '#f8fafc' : '#0f172a',
                       }}
-                      itemStyle={{ color: isDark ? '#f8fafc' : '#1c1917' }}
+                      itemStyle={{ color: isDark ? '#f8fafc' : '#0f172a' }}
                       formatter={(val: any, name: any) => [`${val > 0 ? `+${val}` : val} điểm`, name]}
                     />
                     <Legend iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
@@ -1824,9 +1824,9 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                       dataKey="chartNet"
                       name={`Điểm ròng ${maskCurrentStudentIdentity ? MASK_STUDENT_NAME : currentStudent.name}`}
                       fill="url(#studentScoreGradient)"
-                      stroke="#dc2626"
+                      stroke="#2563eb"
                       strokeWidth={3}
-                      dot={{ r: 5, fill: '#dc2626' }}
+                      dot={{ r: 5, fill: '#2563eb' }}
                       activeDot={{ r: 7 }}
                       connectNulls={false}
                     />
@@ -1844,7 +1844,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                       type="monotone"
                       dataKey="classAverage"
                       name="ĐTB Toàn Lớp"
-                      stroke="#d97706"
+                      stroke="#f59e0b"
                       strokeDasharray="4 4"
                       strokeWidth={2}
                       dot={{ r: 3 }}
@@ -1853,19 +1853,19 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                   </ComposedChart>
                 ) : (
                   <BarChart data={studentWeeklyData} margin={{ top: 10, right: 20, left: -10, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#2f2024' : '#f5f5f4'} />
-                    <XAxis dataKey="weekName" tick={{ fontSize: 11 }} stroke="#a8a29e" />
-                    <YAxis tick={{ fontSize: 11 }} stroke="#a8a29e" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#f1f5f9'} />
+                    <XAxis dataKey="weekName" tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                    <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: isDark ? '#181113' : '#ffffff',
+                        backgroundColor: isDark ? '#0f172a' : '#ffffff',
                         borderRadius: '16px',
-                        border: `1px solid ${isDark ? '#2f2024' : '#e7e5e4'}`,
+                        border: `1px solid ${isDark ? '#1e293b' : '#e2e8f0'}`,
                         boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.2)',
                         fontSize: '12px',
-                        color: isDark ? '#f8fafc' : '#1c1917',
+                        color: isDark ? '#f8fafc' : '#0f172a',
                       }}
-                      itemStyle={{ color: isDark ? '#f8fafc' : '#1c1917' }}
+                      itemStyle={{ color: isDark ? '#f8fafc' : '#0f172a' }}
                     />
                     <Legend iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
                     <Bar dataKey="chartPlus" name="Điểm cộng (+)" fill="#10b981" radius={[6, 6, 0, 0]} />
@@ -1881,7 +1881,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
             <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/60">
               <div>
                 <h3 className="text-sm sm:text-base font-black text-slate-800 flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-red-600" />
+                  <Calendar className="w-4 h-4 text-blue-600" />
                   Bảng Điểm Thi Đua Từng Tuần Của {maskCurrentStudentIdentity ? MASK_STUDENT_NAME : currentStudent.name}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -1916,14 +1916,14 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                       <tr
                         key={w.week}
                         className={`hover:bg-slate-50/80 transition ${
-                          isCurrentActiveWeek ? 'bg-red-50/40 font-medium' : ''
+                          isCurrentActiveWeek ? 'bg-blue-50/40 font-medium' : ''
                         }`}
                       >
                         <td className="py-3 px-4 text-center">
                           <span
                             className={`inline-block px-2.5 py-1 rounded-xl font-black text-xs ${
                               isCurrentActiveWeek
-                                ? 'bg-red-700 text-white shadow-2xs'
+                                ? 'bg-blue-600 text-white shadow-2xs'
                                 : 'bg-slate-100 text-slate-700'
                             }`}
                           >
@@ -2029,7 +2029,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                               Xuất sắc
                             </span>
                           ) : w.net > 0 ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800 border border-red-200">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
                               Tốt
                             </span>
                           ) : w.net === 0 ? (
@@ -2119,7 +2119,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
                 <h3 className="text-base font-black text-slate-800 flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-red-600" />
+                  <Clock className="w-5 h-5 text-indigo-600" />
                   Nhật Ký Sự Vụ Thi Đua Của {maskCurrentStudentIdentity ? MASK_STUDENT_NAME : currentStudent.name} ({filteredActivityRecords.length} lượt)
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -2134,7 +2134,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                   onChange={(e) =>
                     setActivityWeekFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))
                   }
-                  className="rounded-xl border border-slate-200 text-xs py-1.5 px-3 bg-white text-slate-700 outline-none focus:border-red-500 cursor-pointer"
+                  className="rounded-xl border border-slate-200 text-xs py-1.5 px-3 bg-white text-slate-700 outline-none focus:border-blue-500 cursor-pointer"
                 >
                   <option value="all">Tất cả các tuần (1 – {maxActiveWeek})</option>
                   {Array.from({ length: maxActiveWeek }, (_, idx) => {
@@ -2151,7 +2151,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                 <select
                   value={activityCategoryFilter}
                   onChange={(e) => setActivityCategoryFilter(e.target.value)}
-                  className="rounded-xl border border-slate-200 text-xs py-1.5 px-3 bg-white text-slate-700 outline-none focus:border-red-500 cursor-pointer"
+                  className="rounded-xl border border-slate-200 text-xs py-1.5 px-3 bg-white text-slate-700 outline-none focus:border-blue-500 cursor-pointer"
                 >
                   <option value="all">Tất cả loại sự vụ</option>
                   <option value="plus">Chỉ điểm cộng (+)</option>
@@ -2192,12 +2192,12 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                             Tuần {rec.week}
                           </span>
                           {rec.dayOfWeek && (
-                            <span className="px-2 py-0.2 rounded text-[10px] font-medium bg-red-50 text-red-700">
+                            <span className="px-2 py-0.2 rounded text-[10px] font-medium bg-blue-50 text-blue-700">
                               {rec.dayOfWeek}
                             </span>
                           )}
                           {rec.subject && (
-                            <span className="px-2 py-0.2 rounded text-[10px] font-medium bg-stone-100 text-stone-700">
+                            <span className="px-2 py-0.2 rounded text-[10px] font-medium bg-indigo-50 text-indigo-700">
                               Môn: {rec.subject}
                             </span>
                           )}
@@ -2296,7 +2296,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
               {Boolean(currentUser) && (
                 <button
                   onClick={() => setViewMode('detail')}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 text-red-700 font-bold text-xs hover:bg-red-100 transition cursor-pointer"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 text-blue-700 font-bold text-xs hover:bg-blue-100 transition cursor-pointer"
                 >
                   <User className="w-3.5 h-3.5" />
                   <span>Xem chi tiết {maskCompareA ? MASK_STUDENT_NAME : currentStudent.name}</span>
@@ -2307,7 +2307,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
             <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
                 <h2 className="text-lg font-black text-slate-800 flex items-center gap-2">
-                  <Scale className="w-5 h-5 text-red-600" />
+                  <Scale className="w-5 h-5 text-indigo-600" />
                   So Sánh Điểm Thi Đua Đối Đầu Qua Các Tuần
                 </h2>
                 {isAnonymizedList && (
@@ -2323,12 +2323,12 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-4 rounded-2xl bg-red-50/60 border border-red-200">
-                  <label className="text-xs font-bold text-red-900 block mb-1">Học sinh 1:</label>
+                <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200">
+                  <label className="text-xs font-bold text-blue-900 block mb-1">Học sinh 1:</label>
                   <select
                     value={selectedStudentId}
                     onChange={(e) => setSelectedStudentId(e.target.value)}
-                    className="w-full rounded-xl border border-red-300 bg-white text-slate-900 font-bold text-xs py-2 px-3 outline-none"
+                    className="w-full rounded-xl border border-blue-300 bg-white text-slate-900 font-bold text-xs py-2 px-3 outline-none"
                   >
                     {selectorItems.map((item) => (
                       <option key={item.id} value={item.id}>
@@ -2338,12 +2338,12 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                   </select>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-stone-100/80 border border-stone-200">
-                  <label className="text-xs font-bold text-stone-900 block mb-1">Học sinh 2:</label>
+                <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-200">
+                  <label className="text-xs font-bold text-indigo-900 block mb-1">Học sinh 2:</label>
                   <select
                     value={compareStudentId}
                     onChange={(e) => setCompareStudentId(e.target.value)}
-                    className="w-full rounded-xl border border-stone-300 bg-white text-slate-900 font-bold text-xs py-2 px-3 outline-none"
+                    className="w-full rounded-xl border border-indigo-300 bg-white text-slate-900 font-bold text-xs py-2 px-3 outline-none"
                   >
                     {selectorItems.map((item) => (
                       <option key={item.id} value={item.id}>
@@ -2358,12 +2358,12 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
               <div className="h-72 w-full pt-6">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={comparisonChartData} margin={{ top: 10, right: 20, left: -10, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#2f2024' : '#f5f5f4'} />
-                    <XAxis dataKey="weekName" tick={{ fontSize: 11 }} stroke="#a8a29e" />
-                    <YAxis tick={{ fontSize: 11 }} stroke="#a8a29e" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#f1f5f9'} />
+                    <XAxis dataKey="weekName" tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                    <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: isDark ? '#181113' : '#ffffff',
+                        backgroundColor: isDark ? '#0f172a' : '#ffffff',
                         borderRadius: '16px',
                         fontSize: '12px',
                       }}
@@ -2374,7 +2374,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                       type="monotone"
                       dataKey="studentA"
                       name={compareALabel}
-                      stroke="#dc2626"
+                      stroke="#2563eb"
                       strokeWidth={3}
                       dot={{ r: 4 }}
                     />
@@ -2382,14 +2382,14 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                       type="monotone"
                       dataKey="studentB"
                       name={compareBLabel}
-                      stroke="#d97706"
+                      stroke="#8b5cf6"
                       strokeWidth={3}
                       dot={{ r: 4 }}
                     />
                     <Line
                       type="monotone"
                       dataKey="TB Lớp"
-                      stroke="#10b981"
+                      stroke="#f59e0b"
                       strokeDasharray="4 4"
                       strokeWidth={2}
                       dot={{ r: 2 }}
