@@ -11,6 +11,8 @@ import {
   createPresentationChannel,
   getPresentationHeartbeatKey,
   getProjectorStageUrl,
+  MonthlyStudentGroupFilter,
+  MonthlyStudentSortMode,
   persistPresentationState,
   PRESENTATION_SLIDES,
   PresentationFontScale,
@@ -29,6 +31,7 @@ import {
   getAcademicWeekInfo,
 } from '../utils/academicWeeks.ts';
 import { sortStudentsByABC } from '../utils/vietnameseSorting.ts';
+import { computeMonthlyStudentSummaries } from '../utils/monthlyStudentStats.ts';
 import { isWeekLocked } from '../services/db.ts';
 import {
   AlertTriangle,
@@ -313,10 +316,67 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
     });
   }, [studentWeeklyStats, groupFilter, studentSearch]);
 
+  const monthlyStudentSummary = useMemo(
+    () =>
+      computeMonthlyStudentSummaries(
+        students,
+        records,
+        state.month,
+        state.week,
+        classBaseScore
+      ),
+    [students, records, state.month, state.week, classBaseScore]
+  );
+
+  const monthlyControlList = useMemo(() => {
+    const groupFiltered =
+      state.monthlyStudentGroupFilter === 'all'
+        ? monthlyStudentSummary.rows
+        : monthlyStudentSummary.rows.filter(
+            (r) => r.student.group === state.monthlyStudentGroupFilter
+          );
+
+    const abcOrderMap = new Map<string, number>();
+    sortStudentsByABC(students).forEach((s, idx) => abcOrderMap.set(s.id, idx));
+
+    const sorted = [...groupFiltered].sort((a, b) => {
+      if (state.monthlyStudentSort === 'name') {
+        return (abcOrderMap.get(a.student.id) ?? 0) - (abcOrderMap.get(b.student.id) ?? 0);
+      }
+      if (state.monthlyStudentSort === 'plus') {
+        return b.plus - a.plus || a.classRank - b.classRank;
+      }
+      if (state.monthlyStudentSort === 'minus') {
+        return b.minus - a.minus || a.classRank - b.classRank;
+      }
+      return a.classRank - b.classRank;
+    });
+
+    const pageSize = state.monthlyStudentGroupFilter === 'all' ? 10 : 12;
+    const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+    const safePage = Math.min(Math.max(1, state.monthlyStudentPage || 1), totalPages);
+
+    return { sorted, totalPages, safePage };
+  }, [
+    monthlyStudentSummary.rows,
+    students,
+    state.monthlyStudentGroupFilter,
+    state.monthlyStudentSort,
+    state.monthlyStudentPage,
+  ]);
+
   const spotlightStudentRow = useMemo(() => {
     if (!state.spotlightStudentId) return null;
     return studentWeeklyStats.find((r) => r.student.id === state.spotlightStudentId) || null;
   }, [studentWeeklyStats, state.spotlightStudentId]);
+
+  const spotlightMonthlyRow = useMemo(() => {
+    if (!state.spotlightStudentId) return null;
+    return (
+      monthlyStudentSummary.rows.find((r) => r.student.id === state.spotlightStudentId) ||
+      null
+    );
+  }, [monthlyStudentSummary.rows, state.spotlightStudentId]);
 
   const currentSlideIndex = PRESENTATION_SLIDES.findIndex((s) => s.id === state.slide);
   const currentSlideMeta = PRESENTATION_SLIDES[currentSlideIndex] || PRESENTATION_SLIDES[0];
@@ -380,7 +440,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Dành riêng cho Admin &amp; GVCN · Điều khiển 7 trang trình chiếu, mở chi tiết điểm và bổ sung điểm trực tiếp
+            Dành riêng cho Admin &amp; GVCN · Điều khiển {PRESENTATION_SLIDES.length} trang trình chiếu, mở chi tiết điểm và bổ sung điểm trực tiếp
           </p>
         </div>
 
@@ -445,11 +505,14 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
             </div>
             <div className="min-w-0">
               <div className="text-[11px] font-bold text-blue-100 uppercase tracking-wider">
-                Đang chiếu chi tiết điểm trên Máy chiếu
+                {(state.slide === 'monthly_student_summary' || state.slide === 'monthly_group_ranking')
+                  ? `Đang chiếu tổng kết ${monthlyStudentSummary.monthInfo.shortLabel} trên Máy chiếu`
+                  : 'Đang chiếu chi tiết điểm trên Máy chiếu'}
               </div>
               <div className="text-sm font-extrabold truncate">
-                {spotlightStudentRow.student.name} (Tổ {spotlightStudentRow.student.group}) · Tổng:{' '}
-                {spotlightStudentRow.total}đ (+{spotlightStudentRow.plus} / -{spotlightStudentRow.minus})
+                {(state.slide === 'monthly_student_summary' || state.slide === 'monthly_group_ranking') && spotlightMonthlyRow
+                  ? `${spotlightMonthlyRow.student.name} (Tổ ${spotlightMonthlyRow.student.group}) · Hạng #${spotlightMonthlyRow.classRank} · Tổng ${monthlyStudentSummary.monthInfo.shortLabel}: ${spotlightMonthlyRow.netScore}đ (+${spotlightMonthlyRow.plus} / -${spotlightMonthlyRow.minus})`
+                  : `${spotlightStudentRow.student.name} (Tổ ${spotlightStudentRow.student.group}) · Tổng: ${spotlightStudentRow.total}đ (+${spotlightStudentRow.plus} / -${spotlightStudentRow.minus})`}
               </div>
             </div>
           </div>
@@ -576,10 +639,13 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                  7 Trang Trình Chiếu ({currentSlideMeta.order}/{PRESENTATION_SLIDES.length})
+                  {PRESENTATION_SLIDES.length} Trang Trình Chiếu ({currentSlideMeta.order}/{PRESENTATION_SLIDES.length})
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {currentSlideMeta.subtitle} · Tuần {state.week} ({weekInfo.dateRangeText})
+                  {currentSlideMeta.subtitle} ·{' '}
+                  {state.slide === 'monthly_group_ranking' || state.slide === 'monthly_student_summary'
+                    ? `${monthlyStudentSummary.monthInfo.label} (${monthlyStudentSummary.monthInfo.weekRangeText})`
+                    : `Tuần ${state.week} (${weekInfo.dateRangeText})`}
                 </p>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -914,6 +980,249 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                         ))}
                       </div>
                     )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Trang 8: Tổng kết tháng từng học sinh */}
+            {state.slide === 'monthly_student_summary' && (
+              <div className="space-y-3">
+                {/* Month selector */}
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-slate-700 dark:text-slate-300">
+                    Chọn tháng tổng kết:
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ACADEMIC_MONTHS.map((m) => (
+                      <button
+                        key={m.month}
+                        type="button"
+                        onClick={() =>
+                          commitState((prev) => ({
+                            ...prev,
+                            month: m.month,
+                            monthlyStudentPage: 1,
+                          }))
+                        }
+                        className={`px-3 py-1.5 rounded-xl font-bold border transition cursor-pointer ${
+                          state.month === m.month
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        {m.shortLabel}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Scope & Sort Controls */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Phạm vi hiển thị trên Máy chiếu
+                    </label>
+                    <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+                      {(['all', 1, 2, 3, 4] as MonthlyStudentGroupFilter[]).map((g) => (
+                        <button
+                          key={g}
+                          type="button"
+                          onClick={() =>
+                            commitState((prev) => ({
+                              ...prev,
+                              monthlyStudentGroupFilter: g,
+                              monthlyStudentPage: 1,
+                            }))
+                          }
+                          className={`flex-1 py-1.5 px-2 rounded-lg font-bold transition cursor-pointer ${
+                            state.monthlyStudentGroupFilter === g
+                              ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-white shadow-2xs'
+                              : 'text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          {g === 'all' ? 'Cả lớp' : `Tổ ${g}`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Sắp xếp danh sách
+                    </label>
+                    <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+                      {(
+                        [
+                          { id: 'rank', label: 'Hạng' },
+                          { id: 'name', label: 'Tên A-Z' },
+                          { id: 'plus', label: 'Cộng +' },
+                          { id: 'minus', label: 'Trừ -' },
+                        ] as { id: MonthlyStudentSortMode; label: string }[]
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            commitState((prev) => ({
+                              ...prev,
+                              monthlyStudentSort: opt.id,
+                              monthlyStudentPage: 1,
+                            }))
+                          }
+                          className={`flex-1 py-1.5 px-2 rounded-lg font-bold transition cursor-pointer ${
+                            state.monthlyStudentSort === opt.id
+                              ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-white shadow-2xs'
+                              : 'text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Projector Table Pagination Controls */}
+                {monthlyControlList.totalPages > 1 && (
+                  <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                    <span className="font-bold text-slate-600 dark:text-slate-300">
+                      Lật trang bảng trên Máy chiếu ({monthlyControlList.safePage}/{monthlyControlList.totalPages}):
+                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        disabled={monthlyControlList.safePage <= 1}
+                        onClick={() =>
+                          commitState((prev) => ({
+                            ...prev,
+                            monthlyStudentPage: Math.max(1, monthlyControlList.safePage - 1),
+                          }))
+                        }
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold disabled:opacity-40 cursor-pointer"
+                      >
+                        Trước
+                      </button>
+                      {Array.from({ length: monthlyControlList.totalPages }, (_, i) => i + 1).map(
+                        (pageNum) => (
+                          <button
+                            key={pageNum}
+                            type="button"
+                            onClick={() =>
+                              commitState((prev) => ({
+                                ...prev,
+                                monthlyStudentPage: pageNum,
+                              }))
+                            }
+                            className={`w-7 h-7 rounded-lg font-bold cursor-pointer ${
+                              monthlyControlList.safePage === pageNum
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                            }`}
+                          >
+                            {pageNum}
+                          </button>
+                        )
+                      )}
+                      <button
+                        type="button"
+                        disabled={monthlyControlList.safePage >= monthlyControlList.totalPages}
+                        onClick={() =>
+                          commitState((prev) => ({
+                            ...prev,
+                            monthlyStudentPage: Math.min(
+                              monthlyControlList.totalPages,
+                              monthlyControlList.safePage + 1
+                            ),
+                          }))
+                        }
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold disabled:opacity-40 cursor-pointer"
+                      >
+                        Sau
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Per-student Monthly Action List */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                    <span>
+                      Bấm <b>Chiếu chi tiết</b> để phóng to tổng kết {monthlyStudentSummary.monthInfo.shortLabel} từng tuần của học sinh lên Máy chiếu:
+                    </span>
+                    <span className="font-bold tabular-nums">
+                      ĐTB: {monthlyStudentSummary.avgMonthScore}đ
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl max-h-72 overflow-y-auto">
+                    {monthlyControlList.sorted.map((row) => {
+                      const isSpotlight = state.spotlightStudentId === row.student.id;
+                      return (
+                        <div
+                          key={row.student.id}
+                          className={`px-3 py-2 flex items-center justify-between gap-3 ${
+                            isSpotlight ? 'bg-blue-50 dark:bg-blue-950/40' : ''
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] font-extrabold text-amber-600 dark:text-amber-400 tabular-nums w-7 shrink-0">
+                                #{row.classRank}
+                              </span>
+                              <span className="font-bold text-slate-800 dark:text-white truncate">
+                                {row.student.name}
+                              </span>
+                              <span className="text-[11px] text-slate-400 font-semibold shrink-0">
+                                Tổ {row.student.group}
+                              </span>
+                            </div>
+                            <div className="pl-9 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                              {monthlyStudentSummary.monthInfo.shortLabel}:{' '}
+                              <b className="text-slate-800 dark:text-slate-200">{row.netScore}đ</b>{' '}
+                              (<span className="text-emerald-600 dark:text-emerald-400">+{row.plus}</span>
+                              {' / '}
+                              <span className="text-rose-600 dark:text-rose-400">-{row.minus}</span>)
+                              {row.rankDelta !== undefined && row.rankDelta !== 0 && (
+                                <span
+                                  className={`ml-1.5 font-bold ${
+                                    row.rankDelta > 0
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : 'text-rose-600 dark:text-rose-400'
+                                  }`}
+                                >
+                                  · {row.rankDelta > 0 ? `▲+${row.rankDelta}` : `▼${row.rankDelta}`} bậc
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleSpotlight(row.student.id)}
+                              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-bold border transition cursor-pointer ${
+                                isSpotlight
+                                  ? 'bg-blue-600 text-white border-blue-600'
+                                  : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              <FileSearch className="w-3.5 h-3.5" />
+                              <span>{isSpotlight ? 'Đang chiếu' : 'Chiếu chi tiết'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setAddPointTarget(row.student)}
+                              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition cursor-pointer"
+                            >
+                              <PlusCircle className="w-3.5 h-3.5" />
+                              <span>Bổ sung điểm</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

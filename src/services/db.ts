@@ -15,6 +15,7 @@ import {
   onSnapshot,
   writeBatch,
   runTransaction,
+  type Firestore,
 } from 'firebase/firestore';
 import { db, auth, ADMIN_EMAIL, ADMIN_EMAILS } from '../firebase/config.ts';
 import {
@@ -115,9 +116,9 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   console.error('Firestore Error:', JSON.stringify(errInfo));
 }
 
-function getTargetDb(classId?: string) {
+function getTargetDb(classId?: string): Firestore {
   if (!classId || classId === '8A1') {
-    return getLegacyDb() || db;
+    return db || getLegacyDb() || db;
   }
   return db;
 }

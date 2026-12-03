@@ -889,7 +889,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <div>
                         <h3 className="text-sm font-bold text-white">Trình Chiếu Điểm (Extend)</h3>
                         <span className="text-xs text-sky-200/70">
-                          7 trang trình chiếu • Máy chiếu lớp
+                          8 trang trình chiếu • Máy chiếu lớp
                         </span>
                       </div>
                     </div>

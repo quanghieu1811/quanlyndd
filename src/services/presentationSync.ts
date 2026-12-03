@@ -8,10 +8,13 @@ export type PresentationSlideId =
   | 'group_4'
   | 'group_ranking'
   | 'monthly_group_ranking'
-  | 'best_and_penalty';
+  | 'best_and_penalty'
+  | 'monthly_student_summary';
 
 export type PresentationStageTheme = 'dark' | 'light';
 export type PresentationFontScale = 'normal' | 'large' | 'xlarge';
+export type MonthlyStudentGroupFilter = 'all' | 1 | 2 | 3 | 4;
+export type MonthlyStudentSortMode = 'rank' | 'name' | 'plus' | 'minus';
 
 export interface PresentationState {
   slide: PresentationSlideId;
@@ -26,6 +29,9 @@ export interface PresentationState {
   topStudentsCount: 5 | 8 | 10;
   maskPenaltyNames: boolean;
   spotlightStudentId: string | null; // When non-null, displays Student Detail overlay on Stage
+  monthlyStudentGroupFilter: MonthlyStudentGroupFilter;
+  monthlyStudentSort: MonthlyStudentSortMode;
+  monthlyStudentPage: number;
   updatedAt: number;
 }
 
@@ -87,6 +93,13 @@ export const PRESENTATION_SLIDES: PresentationSlideMeta[] = [
     shortTitle: 'Tuyên dương & Chép phạt',
     subtitle: 'Vinh danh các học sinh xuất sắc nhất và danh sách cần chép phạt',
   },
+  {
+    id: 'monthly_student_summary',
+    order: 8,
+    title: 'Tổng Kết Tháng Từng Học Sinh',
+    shortTitle: 'Tổng kết tháng HS',
+    subtitle: 'Bảng điểm, thứ hạng và chi tiết từng tuần trong tháng của mỗi học sinh',
+  },
 ];
 
 const CHANNEL_NAME = 'quanlyndd_presentation_extend_v1';
@@ -121,6 +134,9 @@ export function createDefaultPresentationState(
     topStudentsCount: 5,
     maskPenaltyNames: false,
     spotlightStudentId: null,
+    monthlyStudentGroupFilter: 'all',
+    monthlyStudentSort: 'rank',
+    monthlyStudentPage: 1,
     updatedAt: Date.now(),
   };
 }
@@ -137,10 +153,32 @@ export function readStoredPresentationState(
     const parsed = JSON.parse(raw) as Partial<PresentationState>;
     const safeSlide =
       parsed.slide && VALID_SLIDE_IDS.has(parsed.slide) ? parsed.slide : defaults.slide;
+    const safeGroupFilter: MonthlyStudentGroupFilter =
+      parsed.monthlyStudentGroupFilter === 'all' ||
+      parsed.monthlyStudentGroupFilter === 1 ||
+      parsed.monthlyStudentGroupFilter === 2 ||
+      parsed.monthlyStudentGroupFilter === 3 ||
+      parsed.monthlyStudentGroupFilter === 4
+        ? parsed.monthlyStudentGroupFilter
+        : defaults.monthlyStudentGroupFilter;
+    const safeSort: MonthlyStudentSortMode =
+      parsed.monthlyStudentSort === 'rank' ||
+      parsed.monthlyStudentSort === 'name' ||
+      parsed.monthlyStudentSort === 'plus' ||
+      parsed.monthlyStudentSort === 'minus'
+        ? parsed.monthlyStudentSort
+        : defaults.monthlyStudentSort;
+    const safePage =
+      typeof parsed.monthlyStudentPage === 'number' && parsed.monthlyStudentPage >= 1
+        ? Math.floor(parsed.monthlyStudentPage)
+        : defaults.monthlyStudentPage;
     return {
       ...defaults,
       ...parsed,
       slide: safeSlide,
+      monthlyStudentGroupFilter: safeGroupFilter,
+      monthlyStudentSort: safeSort,
+      monthlyStudentPage: safePage,
     };
   } catch {
     return defaults;
