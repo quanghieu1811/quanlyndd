@@ -755,6 +755,14 @@ export const PresentationStageView: React.FC<PresentationStageViewProps> = ({
     }
 
     if (state.slide === 'monthly_group_ranking') {
+      const isMonthlyRankRevealed = (rank: number) => {
+        if (state.monthlyGroupRevealStep >= 4) return true;
+        if (state.monthlyGroupRevealStep === 3) return rank >= 2;
+        if (state.monthlyGroupRevealStep === 2) return rank >= 3;
+        if (state.monthlyGroupRevealStep === 1) return rank >= 4;
+        return false;
+      };
+
       return (
         <div className={`flex-1 flex flex-col ${scaleConfig.gap} min-h-0`}>
           <div className="flex items-end justify-between gap-4 shrink-0">
@@ -773,11 +781,12 @@ export const PresentationStageView: React.FC<PresentationStageViewProps> = ({
 
           <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 ${scaleConfig.gap} flex-1 items-stretch`}>
             {monthlyGroupRankings.rankedGroups.map((g) => {
-              const isFirst = g.rank === 1;
+              const revealed = isMonthlyRankRevealed(g.rank);
+              const isFirst = g.rank === 1 && revealed;
               return (
                 <div
                   key={g.group}
-                  className={`rounded-2xl border p-5 flex flex-col justify-between ${
+                  className={`rounded-2xl border p-5 flex flex-col justify-between transition-all duration-300 ${
                     isFirst ? palette.amberBg : palette.surface
                   }`}
                 >
@@ -786,38 +795,52 @@ export const PresentationStageView: React.FC<PresentationStageViewProps> = ({
                       <span className={`${scaleConfig.small} font-bold uppercase tracking-wider ${isFirst ? '' : palette.muted}`}>
                         Hạng {g.rank} Tháng {monthlyGroupRankings.monthInfo.month}
                       </span>
-                      {isFirst && <Award className="w-6 h-6 shrink-0" />}
+                      {revealed && g.rank === 1 && <Award className="w-6 h-6 shrink-0" />}
                     </div>
 
-                    <div>
-                      <div className={`${scaleConfig.heroTitle} tracking-tight`}>Tổ {g.group}</div>
-                      <div className={`${scaleConfig.small} opacity-80 mt-0.5 truncate`}>
-                        Tổ trưởng: {g.leaderName}
-                      </div>
-                    </div>
+                    {revealed ? (
+                      <>
+                        <div>
+                          <div className={`${scaleConfig.heroTitle} tracking-tight`}>Tổ {g.group}</div>
+                          <div className={`${scaleConfig.small} opacity-80 mt-0.5 truncate`}>
+                            Tổ trưởng: {g.leaderName}
+                          </div>
+                        </div>
 
-                    <div className={`pt-3 border-t ${palette.divider}`}>
-                      <div className={`${scaleConfig.small} opacity-75`}>Trung bình tháng</div>
-                      <div className={`${scaleConfig.kpiValue} tabular-nums mt-1`}>
-                        {g.averageScore}
+                        <div className={`pt-3 border-t ${palette.divider}`}>
+                          <div className={`${scaleConfig.small} opacity-75`}>Trung bình tháng</div>
+                          <div className={`${scaleConfig.kpiValue} tabular-nums mt-1`}>
+                            {g.averageScore}
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="py-10 text-center space-y-2">
+                        <EyeOff className="w-8 h-8 mx-auto opacity-60" />
+                        <div className={`${scaleConfig.body} font-bold`}>Đang giữ bí mật</div>
+                        <div className={`${scaleConfig.small} opacity-75`}>
+                          Chờ công bố Hạng {g.rank}
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
 
-                  <div className={`grid grid-cols-2 gap-2 pt-3 border-t ${palette.divider} ${scaleConfig.small} tabular-nums`}>
-                    <div>
-                      <span className="opacity-70 block">Tổng cộng</span>
-                      <span className={`font-bold ${isFirst ? '' : palette.emeraldText}`}>
-                        +{g.plus}
-                      </span>
+                  {revealed && (
+                    <div className={`grid grid-cols-2 gap-2 pt-3 border-t ${palette.divider} ${scaleConfig.small} tabular-nums`}>
+                      <div>
+                        <span className="opacity-70 block">Tổng cộng</span>
+                        <span className={`font-bold ${isFirst ? '' : palette.emeraldText}`}>
+                          +{g.plus}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="opacity-70 block">Tổng trừ</span>
+                        <span className={`font-bold ${isFirst ? '' : palette.roseText}`}>
+                          -{g.minus}
+                        </span>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <span className="opacity-70 block">Tổng trừ</span>
-                      <span className={`font-bold ${isFirst ? '' : palette.roseText}`}>
-                        -{g.minus}
-                      </span>
-                    </div>
-                  </div>
+                  )}
                 </div>
               );
             })}

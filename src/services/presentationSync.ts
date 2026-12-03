@@ -26,6 +26,7 @@ export interface PresentationState {
   blackout: boolean;
   blackoutMessage: string;
   podiumRevealStep: number; // 0 = hidden, 1 = rank 4, 2 = ranks 3..4, 3 = ranks 2..4, 4 = all revealed
+  monthlyGroupRevealStep: number; // 0 = hidden, 1 = rank 4, 2 = ranks 3..4, 3 = ranks 2..4, 4 = all revealed
   topStudentsCount: 5 | 8 | 10;
   maskPenaltyNames: boolean;
   spotlightStudentId: string | null; // When non-null, displays Student Detail overlay on Stage
@@ -84,7 +85,7 @@ export const PRESENTATION_SLIDES: PresentationSlideMeta[] = [
     order: 6,
     title: 'Thứ Hạng Tháng Các Tổ',
     shortTitle: 'Thứ hạng tháng',
-    subtitle: 'Tổng kết xếp hạng thi đua 4 tổ theo tháng học',
+    subtitle: 'Tổng kết xếp hạng thi đua 4 tổ theo tháng học (hỗ trợ mở dần từng hạng 4 → 1)',
   },
   {
     id: 'best_and_penalty',
@@ -131,6 +132,7 @@ export function createDefaultPresentationState(
     blackout: false,
     blackoutMessage: 'Tạm dừng trình chiếu — Giáo viên đang trao đổi trực tiếp với lớp',
     podiumRevealStep: 4,
+    monthlyGroupRevealStep: 4,
     topStudentsCount: 5,
     maskPenaltyNames: false,
     spotlightStudentId: null,
@@ -172,6 +174,12 @@ export function readStoredPresentationState(
       typeof parsed.monthlyStudentPage === 'number' && parsed.monthlyStudentPage >= 1
         ? Math.floor(parsed.monthlyStudentPage)
         : defaults.monthlyStudentPage;
+    const safeMonthlyGroupRevealStep =
+      typeof parsed.monthlyGroupRevealStep === 'number' &&
+      parsed.monthlyGroupRevealStep >= 0 &&
+      parsed.monthlyGroupRevealStep <= 4
+        ? Math.floor(parsed.monthlyGroupRevealStep)
+        : defaults.monthlyGroupRevealStep;
     return {
       ...defaults,
       ...parsed,
@@ -179,6 +187,7 @@ export function readStoredPresentationState(
       monthlyStudentGroupFilter: safeGroupFilter,
       monthlyStudentSort: safeSort,
       monthlyStudentPage: safePage,
+      monthlyGroupRevealStep: safeMonthlyGroupRevealStep,
     };
   } catch {
     return defaults;

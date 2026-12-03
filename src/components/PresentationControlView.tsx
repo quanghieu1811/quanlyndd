@@ -827,25 +827,57 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
 
             {/* Trang 6: Thứ hạng tháng các tổ */}
             {state.slide === 'monthly_group_ranking' && (
-              <div className="space-y-2.5">
-                <label className="block font-bold text-slate-700 dark:text-slate-300">
-                  Chọn tháng học cần trình chiếu xếp hạng 4 tổ:
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {ACADEMIC_MONTHS.map((m) => (
-                    <button
-                      key={m.month}
-                      type="button"
-                      onClick={() => commitState((prev) => ({ ...prev, month: m.month }))}
-                      className={`px-3 py-1.5 rounded-xl font-bold border transition cursor-pointer ${
-                        state.month === m.month
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                      }`}
-                    >
-                      {m.shortLabel}
-                    </button>
-                  ))}
+              <div className="space-y-4">
+                <div className="space-y-2.5">
+                  <label className="block font-bold text-slate-700 dark:text-slate-300">
+                    Chọn tháng học cần trình chiếu xếp hạng 4 tổ:
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ACADEMIC_MONTHS.map((m) => (
+                      <button
+                        key={m.month}
+                        type="button"
+                        onClick={() => commitState((prev) => ({ ...prev, month: m.month }))}
+                        className={`px-3 py-1.5 rounded-xl font-bold border transition cursor-pointer ${
+                          state.month === m.month
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        {m.shortLabel}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+                  <p className="text-slate-600 dark:text-slate-300">
+                    Mở dần kết quả từ Hạng 4 lên Hạng Nhất để công bố xếp hạng tháng của 4 tổ:
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { step: 0, label: 'Ẩn tất cả' },
+                      { step: 1, label: 'Mở Hạng 4' },
+                      { step: 2, label: 'Mở Hạng 3' },
+                      { step: 3, label: 'Mở Hạng 2' },
+                      { step: 4, label: 'Mở Hạng 1 (Tất cả)' },
+                    ].map((btn) => (
+                      <button
+                        key={btn.step}
+                        type="button"
+                        onClick={() =>
+                          commitState((prev) => ({ ...prev, monthlyGroupRevealStep: btn.step }))
+                        }
+                        className={`px-3.5 py-2 rounded-xl font-bold border transition cursor-pointer ${
+                          state.monthlyGroupRevealStep === btn.step
+                            ? 'bg-amber-500 text-amber-950 border-amber-500'
+                            : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {btn.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
