@@ -13,6 +13,7 @@ import {
 } from '../services/db.ts';
 import { getInMemoryBearerToken, setInMemoryBearerToken } from '../utils/sessionTokenStore.ts';
 import { evaluatePasswordStrength } from '../utils/passwordPolicy.ts';
+import { recordAuditEvent } from '../services/audit.ts';
 
 export interface PendingGoogleUser {
   uid: string;
@@ -31,10 +32,19 @@ interface AuthContextType {
   mustChangePassword: boolean;
   weakPasswordReasons: string[];
   authMethod: 'password' | 'google' | null;
+  idleLogoutNotice: string | null;
+  clearIdleLogoutNotice: () => void;
   login: (
     username: string,
     password: string
-  ) => Promise<{ success: boolean; mustChangePassword?: boolean; message?: string }>;
+  ) => Promise<{
+    success: boolean;
+    mustChangePassword?: boolean;
+    locked?: boolean;
+    retryAfterSeconds?: number;
+    lockedUntil?: string;
+    message?: string;
+  }>;
   loginWithGoogle: () => Promise<{
     success: boolean;
     needsLinking?: boolean;
@@ -52,10 +62,16 @@ interface AuthContextType {
   linkGoogleToAccount: (
     username: string,
     password: string
-  ) => Promise<{ success: boolean; message?: string }>;
+  ) => Promise<{
+    success: boolean;
+    locked?: boolean;
+    retryAfterSeconds?: number;
+    lockedUntil?: string;
+    message?: string;
+  }>;
   cancelGoogleLinking: () => Promise<void>;
   unlinkGoogleAccount: () => Promise<{ success: boolean; message?: string }>;
-  logout: () => Promise<void>;
+  logout: (reason?: 'manual' | 'idle_timeout') => Promise<void>;
   changePassword: (oldPass: string, newPass: string) => Promise<{ success: boolean; message?: string }>;
   resetUserPasswordAsAdmin: (
     targetUsername: string,
@@ -94,7 +110,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [weakPasswordReasons, setWeakPasswordReasons] = useState<string[]>([]);
   const [authMethod, setAuthMethod] = useState<'password' | 'google' | null>(null);
+  const [idleLogoutNotice, setIdleLogoutNotice] = useState<string | null>(null);
   const googlePopupInFlightRef = useRef(false);
+
+  const clearIdleLogoutNotice = () => setIdleLogoutNotice(null);
 
   const loadData = async () => {
     try {
@@ -149,6 +168,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setPendingGoogleUser(null);
         setLinkedGoogleEmail(data.linkedGoogleEmail || firebaseUser.email);
         setAuthMethod('google');
+        setIdleLogoutNotice(null);
         setMustChangePassword(Boolean(data.mustChangePassword));
         setWeakPasswordReasons(
           Array.isArray(data.weakPasswordReasons) ? data.weakPasswordReasons : []
@@ -212,7 +232,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (
     username: string,
     pass: string
-  ): Promise<{ success: boolean; mustChangePassword?: boolean; message?: string }> => {
+  ): Promise<{
+    success: boolean;
+    mustChangePassword?: boolean;
+    locked?: boolean;
+    retryAfterSeconds?: number;
+    lockedUntil?: string;
+    message?: string;
+  }> => {
     const rawInput = username.trim();
     const rawPass = pass.trim();
     if (!rawInput || !rawPass) {
@@ -231,6 +258,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!resp.ok || !data?.success || !data?.token || !data?.user) {
         return {
           success: false,
+          locked: Boolean(data?.locked),
+          retryAfterSeconds:
+            typeof data?.retryAfterSeconds === 'number' ? data.retryAfterSeconds : undefined,
+          lockedUntil: typeof data?.lockedUntil === 'string' ? data.lockedUntil : undefined,
           message: data?.message || 'Tên đăng nhập hoặc mật khẩu không chính xác.',
         };
       }
@@ -239,6 +270,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setPendingGoogleUser(null);
       setLinkedGoogleEmail(null);
       setAuthMethod('password');
+      setIdleLogoutNotice(null);
       const requiresChange = Boolean(data.mustChangePassword);
       setMustChangePassword(requiresChange);
       setWeakPasswordReasons(
@@ -288,7 +320,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const linkGoogleToAccount = async (
     username: string,
     password: string
-  ): Promise<{ success: boolean; message?: string }> => {
+  ): Promise<{
+    success: boolean;
+    locked?: boolean;
+    retryAfterSeconds?: number;
+    lockedUntil?: string;
+    message?: string;
+  }> => {
     const fbUser = auth.currentUser;
     if (!fbUser || !fbUser.emailVerified) {
       return {
@@ -318,6 +356,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!resp.ok || !data?.success || !data?.token || !data?.linkDoc || !data?.usernameLinkDoc) {
         return {
           success: false,
+          locked: Boolean(data?.locked),
+          retryAfterSeconds:
+            typeof data?.retryAfterSeconds === 'number' ? data.retryAfterSeconds : undefined,
+          lockedUntil: typeof data?.lockedUntil === 'string' ? data.lockedUntil : undefined,
           message: data?.message || 'Không thể liên kết tài khoản Google. Vui lòng kiểm tra lại.',
         };
       }
@@ -341,6 +383,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setPendingGoogleUser(null);
       setLinkedGoogleEmail(data.linkedGoogleEmail || fbUser.email || null);
       setAuthMethod('google');
+      setIdleLogoutNotice(null);
       setMustChangePassword(Boolean(data.mustChangePassword));
       setWeakPasswordReasons(
         Array.isArray(data.weakPasswordReasons) ? data.weakPasswordReasons : []
@@ -391,7 +434,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   };
 
-  const logout = async () => {
+  const logout = async (reason: 'manual' | 'idle_timeout' = 'manual') => {
+    const prevUser = currentUser;
+    if (prevUser && !mustChangePassword) {
+      await recordAuditEvent({
+        category: 'auth',
+        severity: reason === 'idle_timeout' ? 'warning' : 'info',
+        action: reason === 'idle_timeout' ? 'idle_timeout_logout' : 'manual_logout',
+        summary:
+          reason === 'idle_timeout'
+            ? `Tự động đăng xuất @${prevUser.username} do không thao tác trong thời gian quy định`
+            : `Đăng xuất khỏi tài khoản @${prevUser.username}`,
+        target: prevUser.username,
+        classId: prevUser.classId,
+      }).catch(() => {});
+    }
+
+    if (reason === 'idle_timeout') {
+      setIdleLogoutNotice(
+        'Phiên làm việc đã tự động đăng xuất do không có thao tác trong thời gian quy định để bảo vệ dữ liệu.'
+      );
+    } else {
+      setIdleLogoutNotice(null);
+    }
+
     setInMemoryBearerToken(null);
     setCurrentUser(null);
     setIsFirebaseAdmin(false);
@@ -572,6 +638,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         mustChangePassword,
         weakPasswordReasons,
         authMethod,
+        idleLogoutNotice,
+        clearIdleLogoutNotice,
         login,
         loginWithGoogle,
         loginWithGoogleAdmin: loginWithGoogle,

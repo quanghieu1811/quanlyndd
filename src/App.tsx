@@ -56,6 +56,8 @@ import { CreateNotificationModal } from './components/CreateNotificationModal.ts
 import { WeekLockSettingsModal } from './components/WeekLockSettingsModal.tsx';
 import { CityScienceContestModal } from './components/CityScienceContestModal.tsx';
 import { SystemSettingsModal } from './components/SystemSettingsModal.tsx';
+import { SecurityCenterModal } from './components/SecurityCenterModal.tsx';
+import { IdleTimeoutModal } from './components/IdleTimeoutModal.tsx';
 import { AiAssistantModal } from './components/AiAssistantModal.tsx';
 import { AiAssistantFab } from './components/AiAssistantFab.tsx';
 import { PresentationControlView } from './components/PresentationControlView.tsx';
@@ -119,6 +121,7 @@ function MainContent() {
 
   const [systemConfig, setSystemConfig] = useState<SchoolSystemConfig>(DEFAULT_SYSTEM_CONFIG);
   const [isSystemSettingsOpen, setIsSystemSettingsOpen] = useState<boolean>(false);
+  const [isSecurityCenterOpen, setIsSecurityCenterOpen] = useState<boolean>(false);
 
   const [scoreReports, setScoreReports] = useState<ScoreReport[]>([]);
   const [featureSuggestions, setFeatureSuggestions] = useState<FeatureSuggestion[]>([]);
@@ -419,6 +422,14 @@ function MainContent() {
   const handleCloseWeekLockModal = () => {
     setIsWeekLockModalOpen(false);
     replaceRoute(activeTab, null);
+  };
+
+  const handleOpenSecurityCenter = () => {
+    if (!isTeacherOrAdmin) {
+      handleOpenLogin('Vui lòng đăng nhập bằng tài khoản Admin hoặc GVCN để truy cập Trung tâm Bảo mật.');
+      return;
+    }
+    setIsSecurityCenterOpen(true);
   };
 
   // Close login modal if user logs in, or open linking modal if first-time Gmail needs linking
@@ -816,6 +827,7 @@ function MainContent() {
           onOpenWeekLockModal={handleOpenWeekLockModal}
           onOpenCityContest={() => setIsCityContestOpen(true)}
           onOpenSystemSettings={() => setIsSystemSettingsOpen(true)}
+          onOpenSecurityCenter={handleOpenSecurityCenter}
           onOpenAiAssistant={() => setIsAiAssistantOpen(true)}
         />
       ) : (
@@ -850,6 +862,7 @@ function MainContent() {
             onOpenCityContest={() => setIsCityContestOpen(true)}
             systemConfig={systemConfig}
             onOpenSystemSettings={() => setIsSystemSettingsOpen(true)}
+            onOpenSecurityCenter={handleOpenSecurityCenter}
             students={currentClassStudents}
             onOpenAiAssistant={() => setIsAiAssistantOpen(true)}
             pendingSupplementalCount={pendingSupplementalCountForNavbar}
@@ -1068,6 +1081,7 @@ function MainContent() {
             onViewStudentProgress={handleViewStudentProgress}
             systemConfig={systemConfig}
             onOpenSystemSettings={() => setIsSystemSettingsOpen(true)}
+            onOpenSecurityCenter={handleOpenSecurityCenter}
             onOpenPresentation={() => handleNavigateTab('presentation_control')}
             selectedClassId={selectedClassId}
             selectedClass={selectedClass}
@@ -1193,6 +1207,11 @@ function MainContent() {
 
       {/* Global Modals (Unified across Mobile and Desktop viewports) */}
       </div>
+      <IdleTimeoutModal
+        idleTimeoutMinutes={systemConfig.idleTimeoutMinutes ?? 20}
+        paused={isForcedPasswordGate}
+        onIdleLoggedOut={() => handleOpenLogin()}
+      />
       <LoginModal
         isOpen={isLoginOpen && !isForcedPasswordGate}
         onClose={handleCloseLogin}
@@ -1271,6 +1290,12 @@ function MainContent() {
         systemConfig={systemConfig}
         selectedClassId={selectedClassId}
         onSelectClass={setSelectedClassId}
+      />
+      <SecurityCenterModal
+        isOpen={isSecurityCenterOpen && isTeacherOrAdmin}
+        onClose={() => setIsSecurityCenterOpen(false)}
+        systemConfig={systemConfig}
+        selectedClassId={selectedClassId}
       />
       <AiAssistantModal
         isOpen={isAiAssistantOpen}

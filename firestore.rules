@@ -98,6 +98,24 @@ service cloud.firestore {
         && data.updatedAt is string && data.updatedAt.size() <= 64;
     }
 
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'timestamp', 'actorUsername', 'actorRole', 'category', 'severity', 'action', 'summary'])
+        && data.keys().hasOnly(['id', 'timestamp', 'actorUsername', 'actorDisplayName', 'actorRole', 'category', 'severity', 'action', 'summary', 'target', 'classId', 'ipMasked', 'metadata'])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.timestamp is string && data.timestamp.size() > 0 && data.timestamp.size() <= 64
+        && data.actorUsername is string && data.actorUsername.size() > 0 && data.actorUsername.size() <= 128
+        && (!('actorDisplayName' in data) || (data.actorDisplayName is string && data.actorDisplayName.size() <= 200))
+        && data.actorRole is string && data.actorRole in ['guest', 'admin', 'gvcn', 'loptruong', 'loppho', 'to1', 'to2', 'to3', 'to4', 'phhs', 'system']
+        && data.category is string && data.category in ['auth', 'lockout', 'rate_limit', 'password', 'score', 'governance', 'system']
+        && data.severity is string && data.severity in ['info', 'warning', 'critical']
+        && data.action is string && data.action.size() > 0 && data.action.size() <= 120
+        && data.summary is string && data.summary.size() > 0 && data.summary.size() <= 500
+        && (!('target' in data) || (data.target is string && data.target.size() <= 200))
+        && (!('classId' in data) || (data.classId is string && data.classId.size() <= 30))
+        && (!('ipMasked' in data) || (data.ipMasked is string && data.ipMasked.size() <= 64))
+        && (!('metadata' in data) || (data.metadata is map && data.metadata.size() <= 20));
+    }
+
     // 1. Account Credentials Collection (PBKDF2 Password Hashes & Salts)
     // - Listing/scraping is strictly FORBIDDEN.
     // - Unauthenticated or non-admin clients CANNOT create, update, or delete ANY credential document.
@@ -133,7 +151,8 @@ service cloud.firestore {
       allow list: if true;
       allow create, update: if isValidId(studentId)
         && incoming().name is string && incoming().name.size() > 0 && incoming().name.size() <= 100
-        && incoming().group is number;
+        && incoming().group is number && incoming().group >= 1 && incoming().group <= 4
+        && (!('classId' in incoming()) || (incoming().classId is string && incoming().classId.size() <= 30));
       allow delete: if isValidId(studentId);
     }
 
@@ -142,12 +161,15 @@ service cloud.firestore {
       allow read: if isValidId(recordId);
       allow list: if true;
       allow create: if isValidId(recordId)
-        && incoming().studentId is string
-        && incoming().studentName is string
-        && incoming().points is number
-        && incoming().category is string;
+        && incoming().studentId is string && incoming().studentId.size() > 0 && incoming().studentId.size() <= 128
+        && incoming().studentName is string && incoming().studentName.size() > 0 && incoming().studentName.size() <= 150
+        && incoming().points is number && incoming().points >= 0 && incoming().points <= 1000
+        && incoming().category is string && incoming().category.size() > 0 && incoming().category.size() <= 64
+        && (!('reason' in incoming()) || (incoming().reason is string && incoming().reason.size() <= 500))
+        && (!('ruleTitle' in incoming()) || (incoming().ruleTitle is string && incoming().ruleTitle.size() <= 300));
       allow update: if isValidId(recordId)
-        && incoming().points is number;
+        && incoming().points is number && incoming().points >= 0 && incoming().points <= 1000
+        && (!('reason' in incoming()) || (incoming().reason is string && incoming().reason.size() <= 500));
       allow delete: if isValidId(recordId);
     }
 
@@ -157,7 +179,8 @@ service cloud.firestore {
       allow list: if true;
       allow create, update: if isValidId(ruleId)
         && incoming().title is string && incoming().title.size() > 0 && incoming().title.size() <= 300
-        && incoming().points is number;
+        && incoming().points is number && incoming().points >= 0 && incoming().points <= 1000
+        && (!('detail' in incoming()) || (incoming().detail is string && incoming().detail.size() <= 1000));
       allow delete: if isValidId(ruleId);
     }
 
@@ -167,7 +190,7 @@ service cloud.firestore {
       allow list: if true;
       allow create, update: if isValidId(notifId)
         && incoming().title is string && incoming().title.size() <= 300
-        && incoming().message is string;
+        && incoming().message is string && incoming().message.size() <= 3000;
       allow delete: if isValidId(notifId);
     }
 
@@ -176,9 +199,11 @@ service cloud.firestore {
       allow read: if isValidId(reportId);
       allow list: if true;
       allow create: if isValidId(reportId)
-        && incoming().studentName is string
-        && incoming().reportedErrorType is string;
-      allow update: if isValidId(reportId);
+        && incoming().studentName is string && incoming().studentName.size() > 0 && incoming().studentName.size() <= 150
+        && incoming().reportedErrorType is string && incoming().reportedErrorType.size() > 0 && incoming().reportedErrorType.size() <= 120
+        && (!('errorDescription' in incoming()) || (incoming().errorDescription is string && incoming().errorDescription.size() <= 2000));
+      allow update: if isValidId(reportId)
+        && (!('resolutionNote' in incoming()) || (incoming().resolutionNote is string && incoming().resolutionNote.size() <= 1000));
       allow delete: if isValidId(reportId);
     }
 
@@ -187,9 +212,10 @@ service cloud.firestore {
       allow read: if isValidId(suggestionId);
       allow list: if true;
       allow create: if isValidId(suggestionId)
-        && incoming().title is string
-        && incoming().content is string;
-      allow update: if isValidId(suggestionId);
+        && incoming().title is string && incoming().title.size() > 0 && incoming().title.size() <= 250
+        && incoming().content is string && incoming().content.size() > 0 && incoming().content.size() <= 3000;
+      allow update: if isValidId(suggestionId)
+        && (!('adminNotes' in incoming()) || (incoming().adminNotes is string && incoming().adminNotes.size() <= 2000));
       allow delete: if isValidId(suggestionId);
     }
 
@@ -198,7 +224,7 @@ service cloud.firestore {
       allow read: if isValidId(lockId);
       allow list: if true;
       allow create, update: if isValidId(lockId)
-        && incoming().week is number;
+        && incoming().week is number && incoming().week >= 1 && incoming().week <= 52;
       allow delete: if isValidId(lockId);
     }
 
@@ -207,7 +233,8 @@ service cloud.firestore {
       allow read: if isValidId(reqId);
       allow list: if true;
       allow create, update: if isValidId(reqId)
-        && incoming().title is string;
+        && incoming().title is string && incoming().title.size() > 0 && incoming().title.size() <= 250
+        && (!('description' in incoming()) || (incoming().description is string && incoming().description.size() <= 2000));
       allow delete: if isValidId(reqId);
     }
 
@@ -216,8 +243,9 @@ service cloud.firestore {
       allow read: if isValidId(subId);
       allow list: if true;
       allow create, update: if isValidId(subId)
-        && incoming().studentName is string
-        && incoming().parentName is string;
+        && incoming().studentName is string && incoming().studentName.size() > 0 && incoming().studentName.size() <= 150
+        && incoming().parentName is string && incoming().parentName.size() > 0 && incoming().parentName.size() <= 150
+        && (!('notes' in incoming()) || (incoming().notes is string && incoming().notes.size() <= 2000));
       allow delete: if isValidId(subId);
     }
 
@@ -226,9 +254,10 @@ service cloud.firestore {
       allow read: if isValidId(confId);
       allow list: if true;
       allow create: if isValidId(confId)
-        && incoming().title is string
-        && incoming().content is string;
-      allow update: if isValidId(confId);
+        && incoming().title is string && incoming().title.size() > 0 && incoming().title.size() <= 250
+        && incoming().content is string && incoming().content.size() > 0 && incoming().content.size() <= 5000;
+      allow update: if isValidId(confId)
+        && (!('teacherReply' in incoming()) || (incoming().teacherReply is string && incoming().teacherReply.size() <= 3000));
       allow delete: if isValidId(confId);
     }
 
@@ -237,7 +266,8 @@ service cloud.firestore {
       allow read: if isValidId(docId);
       allow list: if true;
       allow create, update: if isValidId(docId)
-        && incoming().schoolName is string;
+        && incoming().schoolName is string && incoming().schoolName.size() > 0 && incoming().schoolName.size() <= 200
+        && (!('idleTimeoutMinutes' in incoming()) || (incoming().idleTimeoutMinutes is number && incoming().idleTimeoutMinutes >= 0 && incoming().idleTimeoutMinutes <= 180));
       allow delete: if false;
     }
 
@@ -312,6 +342,16 @@ service cloud.firestore {
         && isValidFcmToken(incoming())
         && incoming().tokenHash == tokenId;
       allow delete: if isValidId(tokenId);
+    }
+
+    // 18. Immutable Security Audit Logs (Admin-only read/create, strictly no update/delete)
+    match /audit_logs/{logId} {
+      allow list, get: if isFirebaseAdmin();
+      allow create: if isFirebaseAdmin()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().id == logId;
+      allow update, delete: if false;
     }
   }
 }

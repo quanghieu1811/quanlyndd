@@ -519,6 +519,31 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   </select>
                 </div>
 
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Tự Động Đăng Xuất Khi Không Thao Tác (Idle Timeout):
+                  </label>
+                  <select
+                    value={formData.idleTimeoutMinutes ?? 20}
+                    onChange={(e) =>
+                      setFormData({ ...formData, idleTimeoutMinutes: Number(e.target.value) })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                  >
+                    <option value={5}>5 phút không thao tác</option>
+                    <option value={10}>10 phút không thao tác</option>
+                    <option value={15}>15 phút không thao tác</option>
+                    <option value={20}>20 phút không thao tác (Mặc định)</option>
+                    <option value={30}>30 phút không thao tác</option>
+                    <option value={45}>45 phút không thao tác</option>
+                    <option value={60}>60 phút không thao tác</option>
+                    <option value={0}>Tắt tự động đăng xuất</option>
+                  </select>
+                  <span className="text-[10px] text-slate-400 mt-1 block">
+                    Cảnh báo đếm ngược 60 giây trước khi đăng xuất; tự tạm dừng khi trình chiếu điểm.
+                  </span>
+                </div>
+
                 <div className="md:col-span-2 bg-amber-50 dark:bg-amber-950/30 p-4 rounded-2xl border border-amber-200 dark:border-amber-800/60 mt-2">
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">

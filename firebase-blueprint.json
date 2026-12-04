@@ -253,6 +253,7 @@
         "startDate": { "type": "string" },
         "totalWeeks": { "type": "number" },
         "penaltyWarningThreshold": { "type": "number" },
+        "idleTimeoutMinutes": { "type": "number" },
         "subjects": { "type": "array" },
         "classes": { "type": "array" }
       },
@@ -331,6 +332,26 @@
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["token", "tokenHash", "classId", "role", "platform", "enabled", "updatedAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Nhật ký kiểm toán bất biến ghi nhận các sự kiện bảo mật, đăng nhập, khóa brute-force, đổi mật khẩu và thay đổi dữ liệu quan trọng",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "actorUsername": { "type": "string", "maxLength": 128 },
+        "actorDisplayName": { "type": "string", "maxLength": 200 },
+        "actorRole": { "type": "string", "enum": ["guest", "admin", "gvcn", "loptruong", "loppho", "to1", "to2", "to3", "to4", "phhs", "system"] },
+        "category": { "type": "string", "enum": ["auth", "lockout", "rate_limit", "password", "score", "governance", "system"] },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "action": { "type": "string", "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "target": { "type": "string", "maxLength": 200 },
+        "classId": { "type": "string", "maxLength": 30 },
+        "ipMasked": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "timestamp", "actorUsername", "actorRole", "category", "severity", "action", "summary"]
     }
   },
   "firestore": {
@@ -401,6 +422,10 @@
     "/fcm_tokens/{tokenId}": {
       "schema": "FcmDeviceToken",
       "description": "Token thiết bị đăng ký nhận thông báo đẩy FCM (không cho phép truy vấn list công khai)"
+    },
+    "/audit_logs/{logId}": {
+      "schema": "AuditLogEntry",
+      "description": "Nhật ký kiểm toán bảo mật bất biến (chỉ Firebase Admin được phép đọc và tạo mới, cấm sửa hoặc xóa)"
     }
   }
 }

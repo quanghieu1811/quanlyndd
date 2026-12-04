@@ -1793,9 +1793,588 @@ function formatCompactContext(data: AuthorizedDataContext, scope: UserScopePaylo
   return sections.join('\n');
 }
 
-export const app = express();
+// ============================================================================
+// SERVER SECURITY LAYER: AUDIT LOGS, RATE LIMITER & BRUTE-FORCE LOCKOUT
+// ============================================================================
 
-app.use(express.json({ limit: '15mb' }));
+type ServerAuditCategory =
+  | 'auth'
+  | 'lockout'
+  | 'rate_limit'
+  | 'password'
+  | 'score'
+  | 'governance'
+  | 'system';
+
+type ServerAuditSeverity = 'info' | 'warning' | 'critical';
+
+interface ServerAuditLogEntry {
+  id: string;
+  timestamp: string;
+  actorUsername: string;
+  actorDisplayName?: string;
+  actorRole: string;
+  category: ServerAuditCategory;
+  severity: ServerAuditSeverity;
+  action: string;
+  summary: string;
+  target?: string;
+  classId?: string;
+  ipMasked?: string;
+  metadata?: Record<string, string | number | boolean>;
+}
+
+const VALID_AUDIT_CATEGORIES = new Set<ServerAuditCategory>([
+  'auth',
+  'lockout',
+  'rate_limit',
+  'password',
+  'score',
+  'governance',
+  'system',
+]);
+const VALID_AUDIT_SEVERITIES = new Set<ServerAuditSeverity>(['info', 'warning', 'critical']);
+
+const SERVER_AUDIT_FILE = path.resolve(process.cwd(), '.data', 'security_audit_logs.json');
+const MAX_AUDIT_ENTRIES = 500;
+let serverAuditLogs: ServerAuditLogEntry[] = [];
+let serverAuditLogsLoaded = false;
+
+function getClientIp(req: Request): string {
+  const xff = req.headers['x-forwarded-for'];
+  let raw = '';
+  if (typeof xff === 'string' && xff.trim()) {
+    raw = xff.split(',')[0].trim();
+  } else if (Array.isArray(xff) && xff.length > 0) {
+    raw = String(xff[0]).split(',')[0].trim();
+  } else {
+    raw = req.ip || req.socket?.remoteAddress || 'unknown';
+  }
+  if (raw.startsWith('::ffff:')) {
+    raw = raw.slice(7);
+  }
+  return raw || 'unknown';
+}
+
+function maskIpAddress(ip: string): string {
+  if (!ip || ip === 'unknown') return 'unknown';
+  if (ip === '::1' || ip === '127.0.0.1') return 'localhost';
+  if (ip.includes('.')) {
+    const parts = ip.split('.');
+    if (parts.length === 4) {
+      return `${parts[0]}.${parts[1]}.${parts[2]}.xxx`;
+    }
+  }
+  if (ip.includes(':')) {
+    const parts = ip.split(':').filter(Boolean);
+    return parts.slice(0, 3).join(':') + ':xxxx';
+  }
+  return ip.slice(0, 12);
+}
+
+function ensureServerAuditLogsLoaded(): void {
+  if (serverAuditLogsLoaded) return;
+  serverAuditLogsLoaded = true;
+  try {
+    if (fs.existsSync(SERVER_AUDIT_FILE)) {
+      const raw = fs.readFileSync(SERVER_AUDIT_FILE, 'utf-8');
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        serverAuditLogs = parsed.slice(0, MAX_AUDIT_ENTRIES);
+      }
+    }
+  } catch (err) {
+    console.warn('Could not load security audit logs:', err);
+  }
+}
+
+function persistServerAuditLogsToDisk(): void {
+  try {
+    const dir = path.dirname(SERVER_AUDIT_FILE);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.writeFileSync(SERVER_AUDIT_FILE, JSON.stringify(serverAuditLogs, null, 2), {
+      encoding: 'utf-8',
+      mode: 0o600,
+    });
+  } catch (err) {
+    console.warn('Could not persist audit logs to disk:', err);
+  }
+}
+
+function toFirestoreRestFieldValue(val: unknown): Record<string, unknown> {
+  if (typeof val === 'string') return { stringValue: val };
+  if (typeof val === 'boolean') return { booleanValue: val };
+  if (typeof val === 'number') {
+    return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
+  }
+  if (val && typeof val === 'object' && !Array.isArray(val)) {
+    const fields: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (v !== undefined) {
+        fields[k] = toFirestoreRestFieldValue(v);
+      }
+    }
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(val ?? '') };
+}
+
+async function mirrorAuditLogToFirestoreWithServiceAccount(
+  entry: ServerAuditLogEntry
+): Promise<boolean> {
+  const sa = parseFcmServiceAccount();
+  if (!sa) return false;
+  try {
+    const { firebaseConfig, databaseId } = loadFirebaseConfigForServer();
+    const projectId = sa.project_id || firebaseConfig.projectId;
+    if (!projectId) return false;
+    const accessToken = await getServiceAccountTokenForScope(
+      sa,
+      'https://www.googleapis.com/auth/datastore'
+    );
+    const dbSegment = databaseId ? encodeURIComponent(databaseId) : '(default)';
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${dbSegment}/documents/audit_logs/${encodeURIComponent(entry.id)}`;
+
+    const fields: Record<string, unknown> = {
+      id: { stringValue: entry.id },
+      timestamp: { stringValue: entry.timestamp },
+      actorUsername: { stringValue: entry.actorUsername },
+      actorRole: { stringValue: entry.actorRole },
+      category: { stringValue: entry.category },
+      severity: { stringValue: entry.severity },
+      action: { stringValue: entry.action },
+      summary: { stringValue: entry.summary },
+    };
+    if (entry.actorDisplayName) fields.actorDisplayName = { stringValue: entry.actorDisplayName };
+    if (entry.target) fields.target = { stringValue: entry.target };
+    if (entry.classId) fields.classId = { stringValue: entry.classId };
+    if (entry.ipMasked) fields.ipMasked = { stringValue: entry.ipMasked };
+    if (entry.metadata && Object.keys(entry.metadata).length > 0) {
+      fields.metadata = toFirestoreRestFieldValue(entry.metadata);
+    }
+
+    const resp = await fetch(url, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ fields }),
+    });
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function appendServerAuditLog(
+  input: Omit<ServerAuditLogEntry, 'id' | 'timestamp'>
+): Promise<{ entry: ServerAuditLogEntry; mirroredToFirestore: boolean }> {
+  ensureServerAuditLogsLoaded();
+  const entry: ServerAuditLogEntry = {
+    id: `aud_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
+    timestamp: new Date().toISOString(),
+    actorUsername: String(input.actorUsername || 'system').slice(0, 128),
+    ...(input.actorDisplayName ? { actorDisplayName: String(input.actorDisplayName).slice(0, 150) } : {}),
+    actorRole: String(input.actorRole || 'system').slice(0, 40),
+    category: VALID_AUDIT_CATEGORIES.has(input.category) ? input.category : 'system',
+    severity: VALID_AUDIT_SEVERITIES.has(input.severity) ? input.severity : 'info',
+    action: String(input.action || 'event').slice(0, 80),
+    summary: String(input.summary || '').slice(0, 500),
+    ...(input.target ? { target: String(input.target).slice(0, 200) } : {}),
+    ...(input.classId ? { classId: String(input.classId).slice(0, 30) } : {}),
+    ...(input.ipMasked ? { ipMasked: String(input.ipMasked).slice(0, 64) } : {}),
+    ...(input.metadata ? { metadata: input.metadata } : {}),
+  };
+
+  serverAuditLogs.unshift(entry);
+  if (serverAuditLogs.length > MAX_AUDIT_ENTRIES) {
+    serverAuditLogs = serverAuditLogs.slice(0, MAX_AUDIT_ENTRIES);
+  }
+  persistServerAuditLogsToDisk();
+  const mirroredToFirestore = await mirrorAuditLogToFirestoreWithServiceAccount(entry).catch(() => false);
+  return { entry, mirroredToFirestore };
+}
+
+// Sliding-window Rate Limiter
+const rateLimitBuckets = new Map<string, number[]>();
+const rateLimitLogCooldown = new Map<string, number>();
+const rateLimitTriggeredTimestamps: number[] = [];
+
+function pruneRateLimitStore(now: number, maxWindowMs = 30 * 60 * 1000) {
+  if (rateLimitBuckets.size > 4000) {
+    for (const [k, stamps] of rateLimitBuckets.entries()) {
+      const fresh = stamps.filter((t) => now - t < maxWindowMs);
+      if (fresh.length === 0) rateLimitBuckets.delete(k);
+      else rateLimitBuckets.set(k, fresh);
+    }
+  }
+}
+
+function createRateLimiter(opts: {
+  bucketName: string;
+  maxRequests: number;
+  windowMs: number;
+  message: string;
+  keyBy?: 'ip' | 'user_or_ip';
+}) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const now = Date.now();
+    const clientIp = getClientIp(req);
+    let subject = clientIp;
+
+    if (opts.keyBy === 'user_or_ip') {
+      const token = extractBearerToken(req);
+      const sess = verifyServerToken(token);
+      if (sess?.username) {
+        subject = `user:${sess.username.toLowerCase()}`;
+      }
+    }
+
+    const bucketKey = `${opts.bucketName}:${subject}`;
+    pruneRateLimitStore(now, Math.max(opts.windowMs, 30 * 60 * 1000));
+
+    const existing = (rateLimitBuckets.get(bucketKey) || []).filter(
+      (ts) => now - ts < opts.windowMs
+    );
+
+    if (existing.length >= opts.maxRequests) {
+      const oldestInWindow = existing[0] || now;
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((oldestInWindow + opts.windowMs - now) / 1000)
+      );
+      res.setHeader('Retry-After', String(retryAfterSeconds));
+
+      rateLimitTriggeredTimestamps.push(now);
+      while (
+        rateLimitTriggeredTimestamps.length > 0 &&
+        now - rateLimitTriggeredTimestamps[0] > 24 * 60 * 60 * 1000
+      ) {
+        rateLimitTriggeredTimestamps.shift();
+      }
+
+      const lastLoggedAt = rateLimitLogCooldown.get(bucketKey) || 0;
+      if (now - lastLoggedAt > 60_000) {
+        rateLimitLogCooldown.set(bucketKey, now);
+        void appendServerAuditLog({
+          actorUsername: subject.startsWith('user:') ? subject.slice(5) : 'anonymous',
+          actorRole: subject.startsWith('user:') ? 'authenticated' : 'guest',
+          category: 'rate_limit',
+          severity: 'warning',
+          action: 'rate_limit_exceeded',
+          summary: `Vượt giới hạn tần suất (${opts.bucketName}): ${existing.length}/${opts.maxRequests} lượt trong ${Math.round(opts.windowMs / 60000)} phút`,
+          target: req.path,
+          ipMasked: maskIpAddress(clientIp),
+          metadata: { bucket: opts.bucketName, retryAfterSeconds },
+        });
+      }
+
+      res.status(429).json({
+        success: false,
+        rateLimited: true,
+        retryAfterSeconds,
+        error: `${opts.message} Vui lòng thử lại sau ${retryAfterSeconds} giây.`,
+        message: `${opts.message} Vui lòng thử lại sau ${retryAfterSeconds} giây.`,
+      });
+      return;
+    }
+
+    existing.push(now);
+    rateLimitBuckets.set(bucketKey, existing);
+    next();
+  };
+}
+
+// Brute-Force Lockout Manager
+interface LockoutBucket {
+  key: string;
+  type: 'account_ip' | 'ip';
+  username?: string;
+  ipMasked: string;
+  failedCount: number;
+  firstFailedAt: number;
+  lastAttemptAt: number;
+  lockedUntil: number;
+}
+
+const ACCOUNT_LOCK_THRESHOLD = 5;
+const ACCOUNT_LOCK_DURATION_MS = 15 * 60 * 1000;
+const ACCOUNT_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+const IP_LOCK_THRESHOLD = 12;
+const IP_LOCK_DURATION_MS = 30 * 60 * 1000;
+const IP_ATTEMPT_WINDOW_MS = 30 * 60 * 1000;
+
+const lockoutBuckets = new Map<string, LockoutBucket>();
+
+function formatLockDurationVi(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  if (mins > 0 && secs > 0) return `${mins} phút ${secs} giây`;
+  if (mins > 0) return `${mins} phút`;
+  return `${secs} giây`;
+}
+
+function checkLoginLockout(
+  rawUsername: string,
+  clientIp: string
+): {
+  locked: boolean;
+  retryAfterSeconds: number;
+  lockedUntil: string;
+  message: string;
+} {
+  const now = Date.now();
+  const normUser = rawUsername.trim().toLowerCase();
+  const accKey = normUser ? `acc:${normUser}:${clientIp}` : '';
+  const ipKey = `ip:${clientIp}`;
+
+  let activeLock: LockoutBucket | null = null;
+  for (const key of [accKey, ipKey]) {
+    if (!key) continue;
+    const entry = lockoutBuckets.get(key);
+    if (entry && entry.lockedUntil > now) {
+      if (!activeLock || entry.lockedUntil > activeLock.lockedUntil) {
+        activeLock = entry;
+      }
+    }
+  }
+
+  if (!activeLock) {
+    return { locked: false, retryAfterSeconds: 0, lockedUntil: '', message: '' };
+  }
+
+  const retryAfterSeconds = Math.max(1, Math.ceil((activeLock.lockedUntil - now) / 1000));
+  const lockedUntil = new Date(activeLock.lockedUntil).toISOString();
+  const durationLabel = formatLockDurationVi(retryAfterSeconds);
+  const message =
+    activeLock.type === 'ip'
+      ? `Địa chỉ mạng của bạn đã thử đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ${durationLabel}.`
+      : `Tài khoản @${rawUsername.trim()} tạm thời bị khóa do nhập sai mật khẩu quá ${ACCOUNT_LOCK_THRESHOLD} lần. Vui lòng thử lại sau ${durationLabel}.`;
+
+  return { locked: true, retryAfterSeconds, lockedUntil, message };
+}
+
+function recordFailedLoginAttempt(
+  rawUsername: string,
+  clientIp: string,
+  reasonLabel: string
+): {
+  newlyLocked: boolean;
+  retryAfterSeconds: number;
+  lockedUntil: string;
+  remainingAttempts: number;
+} {
+  const now = Date.now();
+  const cleanUser = rawUsername.trim();
+  const normUser = cleanUser.toLowerCase();
+  const masked = maskIpAddress(clientIp);
+  let newlyLocked = false;
+  let maxLockedUntil = 0;
+
+  if (normUser) {
+    const accKey = `acc:${normUser}:${clientIp}`;
+    const prev = lockoutBuckets.get(accKey);
+    const withinWindow = prev && now - prev.firstFailedAt <= ACCOUNT_ATTEMPT_WINDOW_MS;
+    const nextCount = withinWindow ? prev.failedCount + 1 : 1;
+    const firstFailedAt = withinWindow ? prev.firstFailedAt : now;
+    let lockedUntil = prev && prev.lockedUntil > now ? prev.lockedUntil : 0;
+
+    if (nextCount >= ACCOUNT_LOCK_THRESHOLD && lockedUntil <= now) {
+      lockedUntil = now + ACCOUNT_LOCK_DURATION_MS;
+      newlyLocked = true;
+    }
+    if (lockedUntil > maxLockedUntil) maxLockedUntil = lockedUntil;
+
+    lockoutBuckets.set(accKey, {
+      key: accKey,
+      type: 'account_ip',
+      username: cleanUser,
+      ipMasked: masked,
+      failedCount: nextCount,
+      firstFailedAt,
+      lastAttemptAt: now,
+      lockedUntil,
+    });
+  }
+
+  const ipKey = `ip:${clientIp}`;
+  const prevIp = lockoutBuckets.get(ipKey);
+  const withinIpWindow = prevIp && now - prevIp.firstFailedAt <= IP_ATTEMPT_WINDOW_MS;
+  const nextIpCount = withinIpWindow ? prevIp.failedCount + 1 : 1;
+  const firstIpFailedAt = withinIpWindow ? prevIp.firstFailedAt : now;
+  let ipLockedUntil = prevIp && prevIp.lockedUntil > now ? prevIp.lockedUntil : 0;
+
+  if (nextIpCount >= IP_LOCK_THRESHOLD && ipLockedUntil <= now) {
+    ipLockedUntil = now + IP_LOCK_DURATION_MS;
+    newlyLocked = true;
+  }
+  if (ipLockedUntil > maxLockedUntil) maxLockedUntil = ipLockedUntil;
+
+  lockoutBuckets.set(ipKey, {
+    key: ipKey,
+    type: 'ip',
+    ipMasked: masked,
+    failedCount: nextIpCount,
+    firstFailedAt: firstIpFailedAt,
+    lastAttemptAt: now,
+    lockedUntil: ipLockedUntil,
+  });
+
+  const accBucket = normUser ? lockoutBuckets.get(`acc:${normUser}:${clientIp}`) : undefined;
+  const remainingAttempts = accBucket
+    ? Math.max(0, ACCOUNT_LOCK_THRESHOLD - accBucket.failedCount)
+    : Math.max(0, IP_LOCK_THRESHOLD - nextIpCount);
+
+  void appendServerAuditLog({
+    actorUsername: cleanUser || 'anonymous',
+    actorRole: 'unknown',
+    category: newlyLocked ? 'lockout' : 'auth',
+    severity: newlyLocked ? 'critical' : 'warning',
+    action: newlyLocked ? 'account_locked_bruteforce' : 'login_failed',
+    summary: newlyLocked
+      ? `Tạm khóa đăng nhập @${cleanUser || masked} do nhập sai mật khẩu liên tiếp (${reasonLabel})`
+      : `Đăng nhập thất bại vào @${cleanUser || 'unknown'} (${reasonLabel})`,
+    target: cleanUser || masked,
+    ipMasked: masked,
+    metadata: {
+      failedCount: accBucket?.failedCount ?? nextIpCount,
+      newlyLocked,
+    },
+  });
+
+  const retryAfterSeconds =
+    maxLockedUntil > now ? Math.max(1, Math.ceil((maxLockedUntil - now) / 1000)) : 0;
+  return {
+    newlyLocked,
+    retryAfterSeconds,
+    lockedUntil: maxLockedUntil > now ? new Date(maxLockedUntil).toISOString() : '',
+    remainingAttempts,
+  };
+}
+
+function resetLoginLockout(rawUsername: string, clientIp: string): void {
+  const normUser = rawUsername.trim().toLowerCase();
+  if (normUser) {
+    lockoutBuckets.delete(`acc:${normUser}:${clientIp}`);
+  }
+}
+
+function getActiveLockoutEntries(): Array<{
+  key: string;
+  type: 'account_ip' | 'ip';
+  username?: string;
+  ipMasked: string;
+  failedCount: number;
+  lockedUntil: string;
+  remainingSeconds: number;
+  lastAttemptAt: string;
+}> {
+  const now = Date.now();
+  const list: Array<{
+    key: string;
+    type: 'account_ip' | 'ip';
+    username?: string;
+    ipMasked: string;
+    failedCount: number;
+    lockedUntil: string;
+    remainingSeconds: number;
+    lastAttemptAt: string;
+  }> = [];
+
+  for (const [k, b] of lockoutBuckets.entries()) {
+    if (b.lockedUntil > now) {
+      list.push({
+        key: k,
+        type: b.type,
+        ...(b.username ? { username: b.username } : {}),
+        ipMasked: b.ipMasked,
+        failedCount: b.failedCount,
+        lockedUntil: new Date(b.lockedUntil).toISOString(),
+        remainingSeconds: Math.max(1, Math.ceil((b.lockedUntil - now) / 1000)),
+        lastAttemptAt: new Date(b.lastAttemptAt).toISOString(),
+      });
+    } else if (now - b.lastAttemptAt > IP_ATTEMPT_WINDOW_MS) {
+      lockoutBuckets.delete(k);
+    }
+  }
+  return list.sort((a, b) => b.remainingSeconds - a.remainingSeconds);
+}
+
+const authLoginLimiter = createRateLimiter({
+  bucketName: 'auth_login',
+  maxRequests: 20,
+  windowMs: 15 * 60 * 1000,
+  message: 'Bạn đã gửi quá nhiều yêu cầu đăng nhập.',
+  keyBy: 'ip',
+});
+
+const authGeneralLimiter = createRateLimiter({
+  bucketName: 'auth_general',
+  maxRequests: 30,
+  windowMs: 15 * 60 * 1000,
+  message: 'Quá nhiều yêu cầu xác thực.',
+  keyBy: 'ip',
+});
+
+const aiChatLimiter = createRateLimiter({
+  bucketName: 'ai_chat',
+  maxRequests: 20,
+  windowMs: 5 * 60 * 1000,
+  message: 'Bạn đang hỏi Trợ lý AI quá nhanh.',
+  keyBy: 'user_or_ip',
+});
+
+const aiOcrLimiter = createRateLimiter({
+  bucketName: 'ai_ocr',
+  maxRequests: 15,
+  windowMs: 5 * 60 * 1000,
+  message: 'Quá nhiều yêu cầu quét OCR liên tiếp.',
+  keyBy: 'user_or_ip',
+});
+
+const publicModerationLimiter = createRateLimiter({
+  bucketName: 'moderation',
+  maxRequests: 12,
+  windowMs: 5 * 60 * 1000,
+  message: 'Bạn đã gửi kiểm duyệt nội dung quá nhanh.',
+  keyBy: 'ip',
+});
+
+const fcmLimiter = createRateLimiter({
+  bucketName: 'fcm',
+  maxRequests: 30,
+  windowMs: 5 * 60 * 1000,
+  message: 'Quá nhiều yêu cầu thông báo đẩy.',
+  keyBy: 'ip',
+});
+
+const auditIngestLimiter = createRateLimiter({
+  bucketName: 'security_audit',
+  maxRequests: 120,
+  windowMs: 5 * 60 * 1000,
+  message: 'Quá nhiều sự kiện ghi nhật ký liên tiếp.',
+  keyBy: 'user_or_ip',
+});
+
+export const app = express();
+app.set('trust proxy', 1);
+
+const standardJsonParser = express.json({ limit: '1mb' });
+const largePayloadJsonParser = express.json({ limit: '15mb' });
+
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (
+    req.path === '/api/ocr-document' ||
+    req.path === '/ocr-document' ||
+    req.path === '/api/moderation/parent-submission'
+  ) {
+    return largePayloadJsonParser(req, res, next);
+  }
+  return standardJsonParser(req, res, next);
+});
 
 // Normalize URL paths for Vercel serverless functions
 app.use((req, _res, next) => {
@@ -1813,7 +2392,20 @@ app.use((req, _res, next) => {
   next();
 });
 
-// Cache control and anti-framing headers
+// Cache control, CSP, Permissions-Policy & anti-framing headers
+const APP_CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://apis.google.com https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com",
+  "worker-src 'self' blob: https://cdn.jsdelivr.net https://unpkg.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https://*.googleusercontent.com https://www.gstatic.com",
+  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://*.cloudfunctions.net https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://fcm.googleapis.com https://fcmregistrations.googleapis.com https://cdn.jsdelivr.net https://unpkg.com wss://*.firebaseio.com",
+  "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+].join('; ');
+
 app.use((_req, res, next) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
   res.setHeader('Pragma', 'no-cache');
@@ -1822,6 +2414,10 @@ app.use((_req, res, next) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('Content-Security-Policy', APP_CONTENT_SECURITY_POLICY);
   res.removeHeader('X-Powered-By');
   next();
 });
@@ -1861,7 +2457,7 @@ app.get('/api/health', (_req, res) => {
 // SERVER-SIDE AUTHENTICATION ENDPOINTS
 // ============================================================================
 
-app.post('/api/auth/google-admin-session', async (req: Request, res: Response) => {
+app.post('/api/auth/google-admin-session', authGeneralLimiter, async (req: Request, res: Response) => {
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
     const idToken = typeof body.idToken === 'string' ? body.idToken.trim() : '';
@@ -1896,7 +2492,7 @@ app.post('/api/auth/google-admin-session', async (req: Request, res: Response) =
 // - Any verified Gmail checks /google_account_links/{uid}:
 //   - If linked and linkProof matches, logs directly into the linked system account (including admin).
 //   - If not yet linked (or stale proof), returns { needsLinking: true } so UI lets them pick & verify password for 1 system account.
-app.post('/api/auth/google-login', async (req: Request, res: Response) => {
+app.post('/api/auth/google-login', authGeneralLimiter, async (req: Request, res: Response) => {
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
     const idToken = typeof body.idToken === 'string' ? body.idToken.trim() : '';
@@ -1962,6 +2558,17 @@ app.post('/api/auth/google-login', async (req: Request, res: Response) => {
         mustChangePassword: weakCheck.isWeak,
       };
       const token = signServerToken(adminUser);
+      void appendServerAuditLog({
+        actorUsername: 'admin',
+        actorDisplayName: adminUser.displayName,
+        actorRole: 'admin',
+        category: 'auth',
+        severity: 'info',
+        action: 'google_login_success',
+        summary: `Đăng nhập Admin bằng Google (${verified.email})`,
+        target: 'admin',
+        ipMasked: maskIpAddress(getClientIp(req)),
+      });
       res.json({
         success: true,
         isAdmin: true,
@@ -2008,6 +2615,18 @@ app.post('/api/auth/google-login', async (req: Request, res: Response) => {
     };
 
     const token = signServerToken(userPayload);
+    void appendServerAuditLog({
+      actorUsername: userPayload.username,
+      actorDisplayName: userPayload.displayName,
+      actorRole: userPayload.role,
+      category: 'auth',
+      severity: 'info',
+      action: 'google_login_success',
+      summary: `Đăng nhập bằng Google (${verified.email}) -> @${userPayload.username}`,
+      target: userPayload.username,
+      classId: userPayload.classId,
+      ipMasked: maskIpAddress(getClientIp(req)),
+    });
     res.json({
       success: true,
       linkedGoogleEmail: verified.email,
@@ -2023,8 +2642,9 @@ app.post('/api/auth/google-login', async (req: Request, res: Response) => {
 });
 
 // Link a first-time verified Gmail to 1 system account (including Admin) after verifying current password
-app.post('/api/auth/link-google-account', async (req: Request, res: Response) => {
+app.post('/api/auth/link-google-account', authLoginLimiter, async (req: Request, res: Response) => {
   try {
+    const clientIp = getClientIp(req);
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
     const idToken = typeof body.idToken === 'string' ? body.idToken.trim() : '';
     const rawUsername = typeof body.username === 'string' ? body.username.trim() : '';
@@ -2034,6 +2654,19 @@ app.post('/api/auth/link-google-account', async (req: Request, res: Response) =>
       res.status(400).json({
         success: false,
         message: 'Vui lòng chọn tài khoản hệ thống và nhập mật khẩu xác nhận liên kết.',
+      });
+      return;
+    }
+
+    const lockCheck = checkLoginLockout(rawUsername, clientIp);
+    if (lockCheck.locked) {
+      res.setHeader('Retry-After', String(lockCheck.retryAfterSeconds));
+      res.status(429).json({
+        success: false,
+        locked: true,
+        retryAfterSeconds: lockCheck.retryAfterSeconds,
+        lockedUntil: lockCheck.lockedUntil,
+        message: lockCheck.message,
       });
       return;
     }
@@ -2049,6 +2682,18 @@ app.post('/api/auth/link-google-account', async (req: Request, res: Response) =>
 
     const resolved = await resolveSystemAccount(rawUsername);
     if (!resolved) {
+      const failInfo = recordFailedLoginAttempt(rawUsername, clientIp, 'Liên kết Google: tài khoản không tồn tại');
+      if (failInfo.newlyLocked) {
+        res.setHeader('Retry-After', String(failInfo.retryAfterSeconds));
+        res.status(429).json({
+          success: false,
+          locked: true,
+          retryAfterSeconds: failInfo.retryAfterSeconds,
+          lockedUntil: failInfo.lockedUntil,
+          message: `Tài khoản tạm thời bị khóa ${formatLockDurationVi(failInfo.retryAfterSeconds)} do nhập sai quá nhiều lần.`,
+        });
+        return;
+      }
       res.status(404).json({
         success: false,
         message: 'Tài khoản hệ thống được chọn không tồn tại.',
@@ -2062,12 +2707,29 @@ app.post('/api/auth/link-google-account', async (req: Request, res: Response) =>
       rawPassword
     );
     if (!passwordValid) {
+      const failInfo = recordFailedLoginAttempt(resolved.username, clientIp, 'Liên kết Google: sai mật khẩu');
+      if (failInfo.newlyLocked) {
+        res.setHeader('Retry-After', String(failInfo.retryAfterSeconds));
+        res.status(429).json({
+          success: false,
+          locked: true,
+          retryAfterSeconds: failInfo.retryAfterSeconds,
+          lockedUntil: failInfo.lockedUntil,
+          message: `Tài khoản @${resolved.username} tạm thời bị khóa ${formatLockDurationVi(failInfo.retryAfterSeconds)} do nhập sai mật khẩu quá ${ACCOUNT_LOCK_THRESHOLD} lần.`,
+        });
+        return;
+      }
       res.status(401).json({
         success: false,
-        message: 'Mật khẩu của tài khoản hệ thống không chính xác.',
+        message:
+          failInfo.remainingAttempts <= 2
+            ? `Mật khẩu của tài khoản hệ thống không chính xác (còn ${failInfo.remainingAttempts} lần thử trước khi tạm khóa).`
+            : 'Mật khẩu của tài khoản hệ thống không chính xác.',
       });
       return;
     }
+
+    resetLoginLockout(resolved.username, clientIp);
 
     const canonicalUsername = String(resolved.accountData.username || resolved.username);
     const canonicalRole = String(resolved.accountData.role || 'phhs');
@@ -2136,6 +2798,18 @@ app.post('/api/auth/link-google-account', async (req: Request, res: Response) =>
     };
 
     const token = signServerToken(userPayload);
+    void appendServerAuditLog({
+      actorUsername: canonicalUsername,
+      actorDisplayName: canonicalDisplayName,
+      actorRole: canonicalRole,
+      category: 'auth',
+      severity: 'info',
+      action: 'google_account_linked',
+      summary: `Liên kết Gmail ${verified.email} vào tài khoản @${canonicalUsername}`,
+      target: canonicalUsername,
+      classId: userPayload.classId,
+      ipMasked: maskIpAddress(clientIp),
+    });
     res.json({
       success: true,
       token,
@@ -2156,8 +2830,9 @@ app.post('/api/auth/link-google-account', async (req: Request, res: Response) =>
   }
 });
 
-app.post('/api/auth/login', async (req: Request, res: Response) => {
+app.post('/api/auth/login', authLoginLimiter, async (req: Request, res: Response) => {
   try {
+    const clientIp = getClientIp(req);
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
     const rawUsername = typeof body.username === 'string' ? body.username.trim() : '';
     const rawPassword = typeof body.password === 'string' ? body.password.trim() : '';
@@ -2167,9 +2842,34 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       return;
     }
 
+    const lockCheck = checkLoginLockout(rawUsername, clientIp);
+    if (lockCheck.locked) {
+      res.setHeader('Retry-After', String(lockCheck.retryAfterSeconds));
+      res.status(429).json({
+        success: false,
+        locked: true,
+        retryAfterSeconds: lockCheck.retryAfterSeconds,
+        lockedUntil: lockCheck.lockedUntil,
+        message: lockCheck.message,
+      });
+      return;
+    }
+
     // Verify PBKDF2 hash from Firestore on server uniformly for all system accounts
     const resolved = await resolveSystemAccount(rawUsername);
     if (!resolved) {
+      const failInfo = recordFailedLoginAttempt(rawUsername, clientIp, 'Tài khoản không tồn tại');
+      if (failInfo.newlyLocked) {
+        res.setHeader('Retry-After', String(failInfo.retryAfterSeconds));
+        res.status(429).json({
+          success: false,
+          locked: true,
+          retryAfterSeconds: failInfo.retryAfterSeconds,
+          lockedUntil: failInfo.lockedUntil,
+          message: `Tài khoản tạm thời bị khóa ${formatLockDurationVi(failInfo.retryAfterSeconds)} do nhập sai quá nhiều lần.`,
+        });
+        return;
+      }
       res.status(404).json({ success: false, message: 'Tài khoản không tồn tại trên hệ thống.' });
       return;
     }
@@ -2182,9 +2882,29 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       rawPassword
     );
     if (!validPassword) {
-      res.status(401).json({ success: false, message: 'Mật khẩu không chính xác.' });
+      const failInfo = recordFailedLoginAttempt(resolvedUsername, clientIp, 'Sai mật khẩu');
+      if (failInfo.newlyLocked) {
+        res.setHeader('Retry-After', String(failInfo.retryAfterSeconds));
+        res.status(429).json({
+          success: false,
+          locked: true,
+          retryAfterSeconds: failInfo.retryAfterSeconds,
+          lockedUntil: failInfo.lockedUntil,
+          message: `Tài khoản @${resolvedUsername} tạm thời bị khóa ${formatLockDurationVi(failInfo.retryAfterSeconds)} do nhập sai mật khẩu quá ${ACCOUNT_LOCK_THRESHOLD} lần.`,
+        });
+        return;
+      }
+      res.status(401).json({
+        success: false,
+        message:
+          failInfo.remainingAttempts <= 2
+            ? `Mật khẩu không chính xác (còn ${failInfo.remainingAttempts} lần thử trước khi tạm khóa).`
+            : 'Mật khẩu không chính xác.',
+      });
       return;
     }
+
+    resetLoginLockout(resolvedUsername, clientIp);
 
     const canonicalUsername = String(resolvedAccountData.username || resolvedUsername);
     const canonicalDisplayName = String(resolvedAccountData.displayName || resolvedUsername);
@@ -2211,6 +2931,20 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       mustChangePassword,
     };
     const token = signServerToken(userPayload);
+    void appendServerAuditLog({
+      actorUsername: canonicalUsername,
+      actorDisplayName: canonicalDisplayName,
+      actorRole: userPayload.role,
+      category: 'auth',
+      severity: mustChangePassword ? 'warning' : 'info',
+      action: 'login_success',
+      summary: mustChangePassword
+        ? `Đăng nhập @${canonicalUsername} (phát hiện mật khẩu yếu, yêu cầu đổi bắt buộc)`
+        : `Đăng nhập thành công vào @${canonicalUsername}`,
+      target: canonicalUsername,
+      classId: userPayload.classId,
+      ipMasked: maskIpAddress(clientIp),
+    });
     res.json({
       success: true,
       token,
@@ -2224,7 +2958,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/auth/change-password', async (req: Request, res: Response) => {
+app.post('/api/auth/change-password', authGeneralLimiter, async (req: Request, res: Response) => {
   try {
     const bearerToken = extractBearerToken(req);
     const verifiedSession = verifyServerToken(bearerToken);
@@ -2372,6 +3106,18 @@ app.post('/api/auth/change-password', async (req: Request, res: Response) => {
     };
 
     const freshToken = signServerToken(refreshedUserPayload);
+    void appendServerAuditLog({
+      actorUsername: canonicalUsername,
+      actorDisplayName: canonicalDisplayName,
+      actorRole: refreshedUserPayload.role,
+      category: 'password',
+      severity: 'info',
+      action: 'password_changed',
+      summary: `Đổi mật khẩu an toàn thành công cho tài khoản @${canonicalUsername}`,
+      target: canonicalUsername,
+      classId: refreshedUserPayload.classId,
+      ipMasked: maskIpAddress(getClientIp(req)),
+    });
     res.json({
       success: true,
       token: freshToken,
@@ -2403,7 +3149,7 @@ app.post('/api/auth/verify-session', (req: Request, res: Response) => {
 });
 
 // AI Document & Handwriting OCR endpoint using Tesseract.js + Gemma 4 with Multi-Key Failover
-app.post('/api/ocr-document', async (req: Request, res: Response) => {
+app.post('/api/ocr-document', aiOcrLimiter, async (req: Request, res: Response) => {
   const startedAt = Date.now();
   activeOcrRequests += 1;
   recordClientPresence(req, { aiActive: true });
@@ -2838,7 +3584,7 @@ async function runGeminiDecisionEvaluation(params: {
   throw lastError || new Error('Không thể kết nối tới Gemini Decision 1.');
 }
 
-app.post('/api/moderation/confession', async (req: Request, res: Response) => {
+app.post('/api/moderation/confession', publicModerationLimiter, async (req: Request, res: Response) => {
   try {
     const {
       title,
@@ -2976,7 +3722,7 @@ app.post('/api/moderation/confession', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/moderation/parent-submission', async (req: Request, res: Response) => {
+app.post('/api/moderation/parent-submission', publicModerationLimiter, async (req: Request, res: Response) => {
   try {
     const {
       classId,
@@ -3603,7 +4349,7 @@ function isServerOffTopicQuery(message: string): boolean {
 }
 
 // AI Assistant endpoint registered at module level so Vercel serverless function can access it
-app.post('/api/ai-assistant', async (req: Request, res: Response) => {
+app.post('/api/ai-assistant', aiChatLimiter, async (req: Request, res: Response) => {
   const startedAt = Date.now();
   activeChatRequests += 1;
 
@@ -4279,7 +5025,7 @@ app.get('/api/fcm/status', (_req: Request, res: Response) => {
   });
 });
 
-app.post('/api/fcm/register', async (req: Request, res: Response) => {
+app.post('/api/fcm/register', fcmLimiter, async (req: Request, res: Response) => {
   try {
     const { token, tokenHash, classId, role, username, assignedGroup } = req.body || {};
     if (
@@ -4332,7 +5078,7 @@ app.post('/api/fcm/register', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/fcm/unregister', async (req: Request, res: Response) => {
+app.post('/api/fcm/unregister', fcmLimiter, async (req: Request, res: Response) => {
   try {
     const { token, tokenHash } = req.body || {};
     let existingToken = typeof token === 'string' ? token : '';
@@ -4369,7 +5115,7 @@ app.post('/api/fcm/unregister', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/fcm/send', async (req: Request, res: Response) => {
+app.post('/api/fcm/send', fcmLimiter, async (req: Request, res: Response) => {
   try {
     const bearerToken = extractBearerToken(req);
     const verifiedSession = verifyServerToken(bearerToken);
@@ -4480,6 +5226,254 @@ app.post('/api/fcm/send', async (req: Request, res: Response) => {
     res.status(500).json({
       error: err?.message || 'Lỗi khi gửi thông báo đẩy FCM.',
     });
+  }
+});
+
+// ============================================================================
+// SECURITY CENTER & AUDIT LOG ENDPOINTS
+// ============================================================================
+
+async function resolveSecurityCaller(req: Request): Promise<{
+  username: string;
+  displayName: string;
+  role: string;
+  classId?: string;
+  mustChangePassword?: boolean;
+} | null> {
+  const bearerToken = extractBearerToken(req);
+  if (!bearerToken) return null;
+
+  const verifiedSession = verifyServerToken(bearerToken);
+  if (verifiedSession) {
+    return {
+      username: verifiedSession.username,
+      displayName: verifiedSession.displayName || verifiedSession.username,
+      role: verifiedSession.role,
+      classId: verifiedSession.classId,
+      mustChangePassword: Boolean(verifiedSession.mustChangePassword),
+    };
+  }
+
+  const fbAdmin = await verifyFirebaseAdminIdToken(bearerToken);
+  if (fbAdmin) {
+    return {
+      username: 'admin',
+      displayName: 'Quản trị viên (Admin)',
+      role: 'admin',
+    };
+  }
+  return null;
+}
+
+app.post('/api/security/audit-log', auditIngestLimiter, async (req: Request, res: Response) => {
+  try {
+    const caller = await resolveSecurityCaller(req);
+    if (!caller) {
+      res.status(401).json({ success: false, message: 'Chưa xác thực phiên người dùng.' });
+      return;
+    }
+    if (caller.mustChangePassword) {
+      res.status(403).json({
+        success: false,
+        message: 'Vui lòng đổi mật khẩu mạnh trước khi tiếp tục.',
+      });
+      return;
+    }
+
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+    const category = VALID_AUDIT_CATEGORIES.has(body.category)
+      ? (body.category as ServerAuditCategory)
+      : 'system';
+    const severity = VALID_AUDIT_SEVERITIES.has(body.severity)
+      ? (body.severity as ServerAuditSeverity)
+      : 'info';
+    const action = typeof body.action === 'string' && body.action.trim() ? body.action.trim() : '';
+    const summary = typeof body.summary === 'string' && body.summary.trim() ? body.summary.trim() : '';
+
+    if (!action || !summary) {
+      res.status(400).json({ success: false, message: 'Thiếu thông tin action hoặc summary.' });
+      return;
+    }
+
+    let safeMetadata: Record<string, string | number | boolean> | undefined;
+    if (body.metadata && typeof body.metadata === 'object' && !Array.isArray(body.metadata)) {
+      safeMetadata = {};
+      for (const [k, v] of Object.entries(body.metadata as Record<string, unknown>).slice(0, 10)) {
+        if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+          safeMetadata[String(k).slice(0, 40)] = typeof v === 'string' ? v.slice(0, 120) : v;
+        }
+      }
+    }
+
+    const result = await appendServerAuditLog({
+      actorUsername: caller.username,
+      actorDisplayName: caller.displayName,
+      actorRole: caller.role,
+      category,
+      severity,
+      action,
+      summary,
+      target: typeof body.target === 'string' ? body.target.trim().slice(0, 200) : undefined,
+      classId:
+        typeof body.classId === 'string' && body.classId.trim()
+          ? body.classId.trim().slice(0, 30)
+          : caller.classId,
+      ipMasked: maskIpAddress(getClientIp(req)),
+      metadata: safeMetadata,
+    });
+
+    res.json({
+      success: true,
+      entry: result.entry,
+      mirroredToFirestore: result.mirroredToFirestore,
+    });
+  } catch (err) {
+    console.error('Error in POST /api/security/audit-log:', err);
+    res.status(500).json({ success: false, message: 'Không thể ghi nhật ký kiểm toán.' });
+  }
+});
+
+app.get('/api/security/overview', async (req: Request, res: Response) => {
+  try {
+    const caller = await resolveSecurityCaller(req);
+    if (!caller) {
+      res.status(401).json({ success: false, message: 'Vui lòng đăng nhập để xem Trung tâm Bảo mật.' });
+      return;
+    }
+    if (caller.mustChangePassword) {
+      res.status(403).json({
+        success: false,
+        message: 'Vui lòng đổi mật khẩu mạnh trước khi truy cập Trung tâm Bảo mật.',
+      });
+      return;
+    }
+    if (caller.role !== 'admin' && caller.role !== 'gvcn') {
+      res.status(403).json({
+        success: false,
+        message: 'Chỉ Admin và Giáo viên chủ nhiệm (GVCN) mới được phép xem Nhật ký kiểm toán.',
+      });
+      return;
+    }
+
+    ensureServerAuditLogsLoaded();
+
+    const categoryFilter = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+    const severityFilter = typeof req.query.severity === 'string' ? req.query.severity.trim() : '';
+    const limitRaw = typeof req.query.limit === 'string' ? parseInt(req.query.limit, 10) : 200;
+    const limit = Number.isFinite(limitRaw) ? Math.min(300, Math.max(10, limitRaw)) : 200;
+
+    let filteredLogs = [...serverAuditLogs];
+
+    if (caller.role === 'gvcn') {
+      const callerClass = (caller.classId || '8A1').trim().toUpperCase();
+      filteredLogs = filteredLogs.filter((entry) => {
+        if (!entry.classId) return true;
+        return entry.classId.trim().toUpperCase() === callerClass;
+      });
+    }
+
+    if (categoryFilter && categoryFilter !== 'all') {
+      filteredLogs = filteredLogs.filter((entry) => entry.category === categoryFilter);
+    }
+    if (severityFilter && severityFilter !== 'all') {
+      filteredLogs = filteredLogs.filter((entry) => entry.severity === severityFilter);
+    }
+
+    const now = Date.now();
+    const last24hCount = rateLimitTriggeredTimestamps.filter(
+      (ts) => now - ts <= 24 * 60 * 60 * 1000
+    ).length;
+
+    const activeLockouts =
+      caller.role === 'admin' ? getActiveLockoutEntries() : [];
+
+    res.json({
+      success: true,
+      logs: filteredLogs.slice(0, limit),
+      lockouts: activeLockouts,
+      rateLimitStats: {
+        last24hCount,
+        activeBuckets: rateLimitBuckets.size,
+      },
+      retentionMaxEntries: MAX_AUDIT_ENTRIES,
+    });
+  } catch (err) {
+    console.error('Error in GET /api/security/overview:', err);
+    res.status(500).json({ success: false, message: 'Không thể tải dữ liệu bảo mật.' });
+  }
+});
+
+app.post('/api/security/unlock-target', async (req: Request, res: Response) => {
+  try {
+    const caller = await resolveSecurityCaller(req);
+    if (!caller) {
+      res.status(401).json({ success: false, message: 'Vui lòng đăng nhập.' });
+      return;
+    }
+    if (caller.mustChangePassword) {
+      res.status(403).json({
+        success: false,
+        message: 'Vui lòng đổi mật khẩu mạnh trước khi thực hiện thao tác quản trị.',
+      });
+      return;
+    }
+    if (caller.role !== 'admin') {
+      res.status(403).json({
+        success: false,
+        message: 'Chỉ Quản trị viên (Admin) mới có quyền mở khóa đăng nhập thủ công.',
+      });
+      return;
+    }
+
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+    const key = typeof body.key === 'string' ? body.key.trim() : '';
+    if (!key) {
+      res.status(400).json({ success: false, message: 'Thiếu mã mục tiêu cần mở khóa.' });
+      return;
+    }
+
+    let unlockedCount = 0;
+    let targetLabel = key;
+    if (key === 'ALL') {
+      unlockedCount = getActiveLockoutEntries().length;
+      lockoutBuckets.clear();
+      targetLabel = 'Tất cả mục tiêu đang bị khóa';
+    } else if (lockoutBuckets.has(key)) {
+      const existing = lockoutBuckets.get(key)!;
+      targetLabel = existing.username ? `@${existing.username} (${existing.ipMasked})` : existing.ipMasked;
+      lockoutBuckets.delete(key);
+      unlockedCount = 1;
+    }
+
+    if (unlockedCount === 0) {
+      res.status(404).json({
+        success: false,
+        message: 'Mục tiêu này hiện không còn trong trạng thái khóa.',
+      });
+      return;
+    }
+
+    await appendServerAuditLog({
+      actorUsername: caller.username,
+      actorDisplayName: caller.displayName,
+      actorRole: caller.role,
+      category: 'lockout',
+      severity: 'warning',
+      action: 'admin_manual_unlock',
+      summary: `Admin mở khóa thủ công cho ${targetLabel}`,
+      target: targetLabel,
+      ipMasked: maskIpAddress(getClientIp(req)),
+    });
+
+    res.json({
+      success: true,
+      unlockedCount,
+      lockouts: getActiveLockoutEntries(),
+      message: `Đã mở khóa thành công cho ${targetLabel}.`,
+    });
+  } catch (err) {
+    console.error('Error in POST /api/security/unlock-target:', err);
+    res.status(500).json({ success: false, message: 'Không thể mở khóa mục tiêu.' });
   }
 });
 

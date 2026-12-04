@@ -170,6 +170,7 @@ interface MobileScoreViewProps {
   onOpenWeekLockModal: () => void;
   onOpenCityContest: () => void;
   onOpenSystemSettings: () => void;
+  onOpenSecurityCenter?: () => void;
   onOpenAiAssistant: () => void;
 }
 
@@ -212,6 +213,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
   onOpenWeekLockModal,
   onOpenCityContest,
   onOpenSystemSettings,
+  onOpenSecurityCenter,
   onOpenAiAssistant,
 }) => {
   const {
@@ -1169,6 +1171,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                   onViewStudentProgress={(stu) => openStudentInPersonalTab(stu)}
                   systemConfig={systemConfig}
                   onOpenSystemSettings={onOpenSystemSettings}
+                  onOpenSecurityCenter={onOpenSecurityCenter}
                   selectedClassId={selectedClassId}
                   selectedClass={selectedClass}
                 />
@@ -3733,6 +3736,23 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                     <span className="flex items-center gap-2.5">
                       <Settings className="w-4 h-4 text-purple-600" />
                       <span>Tùy biến Trường, Lớp &amp; Môn học</span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </button>
+                )}
+
+                {isTeacherOrAdmin && onOpenSecurityCenter && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAccountSheetOpen(false);
+                      onOpenSecurityCenter();
+                    }}
+                    className="w-full min-h-[48px] px-4 flex items-center justify-between text-sm font-semibold text-emerald-700 dark:text-emerald-300 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <ShieldAlert className="w-4 h-4 text-emerald-600" />
+                      <span>Bảo mật &amp; Nhật ký Audit</span>
                     </span>
                     <ChevronRight className="w-4 h-4 text-slate-400" />
                   </button>

@@ -375,8 +375,49 @@ export interface SchoolSystemConfig {
   showContestBadge: boolean; // Bật / Tắt hiển thị huy hiệu cuộc thi trên Navbar
   teacherDefaultNote: string; // Lời phê / nhận xét mặc định của GVCN trên mẫu in A4
   hideRankingScores: boolean; // Bật / Tắt hiển thị điểm xếp hạng (Mục 2.1, 2.2, 2.3.2) đối với học sinh/PHHS
+  idleTimeoutMinutes?: number; // Thời gian tự động đăng xuất khi không thao tác (phút, mặc định 20; 0 = tắt)
   updatedAt?: string;
   updatedBy?: string;
 }
 
+// ==========================================
+// MỤC 9: BẢO MẬT & NHẬT KÝ KIỂM TOÁN (AUDIT LOG)
+// ==========================================
 
+export type AuditCategory =
+  | 'auth'
+  | 'lockout'
+  | 'rate_limit'
+  | 'password'
+  | 'score'
+  | 'governance'
+  | 'system';
+
+export type AuditSeverity = 'info' | 'warning' | 'critical';
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  actorUsername: string;
+  actorDisplayName?: string;
+  actorRole: string;
+  category: AuditCategory;
+  severity: AuditSeverity;
+  action: string;
+  summary: string;
+  target?: string;
+  classId?: string;
+  ipMasked?: string;
+  metadata?: Record<string, string | number | boolean>;
+}
+
+export interface SecurityLockoutEntry {
+  key: string;
+  type: 'account_ip' | 'ip';
+  username?: string;
+  ipMasked: string;
+  failedCount: number;
+  lockedUntil: string;
+  remainingSeconds: number;
+  lastAttemptAt: string;
+}

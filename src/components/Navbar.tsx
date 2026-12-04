@@ -42,6 +42,7 @@ import {
   MessageSquareHeart,
   Terminal,
   Unlink,
+  ShieldAlert,
 } from 'lucide-react';
 
 import { Student, SchoolClass, SchoolSystemConfig } from '../types.ts';
@@ -66,6 +67,7 @@ interface NavbarProps {
   onOpenCityContest?: () => void;
   systemConfig?: SchoolSystemConfig;
   onOpenSystemSettings?: () => void;
+  onOpenSecurityCenter?: () => void;
   students?: Student[];
   onOpenAiAssistant?: () => void;
   onOpenPromptLog?: () => void;
@@ -94,6 +96,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenCityContest,
   systemConfig,
   onOpenSystemSettings,
+  onOpenSecurityCenter,
   students = [],
   onOpenAiAssistant,
   onOpenPromptLog,
@@ -629,6 +632,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                     >
                       <Settings className="w-4 h-4 text-purple-600" />
                       Tùy biến Trường &amp; Lớp
+                    </button>
+                  )}
+
+                  {onOpenSecurityCenter && isTeacherOrAdmin && (
+                    <button
+                      onClick={() => {
+                        setUserDropdownOpen(false);
+                        onOpenSecurityCenter();
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition text-left cursor-pointer font-bold"
+                    >
+                      <ShieldAlert className="w-4 h-4 text-emerald-600" />
+                      Bảo mật &amp; Audit Log
                     </button>
                   )}
 

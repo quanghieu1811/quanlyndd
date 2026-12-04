@@ -19,6 +19,7 @@ import {
   Check,
   ExternalLink,
   Globe,
+  Clock,
 } from 'lucide-react';
 
 interface LoginModalProps {
@@ -49,6 +50,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const {
     accounts,
     pendingGoogleUser,
+    idleLogoutNotice,
+    clearIdleLogoutNotice,
     login,
     loginWithGoogle,
     linkGoogleToAccount,
@@ -62,6 +65,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [googleLoading, setGoogleLoading] = useState(false);
   const [unauthorizedDomain, setUnauthorizedDomain] = useState<string | null>(null);
   const [copiedDomain, setCopiedDomain] = useState(false);
+  const [lockoutSeconds, setLockoutSeconds] = useState(0);
 
   const firebaseProjectId = firebaseConfigData.projectId || 'sharp-xenops-k8chg';
 
@@ -70,6 +74,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [accountSearch, setAccountSearch] = useState('');
   const [selectedLinkUsername, setSelectedLinkUsername] = useState('');
   const [linkPassword, setLinkPassword] = useState('');
+
+  useEffect(() => {
+    if (lockoutSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setLockoutSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [lockoutSeconds > 0]);
 
   useEffect(() => {
     if (isOpen) {
@@ -165,19 +177,31 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     if (pendingGoogleUser) {
       await cancelGoogleLinking();
     }
+    clearIdleLogoutNotice();
     if (onClose) onClose();
+  };
+
+  const formatCountdownMMSS = (totalSec: number): string => {
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (lockoutSeconds > 0) return;
     setError(null);
 
     setLoading(true);
     try {
       const res = await login(username.trim(), password);
       if (!res.success) {
+        if (res.locked && typeof res.retryAfterSeconds === 'number' && res.retryAfterSeconds > 0) {
+          setLockoutSeconds(res.retryAfterSeconds);
+        }
         setError(res.message || 'Đăng nhập thất bại.');
       } else {
+        setLockoutSeconds(0);
         if (onClose) onClose();
       }
     } catch (err: any) {
@@ -221,6 +245,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
   const handleConfirmLinkGoogle = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (lockoutSeconds > 0) return;
     setError(null);
 
     if (!selectedLinkUsername) {
@@ -236,9 +261,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     try {
       const res = await linkGoogleToAccount(selectedLinkUsername, linkPassword);
       if (!res.success) {
+        if (res.locked && typeof res.retryAfterSeconds === 'number' && res.retryAfterSeconds > 0) {
+          setLockoutSeconds(res.retryAfterSeconds);
+        }
         setError(res.message || 'Không thể liên kết tài khoản Google.');
-      } else if (onClose) {
-        onClose();
+      } else {
+        setLockoutSeconds(0);
+        if (onClose) onClose();
       }
     } catch (err: any) {
       setError(err.message || 'Đã có lỗi xảy ra khi liên kết.');
@@ -272,6 +301,16 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             Trường THCS Nguyễn Đăng Đạo
           </p>
         </div>
+
+        {idleLogoutNotice && !pendingGoogleUser && (
+          <div className="mb-4 flex items-start gap-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 p-3 text-xs text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800">
+            <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold block">Phiên đã tự động đăng xuất</span>
+              <p className="text-amber-800 dark:text-amber-300 text-[11px] mt-0.5">{idleLogoutNotice}</p>
+            </div>
+          </div>
+        )}
 
         {promptMessage && !pendingGoogleUser && (
           <div className="mb-4 flex items-start gap-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 p-3 text-xs text-blue-900 dark:text-blue-200 border border-blue-200 dark:border-blue-800">
@@ -352,6 +391,21 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 </li>
               </ol>
             </div>
+          </div>
+        ) : lockoutSeconds > 0 ? (
+          <div className="mb-4 flex items-start justify-between gap-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-800 dark:text-rose-200 border border-rose-200 dark:border-rose-800">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+              <div>
+                <span className="font-bold block">Tạm khóa đăng nhập để bảo vệ tài khoản</span>
+                <span className="text-[11px] opacity-90 block mt-0.5">
+                  {error || 'Bạn đã nhập sai mật khẩu quá số lần cho phép.'}
+                </span>
+              </div>
+            </div>
+            <span className="font-mono tabular-nums font-bold text-sm px-2 py-1 rounded-lg bg-rose-100 dark:bg-rose-900/60 text-rose-900 dark:text-rose-100 shrink-0">
+              {formatCountdownMMSS(lockoutSeconds)}
+            </span>
           </div>
         ) : error ? (
           <div className="mb-4 flex items-center gap-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
@@ -478,10 +532,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               <button
                 id="btn-confirm-link-google"
                 type="submit"
-                disabled={loading || !selectedLinkUsername}
+                disabled={loading || !selectedLinkUsername || lockoutSeconds > 0}
                 className="w-full rounded-xl py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-600/20 transition disabled:opacity-50 cursor-pointer active:scale-95"
               >
-                {loading ? 'Đang xác nhận liên kết...' : 'Xác nhận liên kết & Đăng nhập'}
+                {lockoutSeconds > 0
+                  ? `Tạm khóa (${formatCountdownMMSS(lockoutSeconds)})`
+                  : loading
+                  ? 'Đang xác nhận liên kết...'
+                  : 'Xác nhận liên kết & Đăng nhập'}
               </button>
 
               <button
@@ -543,10 +601,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               <button
                 id="btn-submit-login"
                 type="submit"
-                disabled={loading || googleLoading}
+                disabled={loading || googleLoading || lockoutSeconds > 0}
                 className="w-full rounded-xl py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-600/20 transition disabled:opacity-50 cursor-pointer active:scale-95"
               >
-                {loading ? 'Đang xác thực...' : 'Đăng nhập'}
+                {lockoutSeconds > 0
+                  ? `Tạm khóa (${formatCountdownMMSS(lockoutSeconds)})`
+                  : loading
+                  ? 'Đang xác thực...'
+                  : 'Đăng nhập'}
               </button>
             </form>
 

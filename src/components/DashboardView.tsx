@@ -56,6 +56,7 @@ import {
   BookOpen,
   Pencil,
   MonitorPlay,
+  ShieldAlert,
 } from 'lucide-react';
 
 
@@ -76,6 +77,7 @@ interface DashboardViewProps {
   onViewStudentProgress?: (student: Student) => void;
   systemConfig?: SchoolSystemConfig;
   onOpenSystemSettings?: () => void;
+  onOpenSecurityCenter?: () => void;
   onOpenPresentation?: () => void;
   selectedClassId?: string;
   selectedClass?: SchoolClass;
@@ -98,6 +100,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onViewStudentProgress,
   systemConfig,
   onOpenSystemSettings,
+  onOpenSecurityCenter,
   onOpenPresentation,
   selectedClassId = '8A1',
   selectedClass,
@@ -614,6 +617,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               >
                 <Settings className="w-3.5 h-3.5 text-purple-600" />
                 <span>Tùy biến</span>
+              </button>
+            )}
+
+            {/* Security & Audit Log Console Button (Admin & GVCN) */}
+            {onOpenSecurityCenter && isTeacherOrAdmin && (
+              <button
+                onClick={onOpenSecurityCenter}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold transition cursor-pointer"
+                title="Trung tâm Bảo mật, Nhật ký kiểm toán (Audit Log) & Mở khóa Brute-Force"
+              >
+                <ShieldAlert className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Bảo mật &amp; Audit</span>
               </button>
             )}
 

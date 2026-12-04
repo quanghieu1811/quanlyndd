@@ -60,8 +60,10 @@ import {
 } from '../data/schoolClasses.ts';
 import { COMMON_SUBJECTS, DEFAULT_SUBJECT } from '../data/subjects.ts';
 import { hashPassword, generateSalt, verifyPassword } from '../utils/security.ts';
+import { recordAuditEvent } from './audit.ts';
 
 export const ACCOUNT_CREDENTIALS_COLL = 'account_credentials';
+export const AUDIT_LOGS_COLL = 'audit_logs';
 
 export enum OperationType {
   CREATE = 'create',
@@ -206,6 +208,7 @@ export const DEFAULT_SYSTEM_CONFIG: SchoolSystemConfig = {
   showContestBadge: true,
   teacherDefaultNote: 'Đa số các em thực hiện tốt nội quy, tích cực xây dựng bài. Đề nghị các em bị trừ điểm nghiêm túc khắc phục khuyết điểm trong tuần tới!',
   hideRankingScores: false,
+  idleTimeoutMinutes: 20,
   updatedAt: new Date().toISOString(),
 };
 
@@ -613,6 +616,14 @@ export async function updateAccountPassword(username: string, newPassword: strin
         });
       }
     } catch (_) {}
+
+    void recordAuditEvent({
+      category: 'password',
+      severity: 'warning',
+      action: 'admin_password_reset',
+      summary: `Admin cập nhật mật khẩu bảo mật cho tài khoản @${cleanUser}`,
+      target: cleanUser,
+    });
 
     return true;
   } catch (error) {
@@ -1028,6 +1039,14 @@ export async function addScoringRule(ruleData: Omit<RuleItem, 'id'>, classId = '
   if (isClass8A1(newRule.classId)) {
     mirrorToLegacy8A1(SCORING_RULES_COLL, ruleId, newRule).catch(() => {});
   }
+  void recordAuditEvent({
+    category: 'system',
+    severity: 'info',
+    action: 'scoring_rule_created',
+    summary: `Thêm quy định mới: "${newRule.title}" (${newRule.type === 'plus' ? '+' : '-'}${newRule.points}đ)`,
+    target: ruleId,
+    classId: newRule.classId,
+  });
   return ruleId;
 }
 
@@ -1035,6 +1054,14 @@ export async function addScoringRule(ruleData: Omit<RuleItem, 'id'>, classId = '
 export async function updateScoringRule(id: string, updates: Partial<RuleItem>): Promise<void> {
   await updateDoc(doc(db, SCORING_RULES_COLL, id), updates);
   mirrorToLegacy8A1(SCORING_RULES_COLL, id, updates).catch(() => {});
+  void recordAuditEvent({
+    category: 'system',
+    severity: 'info',
+    action: 'scoring_rule_updated',
+    summary: `Cập nhật quy định điểm (${updates.title || id})`,
+    target: id,
+    classId: updates.classId,
+  });
 }
 
 // Delete a single scoring rule
@@ -1147,6 +1174,15 @@ export async function batchDeleteScoringRules(ids: string[], classId?: string): 
       const docIdsToDelete = Array.from(toDeleteRefs.keys());
       batchDeleteFromLegacy8A1(SCORING_RULES_COLL, docIdsToDelete).catch(() => {});
     }
+    void recordAuditEvent({
+      category: 'system',
+      severity: 'warning',
+      action: 'scoring_rules_deleted',
+      summary: `Xóa ${ids.length} quy định điểm ở lớp ${targetClassId}`,
+      target: ids.slice(0, 3).join(', '),
+      classId: targetClassId,
+      metadata: { count: ids.length },
+    });
   } catch (err) {
     console.error('Error in batchDeleteScoringRules:', err);
     throw err;
@@ -1303,6 +1339,15 @@ export async function addPointRecord(record: Omit<PointRecord, 'id'>): Promise<s
       mirrorToLegacy8A1(RECORDS_COLL, docRef.id, cleanRecord).catch(() => {});
     }
   }
+  void recordAuditEvent({
+    category: 'score',
+    severity: 'info',
+    action: 'point_record_added',
+    summary: `Nhập ${cleanRecord.type === 'plus' ? '+' : '-'}${cleanRecord.points}đ cho ${cleanRecord.studentName} (Tuần ${cleanRecord.week}) — ${cleanRecord.ruleTitle || cleanRecord.reason}`,
+    target: cleanRecord.studentName,
+    classId: cleanRecord.classId || '8A1',
+    metadata: { week: Number(cleanRecord.week) || 0, points: Number(cleanRecord.points) || 0 },
+  });
   return docRef.id;
 }
 
@@ -1353,6 +1398,15 @@ export async function batchAddPointRecords(records: Omit<PointRecord, 'id'>[]): 
       }
     }
 
+    void recordAuditEvent({
+      category: 'score',
+      severity: 'info',
+      action: 'point_records_batch_added',
+      summary: `Nhập hàng loạt ${records.length} bản ghi điểm tại lớp ${classId} (Tuần ${records[0]?.week ?? '?'})`,
+      classId,
+      metadata: { count: records.length, week: Number(records[0]?.week) || 0 },
+    });
+
     return ids;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, RECORDS_COLL);
@@ -1373,6 +1427,16 @@ export async function deletePointRecord(id: string, recordInfo?: PointRecord): P
         deleteFromLegacy8A1(RECORDS_COLL, id).catch(() => {});
       }
     }
+    void recordAuditEvent({
+      category: 'score',
+      severity: 'warning',
+      action: 'point_record_deleted',
+      summary: recordInfo
+        ? `Xóa bản ghi ${recordInfo.type === 'plus' ? '+' : '-'}${recordInfo.points}đ của ${recordInfo.studentName} (Tuần ${recordInfo.week})`
+        : `Xóa bản ghi điểm ID ${id}`,
+      target: recordInfo?.studentName || id,
+      classId,
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `${RECORDS_COLL}/${id}`);
     throw err;
@@ -1421,6 +1485,14 @@ export async function batchDeletePointRecords(
         }
       }
     }
+    void recordAuditEvent({
+      category: 'score',
+      severity: 'warning',
+      action: 'point_records_batch_deleted',
+      summary: `Xóa hàng loạt ${deletedCount} bản ghi điểm tại lớp ${fallbackClassId}`,
+      classId: fallbackClassId,
+      metadata: { count: deletedCount },
+    });
     return deletedCount;
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, RECORDS_COLL);
@@ -2038,6 +2110,15 @@ export async function toggleWeekLock(
   } catch (e) {
     console.warn('Failed to broadcast lock notification:', e);
   }
+
+  void recordAuditEvent({
+    category: 'governance',
+    severity: shouldLock ? 'info' : 'warning',
+    action: shouldLock ? 'week_locked' : 'week_unlocked',
+    summary: `${shouldLock ? 'Khóa sổ' : 'Mở khóa sổ'} Tuần ${week} lớp ${targetClassId}`,
+    target: `Tuần ${week}`,
+    classId: targetClassId,
+  });
 }
 
 /**
@@ -2098,6 +2179,15 @@ export async function lockAllPastWeeks(
     }
   }
 
+  void recordAuditEvent({
+    category: 'governance',
+    severity: 'warning',
+    action: 'past_weeks_locked',
+    summary: `Khóa chốt các tuần từ 1 đến ${currentWeek - 1} của lớp ${targetClassId}`,
+    classId: targetClassId,
+    metadata: { count },
+  });
+
   return count;
 }
 
@@ -2154,6 +2244,13 @@ export async function lockAllWeeks(
       console.warn('Failed to broadcast lock all weeks notification:', e);
     }
   }
+  void recordAuditEvent({
+    category: 'governance',
+    severity: 'warning',
+    action: 'all_weeks_locked',
+    summary: `Khóa toàn bộ 35 tuần của lớp ${targetClassId}`,
+    classId: targetClassId,
+  });
 }
 
 /**
@@ -2206,6 +2303,14 @@ export async function unlockAllWeeks(
       console.warn('Failed to broadcast unlock all weeks notification:', e);
     }
   }
+
+  void recordAuditEvent({
+    category: 'governance',
+    severity: 'warning',
+    action: 'all_weeks_unlocked',
+    summary: `Mở khóa toàn bộ 35 tuần của lớp ${targetClassId}`,
+    classId: targetClassId,
+  });
 }
 
 /**
@@ -2343,6 +2448,14 @@ export async function updateScoreReportStatus(
   };
 
   await updateDoc(doc(db, SCORE_REPORTS_COLL, reportId), updateData);
+
+  void recordAuditEvent({
+    category: 'governance',
+    severity: 'info',
+    action: 'score_report_reviewed',
+    summary: `Xử lý phản ánh sai điểm (${studentName || reportId}, Tuần ${week || '?'}) -> ${status}`,
+    target: reportId,
+  });
 
   // Tạo thông báo cập nhật kết quả xử lý
   try {
@@ -2688,6 +2801,13 @@ export async function updateParentSubmissionStatus(
     if (reviewerUsername) updateData.reviewedBy = reviewerUsername;
 
     await updateDoc(doc(db, PARENT_SUBMISSIONS_COLL, id), updateData);
+    void recordAuditEvent({
+      category: 'governance',
+      severity: 'info',
+      action: 'parent_submission_reviewed',
+      summary: `Duyệt hồ sơ PHHS (${id}) -> ${status}`,
+      target: id,
+    });
     return true;
   } catch (error) {
     console.error('Error updating parent submission status:', error);
@@ -2945,9 +3065,15 @@ function stripUndefinedDeep<T>(value: T): T {
 
 function normalizeSystemConfig(data?: Partial<SchoolSystemConfig> | null): SchoolSystemConfig {
   if (!data) return DEFAULT_SYSTEM_CONFIG;
+  const rawIdle =
+    typeof data.idleTimeoutMinutes === 'number' && !isNaN(data.idleTimeoutMinutes)
+      ? Math.round(data.idleTimeoutMinutes)
+      : DEFAULT_SYSTEM_CONFIG.idleTimeoutMinutes ?? 20;
+  const clampedIdle = Math.max(0, Math.min(180, rawIdle));
   return {
     ...DEFAULT_SYSTEM_CONFIG,
     ...data,
+    idleTimeoutMinutes: clampedIdle,
     classes:
       Array.isArray(data.classes) && data.classes.length > 0
         ? data.classes
@@ -3194,6 +3320,14 @@ export async function updateSystemConfig(
       await ensureClassCadreAccounts(cls).catch(() => {});
     }
   }
+
+  void recordAuditEvent({
+    category: 'system',
+    severity: 'warning',
+    action: 'system_config_updated',
+    summary: `Cập nhật cấu hình hệ thống (${Object.keys(updates).slice(0, 5).join(', ')})`,
+    target: SYSTEM_CONFIG_DOC_ID,
+  });
 }
 
 /**
@@ -3211,6 +3345,14 @@ export async function resetSystemConfig(): Promise<void> {
   try {
     localStorage.setItem(CACHE_CONFIG_KEY, JSON.stringify(resetConfig));
   } catch {}
+
+  void recordAuditEvent({
+    category: 'system',
+    severity: 'critical',
+    action: 'system_config_reset',
+    summary: 'Khôi phục cấu hình toàn hệ thống về mặc định ban đầu',
+    target: SYSTEM_CONFIG_DOC_ID,
+  });
 }
 
 /**
@@ -3718,6 +3860,15 @@ export async function reviewSupplementalScoreRequest(
   } catch (notifErr) {
     console.warn('Failed to send review result notification:', notifErr);
   }
+
+  void recordAuditEvent({
+    category: 'governance',
+    severity: decision === 'approved' ? 'info' : 'warning',
+    action: `supplemental_request_${decision}`,
+    summary: `${decision === 'approved' ? 'Duyệt' : 'Từ chối'} đơn nhập điểm bổ sung Tổ ${req.group} • Tuần ${req.week} (${req.classId})`,
+    target: req.id,
+    classId: req.classId,
+  });
 }
 
 /**
@@ -3768,6 +3919,15 @@ export async function revokeSupplementalScoreGrant(
   } catch (notifErr) {
     console.warn('Failed to send revoke notification:', notifErr);
   }
+
+  void recordAuditEvent({
+    category: 'governance',
+    severity: 'warning',
+    action: 'supplemental_grant_revoked',
+    summary: `Thu hồi sớm quyền nhập điểm bổ sung Tổ ${req.group} • Tuần ${req.week} (${req.classId})`,
+    target: req.id,
+    classId: req.classId,
+  });
 }
 
 /**
