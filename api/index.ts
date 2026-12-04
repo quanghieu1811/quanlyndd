@@ -6,6 +6,10 @@ import path from 'node:path';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { initializeApp, getApps } from 'firebase/app';
 import { getFirestore, doc, getDoc, collection, getDocs } from 'firebase/firestore';
+import {
+  evaluatePasswordStrength,
+  SYSTEM_LEGACY_DEFAULT_PASSWORDS,
+} from '../src/utils/passwordPolicy.ts';
 
 dotenv.config();
 
@@ -58,9 +62,13 @@ function timingSafeStringEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(hashA, hashB);
 }
 
+function hashPbkdf2Sha256(password: string, salt: string, iterations = 100000): string {
+  return crypto.pbkdf2Sync(password, salt, iterations, 32, 'sha256').toString('hex');
+}
+
 function verifyPbkdf2Sha256(password: string, storedHash: string, salt: string, iterations = 100000): boolean {
   if (!password || !storedHash || !salt) return false;
-  const derived = crypto.pbkdf2Sync(password, salt, iterations, 32, 'sha256').toString('hex');
+  const derived = hashPbkdf2Sha256(password, salt, iterations);
   return timingSafeStringEqual(derived, storedHash);
 }
 
@@ -73,6 +81,7 @@ interface ServerSessionPayload {
   assignedGroup?: number;
   studentId?: string;
   studentName?: string;
+  mustChangePassword?: boolean;
   issuedAt: number;
   expiresAt: number;
 }
@@ -350,29 +359,257 @@ async function resolveSystemAccount(
   return null;
 }
 
+interface StoredCredentialRecord {
+  username: string;
+  hash: string;
+  salt: string;
+  iterations: number;
+  updatedAt: string;
+}
+
+const SERVER_CREDENTIALS_FILE = path.resolve(process.cwd(), '.data', 'account_credentials.json');
+const serverCredentialOverrides = new Map<string, StoredCredentialRecord>();
+let serverCredentialsLoaded = false;
+
+function ensureServerCredentialsLoaded(): void {
+  if (serverCredentialsLoaded) return;
+  serverCredentialsLoaded = true;
+  try {
+    if (fs.existsSync(SERVER_CREDENTIALS_FILE)) {
+      const raw = fs.readFileSync(SERVER_CREDENTIALS_FILE, 'utf-8');
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        for (const [k, v] of Object.entries(parsed)) {
+          const rec = v as Partial<StoredCredentialRecord>;
+          if (rec && typeof rec.hash === 'string' && typeof rec.salt === 'string' && rec.hash && rec.salt) {
+            serverCredentialOverrides.set(k.toLowerCase(), {
+              username: String(rec.username || k),
+              hash: rec.hash,
+              salt: rec.salt,
+              iterations: typeof rec.iterations === 'number' ? rec.iterations : 100000,
+              updatedAt: typeof rec.updatedAt === 'string' ? rec.updatedAt : '',
+            });
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Could not load server credential overrides:', err);
+  }
+}
+
+function persistServerCredentialOverridesToDisk(): void {
+  try {
+    const dir = path.dirname(SERVER_CREDENTIALS_FILE);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    const obj: Record<string, StoredCredentialRecord> = {};
+    for (const [k, v] of serverCredentialOverrides.entries()) {
+      obj[k] = v;
+    }
+    fs.writeFileSync(SERVER_CREDENTIALS_FILE, JSON.stringify(obj, null, 2), {
+      encoding: 'utf-8',
+      mode: 0o600,
+    });
+  } catch (err) {
+    console.warn('Could not persist server credential overrides to disk (serverless/readonly FS?):', err);
+  }
+}
+
+async function getServiceAccountTokenForScope(
+  sa: { client_email: string; private_key: string },
+  scope: string
+): Promise<string> {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const headerB64 = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+  const claimB64 = Buffer.from(
+    JSON.stringify({
+      iss: sa.client_email,
+      scope,
+      aud: 'https://oauth2.googleapis.com/token',
+      iat: nowSec,
+      exp: nowSec + 3600,
+    })
+  ).toString('base64url');
+
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(`${headerB64}.${claimB64}`);
+  signer.end();
+  const signatureB64 = signer.sign(sa.private_key).toString('base64url');
+  const jwtAssertion = `${headerB64}.${claimB64}.${signatureB64}`;
+
+  const tokenResp = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: jwtAssertion,
+    }).toString(),
+  });
+  if (!tokenResp.ok) {
+    const text = await tokenResp.text().catch(() => '');
+    throw new Error(`Service account token exchange failed (${tokenResp.status}): ${text}`);
+  }
+  const tokenData = (await tokenResp.json()) as { access_token: string };
+  return tokenData.access_token;
+}
+
+async function upsertCredentialToFirestoreWithServiceAccount(record: StoredCredentialRecord): Promise<boolean> {
+  const sa = parseFcmServiceAccount();
+  if (!sa) return false;
+  try {
+    const { firebaseConfig, databaseId } = loadFirebaseConfigForServer();
+    const projectId = sa.project_id || firebaseConfig.projectId;
+    if (!projectId) return false;
+    const accessToken = await getServiceAccountTokenForScope(
+      sa,
+      'https://www.googleapis.com/auth/datastore'
+    );
+    const dbSegment = databaseId ? encodeURIComponent(databaseId) : '(default)';
+    const writeOne = async (docId: string) => {
+      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${dbSegment}/documents/account_credentials/${encodeURIComponent(docId)}`;
+      const resp = await fetch(url, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          fields: {
+            username: { stringValue: docId },
+            hash: { stringValue: record.hash },
+            salt: { stringValue: record.salt },
+            iterations: { integerValue: String(record.iterations) },
+            updatedAt: { stringValue: record.updatedAt },
+          },
+        }),
+      });
+      return resp.ok;
+    };
+
+    const okCanonical = await writeOne(record.username);
+    if (record.username.toLowerCase() !== record.username) {
+      await writeOne(record.username.toLowerCase());
+    }
+    return okCanonical;
+  } catch (err) {
+    console.warn('Firestore REST credential sync warning:', err);
+    return false;
+  }
+}
+
+async function saveServerCredentialRecord(record: StoredCredentialRecord): Promise<boolean> {
+  ensureServerCredentialsLoaded();
+  serverCredentialOverrides.set(record.username.toLowerCase(), record);
+  persistServerCredentialOverridesToDisk();
+  await upsertCredentialToFirestoreWithServiceAccount(record);
+  return true;
+}
+
+async function getActiveCredentialRecord(
+  resolvedUsername: string
+): Promise<StoredCredentialRecord | null> {
+  ensureServerCredentialsLoaded();
+  const localRec = serverCredentialOverrides.get(resolvedUsername.toLowerCase()) || null;
+
+  let firestoreRec: StoredCredentialRecord | null = null;
+  try {
+    const serverDb = getServerFirestoreDb();
+    let credSnap = await getDoc(doc(serverDb, 'account_credentials', resolvedUsername));
+    if (!credSnap.exists()) {
+      credSnap = await getDoc(doc(serverDb, 'account_credentials', resolvedUsername.toLowerCase()));
+    }
+    if (credSnap.exists()) {
+      const cred = credSnap.data();
+      if (cred?.hash && cred?.salt) {
+        firestoreRec = {
+          username: String(cred.username || resolvedUsername),
+          hash: String(cred.hash),
+          salt: String(cred.salt),
+          iterations: typeof cred.iterations === 'number' ? cred.iterations : 100000,
+          updatedAt: typeof cred.updatedAt === 'string' ? cred.updatedAt : '',
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('Error reading Firestore account_credentials:', err);
+  }
+
+  if (localRec && firestoreRec) {
+    const localMs = Date.parse(localRec.updatedAt) || 0;
+    const fsMs = Date.parse(firestoreRec.updatedAt) || 0;
+    return localMs >= fsMs ? localRec : firestoreRec;
+  }
+  return localRec || firestoreRec;
+}
+
 async function verifySystemPassword(
   resolvedUsername: string,
   accountData: Record<string, any>,
   rawPassword: string
 ): Promise<boolean> {
-  const serverDb = getServerFirestoreDb();
-  let credSnap = await getDoc(doc(serverDb, 'account_credentials', resolvedUsername));
-  if (!credSnap.exists()) {
-    credSnap = await getDoc(doc(serverDb, 'account_credentials', resolvedUsername.toLowerCase()));
-  }
-
-  if (credSnap.exists()) {
-    const cred = credSnap.data();
+  const activeCred = await getActiveCredentialRecord(resolvedUsername);
+  if (activeCred) {
     return verifyPbkdf2Sha256(
       rawPassword,
-      String(cred.hash || ''),
-      String(cred.salt || ''),
-      typeof cred.iterations === 'number' ? cred.iterations : 100000
+      activeCred.hash,
+      activeCred.salt,
+      activeCred.iterations
     );
   }
 
   const legacyPass = typeof accountData.password === 'string' ? accountData.password : '';
   return legacyPass ? timingSafeStringEqual(rawPassword, legacyPass) : rawPassword === '12345678';
+}
+
+const GOOGLE_LOGIN_WEAK_PROBE_CANDIDATES = Array.from(
+  new Set([
+    ...SYSTEM_LEGACY_DEFAULT_PASSWORDS,
+    '123456',
+    '123456789',
+    '1234567890',
+    '00000000',
+    '11111111',
+    'password',
+    'admin123',
+    'matkhau123',
+    'qwerty123',
+  ])
+);
+
+async function checkStoredAccountPasswordWeak(
+  resolvedUsername: string,
+  accountData: Record<string, any>
+): Promise<{ isWeak: boolean; reasons: string[] }> {
+  const policyContext = {
+    username: String(accountData.username || resolvedUsername),
+    displayName: accountData.displayName ? String(accountData.displayName) : undefined,
+    studentName: accountData.studentName ? String(accountData.studentName) : undefined,
+  };
+  const activeCred = await getActiveCredentialRecord(resolvedUsername);
+
+  if (!activeCred) {
+    const legacyPass = typeof accountData.password === 'string' && accountData.password
+      ? accountData.password
+      : '12345678';
+    const evalRes = evaluatePasswordStrength(legacyPass, policyContext);
+    return { isWeak: !evalRes.isValid, reasons: evalRes.reasons };
+  }
+
+  for (const candidate of GOOGLE_LOGIN_WEAK_PROBE_CANDIDATES) {
+    if (verifyPbkdf2Sha256(candidate, activeCred.hash, activeCred.salt, activeCred.iterations)) {
+      const evalRes = evaluatePasswordStrength(candidate, policyContext);
+      return {
+        isWeak: true,
+        reasons: evalRes.reasons.length
+          ? evalRes.reasons
+          : ['Mật khẩu hiện tại của tài khoản quá đơn giản hoặc trùng mật khẩu mặc định.'],
+      };
+    }
+  }
+
+  return { isWeak: false, reasons: [] };
 }
 
 // Chat AI model selection (Gemini 3 Flash Lite)
@@ -1712,11 +1949,17 @@ app.post('/api/auth/google-login', async (req: Request, res: Response) => {
     }
 
     if (linkedUsername.toLowerCase() === 'admin' || linkedRole === 'admin') {
+      const weakCheck = await checkStoredAccountPasswordWeak('admin', {
+        username: 'admin',
+        displayName: 'Nguyễn Quang Hiếu (Phụ trách CNTT & Admin)',
+        role: 'admin',
+      });
       const adminUser = {
         username: 'admin',
         displayName: 'Nguyễn Quang Hiếu (Phụ trách CNTT & Admin)',
         role: 'admin',
         authMethod: 'google' as const,
+        mustChangePassword: weakCheck.isWeak,
       };
       const token = signServerToken(adminUser);
       res.json({
@@ -1725,6 +1968,8 @@ app.post('/api/auth/google-login', async (req: Request, res: Response) => {
         linkedGoogleEmail: verified.email,
         token,
         user: adminUser,
+        mustChangePassword: weakCheck.isWeak,
+        weakPasswordReasons: weakCheck.reasons,
       });
       return;
     }
@@ -1742,6 +1987,11 @@ app.post('/api/auth/google-login', async (req: Request, res: Response) => {
       return;
     }
 
+    const weakCheck = await checkStoredAccountPasswordWeak(
+      resolved.username,
+      resolved.accountData
+    );
+
     const userPayload = {
       username: String(resolved.accountData.username || resolved.username),
       displayName: String(resolved.accountData.displayName || resolved.username),
@@ -1754,6 +2004,7 @@ app.post('/api/auth/google-login', async (req: Request, res: Response) => {
           : undefined,
       studentId: resolved.accountData.studentId ? String(resolved.accountData.studentId) : undefined,
       studentName: resolved.accountData.studentName ? String(resolved.accountData.studentName) : undefined,
+      mustChangePassword: weakCheck.isWeak,
     };
 
     const token = signServerToken(userPayload);
@@ -1762,6 +2013,8 @@ app.post('/api/auth/google-login', async (req: Request, res: Response) => {
       linkedGoogleEmail: verified.email,
       token,
       user: userPayload,
+      mustChangePassword: weakCheck.isWeak,
+      weakPasswordReasons: weakCheck.reasons,
     });
   } catch (err) {
     console.error('Google login error:', err);
@@ -1818,9 +2071,21 @@ app.post('/api/auth/link-google-account', async (req: Request, res: Response) =>
 
     const canonicalUsername = String(resolved.accountData.username || resolved.username);
     const canonicalRole = String(resolved.accountData.role || 'phhs');
+    const canonicalDisplayName = String(resolved.accountData.displayName || canonicalUsername);
+    const canonicalStudentName = resolved.accountData.studentName
+      ? String(resolved.accountData.studentName)
+      : undefined;
+
+    const passwordPolicy = evaluatePasswordStrength(rawPassword, {
+      username: canonicalUsername,
+      displayName: canonicalDisplayName,
+      studentName: canonicalStudentName,
+    });
+    const mustChangePassword = !passwordPolicy.isValid;
+
     const userPayload = {
       username: canonicalUsername,
-      displayName: String(resolved.accountData.displayName || canonicalUsername),
+      displayName: canonicalDisplayName,
       role: canonicalRole,
       authMethod: 'google' as const,
       classId: resolved.accountData.classId ? String(resolved.accountData.classId) : undefined,
@@ -1829,7 +2094,8 @@ app.post('/api/auth/link-google-account', async (req: Request, res: Response) =>
           ? resolved.accountData.assignedGroup
           : undefined,
       studentId: resolved.accountData.studentId ? String(resolved.accountData.studentId) : undefined,
-      studentName: resolved.accountData.studentName ? String(resolved.accountData.studentName) : undefined,
+      studentName: canonicalStudentName,
+      mustChangePassword,
     };
 
     // Enforce 1-to-1 lock: check if target username is already claimed by another Google UID
@@ -1875,6 +2141,8 @@ app.post('/api/auth/link-google-account', async (req: Request, res: Response) =>
       token,
       user: userPayload,
       linkedGoogleEmail: verified.email,
+      mustChangePassword,
+      weakPasswordReasons: passwordPolicy.reasons,
       linkDoc,
       usernameLinkDoc,
       previousLinkedUsername:
@@ -1918,21 +2186,205 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       return;
     }
 
+    const canonicalUsername = String(resolvedAccountData.username || resolvedUsername);
+    const canonicalDisplayName = String(resolvedAccountData.displayName || resolvedUsername);
+    const canonicalStudentName = resolvedAccountData.studentName
+      ? String(resolvedAccountData.studentName)
+      : undefined;
+
+    const passwordPolicy = evaluatePasswordStrength(rawPassword, {
+      username: canonicalUsername,
+      displayName: canonicalDisplayName,
+      studentName: canonicalStudentName,
+    });
+    const mustChangePassword = !passwordPolicy.isValid;
+
     const userPayload = {
-      username: String(resolvedAccountData.username || resolvedUsername),
-      displayName: String(resolvedAccountData.displayName || resolvedUsername),
+      username: canonicalUsername,
+      displayName: canonicalDisplayName,
       role: String(resolvedAccountData.role || 'phhs'),
       authMethod: 'password' as const,
       classId: resolvedAccountData.classId ? String(resolvedAccountData.classId) : undefined,
       assignedGroup: typeof resolvedAccountData.assignedGroup === 'number' ? resolvedAccountData.assignedGroup : undefined,
       studentId: resolvedAccountData.studentId ? String(resolvedAccountData.studentId) : undefined,
-      studentName: resolvedAccountData.studentName ? String(resolvedAccountData.studentName) : undefined,
+      studentName: canonicalStudentName,
+      mustChangePassword,
     };
     const token = signServerToken(userPayload);
-    res.json({ success: true, token, user: userPayload });
+    res.json({
+      success: true,
+      token,
+      user: userPayload,
+      mustChangePassword,
+      weakPasswordReasons: passwordPolicy.reasons,
+    });
   } catch (err) {
     console.error('Server login error:', err);
     res.status(500).json({ success: false, message: 'Lỗi xác thực máy chủ. Vui lòng thử lại.' });
+  }
+});
+
+app.post('/api/auth/change-password', async (req: Request, res: Response) => {
+  try {
+    const bearerToken = extractBearerToken(req);
+    const verifiedSession = verifyServerToken(bearerToken);
+    if (!verifiedSession) {
+      res.status(401).json({
+        success: false,
+        message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.',
+      });
+      return;
+    }
+
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+    const oldPassword = typeof body.oldPassword === 'string' ? body.oldPassword.trim() : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword.trim() : '';
+    const firebaseIdToken = typeof body.firebaseIdToken === 'string' ? body.firebaseIdToken.trim() : '';
+
+    if (!newPassword) {
+      res.status(400).json({ success: false, message: 'Vui lòng nhập mật khẩu mới.' });
+      return;
+    }
+
+    const resolved = await resolveSystemAccount(verifiedSession.username);
+    if (!resolved) {
+      res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản trên hệ thống.' });
+      return;
+    }
+
+    const canonicalUsername = String(resolved.accountData.username || resolved.username);
+    const canonicalDisplayName = String(resolved.accountData.displayName || canonicalUsername);
+    const canonicalStudentName = resolved.accountData.studentName
+      ? String(resolved.accountData.studentName)
+      : undefined;
+
+    const policyResult = evaluatePasswordStrength(newPassword, {
+      username: canonicalUsername,
+      displayName: canonicalDisplayName,
+      studentName: canonicalStudentName,
+    });
+    if (!policyResult.isValid) {
+      res.status(400).json({
+        success: false,
+        message: policyResult.primaryReason || 'Mật khẩu mới chưa đủ mạnh. Vui lòng chọn mật khẩu an toàn hơn.',
+        reasons: policyResult.reasons,
+      });
+      return;
+    }
+
+    let identityConfirmed = false;
+    if (oldPassword) {
+      identityConfirmed = await verifySystemPassword(
+        resolved.username,
+        resolved.accountData,
+        oldPassword
+      );
+      if (!identityConfirmed) {
+        res.status(401).json({
+          success: false,
+          message: 'Mật khẩu hiện tại không chính xác.',
+        });
+        return;
+      }
+    } else if (verifiedSession.authMethod === 'google' && firebaseIdToken) {
+      const fbVerified = await verifyFirebaseIdToken(firebaseIdToken);
+      if (fbVerified) {
+        if (
+          canonicalUsername.toLowerCase() === 'admin' &&
+          ADMIN_EMAILS.includes(fbVerified.email.toLowerCase())
+        ) {
+          identityConfirmed = true;
+        } else {
+          const linkRes = await firestoreRestGet('google_account_links', fbVerified.uid, firebaseIdToken);
+          if (
+            linkRes.exists &&
+            linkRes.data &&
+            String(linkRes.data.linkedUsername || '').toLowerCase() === canonicalUsername.toLowerCase() &&
+            verifyGoogleLinkProof(
+              fbVerified.uid,
+              fbVerified.email,
+              String(linkRes.data.linkedUsername),
+              String(linkRes.data.linkedRole || ''),
+              String(linkRes.data.linkProof || '')
+            )
+          ) {
+            identityConfirmed = true;
+          }
+        }
+      }
+    }
+
+    if (!identityConfirmed) {
+      res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập đúng mật khẩu hiện tại để xác nhận đổi mật khẩu.',
+      });
+      return;
+    }
+
+    if (oldPassword && newPassword === oldPassword) {
+      res.status(400).json({
+        success: false,
+        message: 'Mật khẩu mới không được trùng với mật khẩu hiện tại.',
+      });
+      return;
+    }
+
+    const sameAsCurrent = await verifySystemPassword(
+      resolved.username,
+      resolved.accountData,
+      newPassword
+    );
+    if (sameAsCurrent) {
+      res.status(400).json({
+        success: false,
+        message: 'Mật khẩu mới không được trùng với mật khẩu cũ.',
+      });
+      return;
+    }
+
+    const salt = crypto.randomBytes(16).toString('hex');
+    const iterations = 100000;
+    const hash = hashPbkdf2Sha256(newPassword, salt, iterations);
+    const updatedAt = new Date().toISOString();
+
+    await saveServerCredentialRecord({
+      username: canonicalUsername,
+      hash,
+      salt,
+      iterations,
+      updatedAt,
+    });
+
+    const refreshedUserPayload = {
+      username: canonicalUsername,
+      displayName: canonicalDisplayName,
+      role: String(resolved.accountData.role || verifiedSession.role),
+      authMethod: verifiedSession.authMethod || 'password',
+      classId: resolved.accountData.classId ? String(resolved.accountData.classId) : verifiedSession.classId,
+      assignedGroup:
+        typeof resolved.accountData.assignedGroup === 'number'
+          ? resolved.accountData.assignedGroup
+          : verifiedSession.assignedGroup,
+      studentId: resolved.accountData.studentId ? String(resolved.accountData.studentId) : verifiedSession.studentId,
+      studentName: canonicalStudentName,
+      mustChangePassword: false,
+    };
+
+    const freshToken = signServerToken(refreshedUserPayload);
+    res.json({
+      success: true,
+      token: freshToken,
+      user: refreshedUserPayload,
+      mustChangePassword: false,
+      message: 'Đổi mật khẩu thành công! Tài khoản của bạn đã được bảo vệ an toàn.',
+    });
+  } catch (err) {
+    console.error('Change password error:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Lỗi máy chủ khi cập nhật mật khẩu. Vui lòng thử lại.',
+    });
   }
 });
 
@@ -1943,7 +2395,11 @@ app.post('/api/auth/verify-session', (req: Request, res: Response) => {
     res.status(401).json({ valid: false });
     return;
   }
-  res.json({ valid: true, user: payload });
+  res.json({
+    valid: true,
+    user: payload,
+    mustChangePassword: Boolean(payload.mustChangePassword),
+  });
 });
 
 // AI Document & Handwriting OCR endpoint using Tesseract.js + Gemma 4 with Multi-Key Failover
@@ -3189,6 +3645,12 @@ app.post('/api/ai-assistant', async (req: Request, res: Response) => {
 
     const bearerToken = extractBearerToken(req);
     const verifiedSession = verifyServerToken(bearerToken);
+    if (verifiedSession?.mustChangePassword) {
+      res.status(403).json({
+        error: 'Tài khoản đang sử dụng mật khẩu quá yếu hoặc phổ biến. Vui lòng đổi mật khẩu mạnh trước khi tiếp tục sử dụng.',
+      });
+      return;
+    }
     const scope: UserScopePayload = verifiedSession
       ? {
           username: verifiedSession.username,
@@ -3911,6 +4373,12 @@ app.post('/api/fcm/send', async (req: Request, res: Response) => {
   try {
     const bearerToken = extractBearerToken(req);
     const verifiedSession = verifyServerToken(bearerToken);
+    if (verifiedSession?.mustChangePassword) {
+      res.status(403).json({
+        error: 'Vui lòng đổi mật khẩu mạnh trước khi tiếp tục sử dụng tính năng quản trị.',
+      });
+      return;
+    }
     const firebaseAdmin = bearerToken ? await verifyFirebaseAdminIdToken(bearerToken) : null;
 
     const allowedRoles = new Set(['admin', 'gvcn', 'loptruong', 'loppho', 'to1', 'to2', 'to3', 'to4']);

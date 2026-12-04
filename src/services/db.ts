@@ -573,7 +573,7 @@ export async function verifyAccountCredentials(
 export async function updateAccountPassword(username: string, newPassword: string): Promise<boolean> {
   const cleanUser = username.trim();
   const cleanPass = newPassword.trim();
-  if (!cleanUser || cleanPass.length < 6) return false;
+  if (!cleanUser || cleanPass.length < 8) return false;
 
   if (!isFirebaseAdminSignedIn()) {
     return false;

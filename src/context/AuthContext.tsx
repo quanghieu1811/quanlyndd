@@ -11,7 +11,8 @@ import {
   saveGoogleAccountLinks,
   deleteGoogleAccountLinks,
 } from '../services/db.ts';
-import { setInMemoryBearerToken } from '../utils/sessionTokenStore.ts';
+import { getInMemoryBearerToken, setInMemoryBearerToken } from '../utils/sessionTokenStore.ts';
+import { evaluatePasswordStrength } from '../utils/passwordPolicy.ts';
 
 export interface PendingGoogleUser {
   uid: string;
@@ -27,10 +28,13 @@ interface AuthContextType {
   isFirebaseAdmin: boolean;
   pendingGoogleUser: PendingGoogleUser | null;
   linkedGoogleEmail: string | null;
+  mustChangePassword: boolean;
+  weakPasswordReasons: string[];
+  authMethod: 'password' | 'google' | null;
   login: (
     username: string,
     password: string
-  ) => Promise<{ success: boolean; message?: string }>;
+  ) => Promise<{ success: boolean; mustChangePassword?: boolean; message?: string }>;
   loginWithGoogle: () => Promise<{
     success: boolean;
     needsLinking?: boolean;
@@ -87,6 +91,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isFirebaseAdmin, setIsFirebaseAdmin] = useState(false);
   const [pendingGoogleUser, setPendingGoogleUser] = useState<PendingGoogleUser | null>(null);
   const [linkedGoogleEmail, setLinkedGoogleEmail] = useState<string | null>(null);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
+  const [weakPasswordReasons, setWeakPasswordReasons] = useState<string[]>([]);
+  const [authMethod, setAuthMethod] = useState<'password' | 'google' | null>(null);
   const googlePopupInFlightRef = useRef(false);
 
   const loadData = async () => {
@@ -141,6 +148,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsFirebaseAdmin(isAdmin);
         setPendingGoogleUser(null);
         setLinkedGoogleEmail(data.linkedGoogleEmail || firebaseUser.email);
+        setAuthMethod('google');
+        setMustChangePassword(Boolean(data.mustChangePassword));
+        setWeakPasswordReasons(
+          Array.isArray(data.weakPasswordReasons) ? data.weakPasswordReasons : []
+        );
         setCurrentUser(mappedUser);
         if (isAdmin) {
           initializeDatabase().catch(() => {});
@@ -200,7 +212,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (
     username: string,
     pass: string
-  ): Promise<{ success: boolean; message?: string }> => {
+  ): Promise<{ success: boolean; mustChangePassword?: boolean; message?: string }> => {
     const rawInput = username.trim();
     const rawPass = pass.trim();
     if (!rawInput || !rawPass) {
@@ -226,8 +238,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setInMemoryBearerToken(data.token);
       setPendingGoogleUser(null);
       setLinkedGoogleEmail(null);
+      setAuthMethod('password');
+      const requiresChange = Boolean(data.mustChangePassword);
+      setMustChangePassword(requiresChange);
+      setWeakPasswordReasons(
+        Array.isArray(data.weakPasswordReasons) ? data.weakPasswordReasons : []
+      );
       setCurrentUser(mapServerUser(data.user));
-      return { success: true };
+      return { success: true, mustChangePassword: requiresChange };
     } catch (err) {
       console.error('Login request failed:', err);
       return { success: false, message: 'Không thể kết nối máy chủ xác thực. Vui lòng thử lại.' };
@@ -322,6 +340,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsFirebaseAdmin(isLinkedAdmin);
       setPendingGoogleUser(null);
       setLinkedGoogleEmail(data.linkedGoogleEmail || fbUser.email || null);
+      setAuthMethod('google');
+      setMustChangePassword(Boolean(data.mustChangePassword));
+      setWeakPasswordReasons(
+        Array.isArray(data.weakPasswordReasons) ? data.weakPasswordReasons : []
+      );
       setCurrentUser(mapServerUser(data.user));
       if (isLinkedAdmin) {
         initializeDatabase().catch(() => {});
@@ -374,6 +397,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsFirebaseAdmin(false);
     setPendingGoogleUser(null);
     setLinkedGoogleEmail(null);
+    setMustChangePassword(false);
+    setWeakPasswordReasons([]);
+    setAuthMethod(null);
     try {
       localStorage.removeItem('auth_session_token');
       localStorage.removeItem('auth_username');
@@ -384,29 +410,76 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const changePassword = async (
-    _oldPass: string,
+    oldPass: string,
     newPass: string
   ): Promise<{ success: boolean; message?: string }> => {
     if (!currentUser) return { success: false, message: 'Chưa đăng nhập.' };
 
-    if (!newPass || newPass.trim().length < 6) {
-      return { success: false, message: 'Mật khẩu mới phải có ít nhất 6 ký tự.' };
+    const cleanOld = oldPass.trim();
+    const cleanNew = newPass.trim();
+    const policy = evaluatePasswordStrength(cleanNew, {
+      username: currentUser.username,
+      displayName: currentUser.displayName,
+      studentName: currentUser.studentName,
+    });
+    if (!policy.isValid) {
+      return { success: false, message: policy.primaryReason };
     }
 
-    // Password writes require verified Firebase Admin (blocked for unauthenticated/non-admin in Firestore rules)
-    if (!isFirebaseAdminSignedIn()) {
+    const token = getInMemoryBearerToken();
+    if (!token) {
       return {
         success: false,
-        message:
-          'Để bảo mật chống ghi đè trái phép, việc đổi hoặc cấp lại mật khẩu do Quản trị viên (đã xác thực Google Admin) thực hiện.',
+        message: 'Phiên xác thực đã hết hạn. Vui lòng đăng nhập lại.',
       };
     }
 
-    const updated = await updateAccountPassword(currentUser.username, newPass);
-    if (updated) {
-      return { success: true, message: 'Đổi mật khẩu thành công và đã được mã hóa an toàn trên hệ thống!' };
+    let firebaseIdToken = '';
+    if (authMethod === 'google' && auth.currentUser) {
+      firebaseIdToken = await auth.currentUser.getIdToken().catch(() => '');
     }
-    return { success: false, message: 'Lỗi khi cập nhật mật khẩu. Vui lòng thử lại.' };
+
+    try {
+      const resp = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          oldPassword: cleanOld,
+          newPassword: cleanNew,
+          firebaseIdToken: firebaseIdToken || undefined,
+        }),
+      });
+
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data?.success || !data?.token) {
+        return {
+          success: false,
+          message: data?.message || 'Không thể đổi mật khẩu. Vui lòng kiểm tra lại thông tin.',
+        };
+      }
+
+      setInMemoryBearerToken(data.token);
+      setMustChangePassword(false);
+      setWeakPasswordReasons([]);
+      if (data.user) {
+        setCurrentUser(mapServerUser(data.user));
+      }
+
+      if (isFirebaseAdminSignedIn()) {
+        await updateAccountPassword(currentUser.username, cleanNew).catch(() => false);
+      }
+
+      return {
+        success: true,
+        message: data.message || 'Đổi mật khẩu thành công và đã được mã hóa an toàn!',
+      };
+    } catch (err) {
+      console.error('Error calling /api/auth/change-password:', err);
+      return { success: false, message: 'Lỗi kết nối máy chủ khi cập nhật mật khẩu.' };
+    }
   };
 
   const resetUserPasswordAsAdmin = async (
@@ -419,18 +492,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         message: 'Vui lòng đăng nhập Admin bằng Google để thực hiện cấp lại mật khẩu trên Firestore.',
       };
     }
-    if (!targetUsername.trim()) {
+    const cleanTarget = targetUsername.trim();
+    const cleanNew = newPass.trim();
+    if (!cleanTarget) {
       return {
         success: false,
         message: 'Vui lòng chọn hoặc nhập tên tài khoản cần cập nhật mật khẩu.',
       };
     }
-    if (!newPass || newPass.trim().length < 6) {
-      return { success: false, message: 'Mật khẩu mới phải có ít nhất 6 ký tự.' };
+
+    const matchedAcc = accounts.find(
+      (a) => a.username.toLowerCase() === cleanTarget.toLowerCase()
+    );
+    const policy = evaluatePasswordStrength(cleanNew, {
+      username: matchedAcc?.username || cleanTarget,
+      displayName: matchedAcc?.displayName,
+      studentName: matchedAcc?.studentName,
+    });
+    if (!policy.isValid) {
+      return { success: false, message: policy.primaryReason };
     }
-    const ok = await updateAccountPassword(targetUsername.trim(), newPass.trim());
+
+    const ok = await updateAccountPassword(cleanTarget, cleanNew);
     if (ok) {
-      return { success: true, message: `Đã cập nhật mật khẩu bảo mật cho tài khoản ${targetUsername}.` };
+      return { success: true, message: `Đã cập nhật mật khẩu bảo mật cho tài khoản ${cleanTarget}.` };
     }
     return { success: false, message: 'Không thể cập nhật mật khẩu. Vui lòng thử lại.' };
   };
@@ -484,6 +569,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isFirebaseAdmin,
         pendingGoogleUser,
         linkedGoogleEmail,
+        mustChangePassword,
+        weakPasswordReasons,
+        authMethod,
         login,
         loginWithGoogle,
         loginWithGoogleAdmin: loginWithGoogle,

@@ -80,7 +80,13 @@ import {
 import { Loader2, Bell, AlertTriangle, Clock, X, ArrowRight, Lock } from 'lucide-react';
 
 function MainContent() {
-  const { currentUser, pendingGoogleUser, isTeacherOrAdmin, loading: authLoading } = useAuth();
+  const {
+    currentUser,
+    pendingGoogleUser,
+    mustChangePassword,
+    isTeacherOrAdmin,
+    loading: authLoading,
+  } = useAuth();
   const initialRoute = useMemo(() => parseRoute(), []);
 
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
@@ -329,7 +335,8 @@ function MainContent() {
     };
 
     let sectionName = titleMap[activeTab] || 'Quản lý Điểm số';
-    if (isLoginOpen) sectionName = 'Đăng Nhập';
+    if (currentUser && mustChangePassword) sectionName = 'Bắt Buộc Đổi Mật Khẩu';
+    else if (isLoginOpen) sectionName = 'Đăng Nhập';
     else if (isRulesModalOpen) sectionName = 'Khung Điểm & Nội Quy';
     else if (isNotifsCenterOpen) sectionName = 'Thông Báo Lớp';
     else if (isPasswordModalOpen) sectionName = 'Đổi Mật Khẩu';
@@ -348,6 +355,8 @@ function MainContent() {
     isNotifsCenterOpen,
     isPasswordModalOpen,
     isWeekLockModalOpen,
+    currentUser,
+    mustChangePassword,
   ]);
 
   // Modal Open / Close handlers synced with URL
@@ -383,6 +392,7 @@ function MainContent() {
   };
 
   const handleCloseChangePassword = () => {
+    if (currentUser && mustChangePassword) return;
     setIsPasswordModalOpen(false);
     replaceRoute(activeTab, null);
   };
@@ -708,30 +718,52 @@ function MainContent() {
     return important || null;
   }, [notifications, dismissedBannerId, currentUser]);
 
+  const isForcedPasswordGate = Boolean(currentUser && mustChangePassword);
+
   if (activeTab === 'presentation_stage') {
     return (
-      <PresentationStageView
-        students={currentClassStudents}
-        records={currentClassRecords}
-        systemConfig={systemConfig}
-        selectedClass={selectedClass}
-        weekLocks={weekLocks}
-        currentWeek={currentWeek}
-        selectedClassId={selectedClassId}
-        onSyncClassAndWeek={(syncedClassId, syncedWeek) => {
-          if (syncedClassId && syncedClassId !== selectedClassId) {
-            setSelectedClassId(syncedClassId);
-          }
-          if (syncedWeek && syncedWeek !== currentWeek) {
-            setCurrentWeek(syncedWeek);
-          }
-        }}
-      />
+      <>
+        <div
+          aria-hidden={isForcedPasswordGate}
+          className={isForcedPasswordGate ? 'pointer-events-none select-none blur-[2px]' : undefined}
+        >
+          <PresentationStageView
+            students={currentClassStudents}
+            records={currentClassRecords}
+            systemConfig={systemConfig}
+            selectedClass={selectedClass}
+            weekLocks={weekLocks}
+            currentWeek={currentWeek}
+            selectedClassId={selectedClassId}
+            onSyncClassAndWeek={(syncedClassId, syncedWeek) => {
+              if (syncedClassId && syncedClassId !== selectedClassId) {
+                setSelectedClassId(syncedClassId);
+              }
+              if (syncedWeek && syncedWeek !== currentWeek) {
+                setCurrentWeek(syncedWeek);
+              }
+            }}
+          />
+        </div>
+        {isForcedPasswordGate && (
+          <ChangePasswordModal
+            isOpen={true}
+            forcedMode={true}
+            onClose={handleCloseChangePassword}
+          />
+        )}
+      </>
     );
   }
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
+      <div
+        aria-hidden={isForcedPasswordGate}
+        className={`flex-1 flex flex-col ${
+          isForcedPasswordGate ? 'pointer-events-none select-none blur-[2px]' : ''
+        }`}
+      >
       {isMobileViewport && activeTab !== 'presentation_control' ? (
         <MobileScoreView
           activeTab={activeTab}
@@ -1160,13 +1192,18 @@ function MainContent() {
       )}
 
       {/* Global Modals (Unified across Mobile and Desktop viewports) */}
+      </div>
       <LoginModal
-        isOpen={isLoginOpen}
+        isOpen={isLoginOpen && !isForcedPasswordGate}
         onClose={handleCloseLogin}
         promptMessage={loginPromptMessage}
         selectedClassId={selectedClassId}
       />
-      <ChangePasswordModal isOpen={isPasswordModalOpen} onClose={handleCloseChangePassword} />
+      <ChangePasswordModal
+        isOpen={isPasswordModalOpen || isForcedPasswordGate}
+        forcedMode={isForcedPasswordGate}
+        onClose={handleCloseChangePassword}
+      />
       <RulesHandbookModal
         isOpen={isRulesModalOpen}
         onClose={handleCloseRules}
