@@ -1,8 +1,8 @@
 import { PointRecord, Student } from '../types.ts';
 import {
-  ACADEMIC_MONTHS,
   AcademicMonthInfo,
   detectAcademicMonthFromWeek,
+  getAcademicMonths,
 } from './academicWeeks.ts';
 import { sortStudentsByABC } from './vietnameseSorting.ts';
 
@@ -40,13 +40,17 @@ export function computeMonthlyStudentSummaries(
   records: PointRecord[],
   month: number,
   referenceWeek: number,
-  classBaseScore = 100
+  classBaseScore = 100,
+  customStartDateStr?: string
 ): MonthlyStudentSummaryResult {
-  const monthIdx = ACADEMIC_MONTHS.findIndex((m) => m.month === month);
+  const academicMonths = getAcademicMonths(customStartDateStr);
+  const monthIdx = academicMonths.findIndex((m) => m.month === month);
   const monthInfo =
-    monthIdx >= 0 ? ACADEMIC_MONTHS[monthIdx] : detectAcademicMonthFromWeek(referenceWeek);
-  const resolvedIdx = ACADEMIC_MONTHS.findIndex((m) => m.month === monthInfo.month);
-  const prevMonthInfo = resolvedIdx > 0 ? ACADEMIC_MONTHS[resolvedIdx - 1] : null;
+    monthIdx >= 0
+      ? academicMonths[monthIdx]
+      : detectAcademicMonthFromWeek(referenceWeek, customStartDateStr);
+  const resolvedIdx = academicMonths.findIndex((m) => m.month === monthInfo.month);
+  const prevMonthInfo = resolvedIdx > 0 ? academicMonths[resolvedIdx - 1] : null;
 
   const weeksWithRecords = new Set<number>(records.map((r) => r.week));
   const targetWeeks = monthInfo.weeks;

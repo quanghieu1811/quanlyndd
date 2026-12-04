@@ -25,7 +25,7 @@ import {
   saveSchoolClass,
 } from '../services/db.ts';
 import {
-  ACADEMIC_MONTHS,
+  getAcademicMonths,
   getAcademicWeekInfo,
   detectAcademicMonthFromWeek,
 } from '../utils/academicWeeks.ts';
@@ -231,6 +231,12 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
   const isMyChild = (stu?: Student | null) => isMyChildStudent(stu, currentUser);
 
   const shouldHideGlobal = isGlobalRankingHidden(systemConfig, isTeacherOrAdmin);
+  const penaltyThreshold = systemConfig?.penaltyWarningThreshold || 6;
+  const schoolMultiplier = systemConfig?.schoolPenaltyMultiplier || 2;
+  const academicMonths = useMemo(
+    () => getAcademicMonths(systemConfig?.startDate),
+    [systemConfig?.startDate]
+  );
   const hiddenWeeksSet = useMemo(
     () => getHiddenWeeksSet(selectedClass, isTeacherOrAdmin),
     [selectedClass, isTeacherOrAdmin]
@@ -300,7 +306,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
 
   const [weeklyScope, setWeeklyScope] = useState<'current_week' | 'all_weeks'>('current_week');
   const [selectedMonth, setSelectedMonth] = useState<number>(() =>
-    detectAcademicMonthFromWeek(currentWeek).month
+    detectAcademicMonthFromWeek(currentWeek, systemConfig?.startDate).month
   );
   const [isUpdatingVisibility, setIsUpdatingVisibility] = useState(false);
 
@@ -599,8 +605,8 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
 
   // Monthly ranking data
   const activeMonthInfo = useMemo(
-    () => ACADEMIC_MONTHS.find((m) => m.month === selectedMonth) || ACADEMIC_MONTHS[0],
-    [selectedMonth]
+    () => academicMonths.find((m) => m.month === selectedMonth) || academicMonths[0],
+    [academicMonths, selectedMonth]
   );
 
   const monthlyData = useMemo(() => {
@@ -1357,7 +1363,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                         {childWeekRow.isPenaltyWarning && (
                           <div className="flex items-center gap-2 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 rounded-xl px-3 py-2">
                             <AlertTriangle className="w-4 h-4 shrink-0" />
-                            <span>Cảnh báo chép phạt tuần này (trừ trên 6 điểm)</span>
+                            <span>Cảnh báo chép phạt tuần này (trừ trên {penaltyThreshold} điểm)</span>
                           </div>
                         )}
                       </>
@@ -2275,7 +2281,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                                         </div>
                                         <div className="text-xs text-slate-500 dark:text-slate-400">
                                           Tổ {item.student.group}
-                                          {!maskIdentity && item.schoolPenalties.length > 0 ? ' · Có lỗi trường (x2)' : ''}
+                                          {!maskIdentity && item.schoolPenalties.length > 0 ? ` · Có lỗi trường (x${schoolMultiplier})` : ''}
                                         </div>
                                       </div>
                                       <span className="text-sm font-bold tabular-nums text-rose-600 dark:text-rose-400 shrink-0">
@@ -2297,7 +2303,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                 {rankingSubMode === 'month' && (
                   <div className="space-y-4">
                     <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-                      {ACADEMIC_MONTHS.map((m) => (
+                      {academicMonths.map((m) => (
                         <button
                           key={m.month}
                           type="button"
@@ -3193,7 +3199,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
                   {detailRow.isPenaltyWarning && (
                     <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-3 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4 shrink-0" />
-                      <span>Lưu ý: Học sinh bị trừ trên 6 điểm trong tuần (chép phạt).</span>
+                      <span>Lưu ý: Học sinh bị trừ trên {penaltyThreshold} điểm trong tuần (chép phạt).</span>
                     </div>
                   )}
 
@@ -3863,6 +3869,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
         rules={rules}
         availableSubjects={systemConfig?.subjects}
         defaultSubject={systemConfig?.defaultSubject}
+        schoolPenaltyMultiplier={schoolMultiplier}
       />
 
       <PointHistoryModal
@@ -3907,6 +3914,7 @@ export const MobileScoreView: React.FC<MobileScoreViewProps> = ({
         students={students}
         weekLocks={weekLocks}
         existingRequests={supplementalRequests}
+        startDate={systemConfig?.startDate}
       />
     </div>
   );

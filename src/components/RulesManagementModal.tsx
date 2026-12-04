@@ -30,6 +30,7 @@ interface RulesManagementModalProps {
   onClose: () => void;
   rules: RuleItem[];
   classId?: string;
+  schoolPenaltyMultiplier?: number;
 }
 
 export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
@@ -37,6 +38,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
   onClose,
   rules,
   classId = '8A1',
+  schoolPenaltyMultiplier = 2,
 }) => {
   const { isAllPermitted, currentUser, canManageClass } = useAuth();
   const [search, setSearch] = useState('');
@@ -126,7 +128,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
     setFormTitle(rule.title);
     setFormDetail(rule.detail);
     setFormPoints(rule.points);
-    setFormMultiplier(rule.multiplier || (rule.category === 'school_penalty' ? 2 : 1));
+    setFormMultiplier(rule.multiplier || (rule.category === 'school_penalty' ? schoolPenaltyMultiplier : 1));
     const initialRef = (rule.category === 'school_penalty' || rule.referenceDoc === 'THCS Nguyễn Đăng Đạo')
       ? 'THCS Nguyễn Đăng Đạo'
       : (rule.referenceDoc && rule.referenceDoc !== '8A1' ? rule.referenceDoc : classId);
@@ -152,7 +154,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
       setFormReferenceDoc(classId);
     } else {
       setFormType('minus');
-      setFormMultiplier(2);
+      setFormMultiplier(schoolPenaltyMultiplier);
       setFormReferenceDoc('THCS Nguyễn Đăng Đạo');
     }
   };
@@ -186,7 +188,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
           multiplier: formMultiplier > 1 ? formMultiplier : 1,
           referenceDoc: formReferenceDoc,
           classId: editingRule.classId || classId,
-        });
+        }, classId);
       } else {
         await addScoringRule({
           category: formCategory,
@@ -415,7 +417,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
               }`}
             >
               <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Lỗi trường (x2)</span>
+              <span>Lỗi trường (x{schoolPenaltyMultiplier})</span>
               <span className="text-[10px] opacity-80 font-mono">({counts.school_penalty})</span>
             </button>
           </div>
@@ -589,7 +591,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
                           </h4>
                           {isSchool && (
                             <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded-md">
-                              Hệ số 2
+                              Hệ số {rule.multiplier || schoolPenaltyMultiplier}
                             </span>
                           )}
                           <span className="text-[11px] text-slate-400">
@@ -638,7 +640,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
           <div className="flex items-center gap-2">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-500"></span> Khen thưởng
             <span className="inline-block w-2 h-2 rounded-full bg-rose-500 ml-2"></span> Nề nếp lớp
-            <span className="inline-block w-2 h-2 rounded-full bg-amber-500 ml-2"></span> Sao đỏ trường (x2)
+            <span className="inline-block w-2 h-2 rounded-full bg-amber-500 ml-2"></span> Sao đỏ trường (x{schoolPenaltyMultiplier})
           </div>
         </div>
       </div>
@@ -707,7 +709,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
                     }`}
                   >
                     <ShieldAlert className="w-4 h-4 mb-1 text-amber-600" />
-                    Lỗi trường (x2)
+                    Lỗi trường (x{schoolPenaltyMultiplier})
                   </button>
                 </div>
               </div>
@@ -834,7 +836,7 @@ export const RulesManagementModal: React.FC<RulesManagementModalProps> = ({
                       : 'bg-rose-100 text-rose-800'
                   }`}>
                     {ruleToDelete.type === 'plus' ? `+${ruleToDelete.points}` : `-${ruleToDelete.points}`} điểm
-                    {ruleToDelete.category === 'school_penalty' && ' (Hệ số 2)'}
+                    {ruleToDelete.category === 'school_penalty' && ` (Hệ số ${ruleToDelete.multiplier || schoolPenaltyMultiplier})`}
                   </span>
                   <span className="text-[10px] font-semibold text-slate-400">
                     {ruleToDelete.category === 'school_penalty'

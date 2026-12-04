@@ -6,6 +6,7 @@ import {
   updateStudent,
   deleteStudent,
   resetStudentsToDefault,
+  batchUpdateStudentsBaseScore,
 } from '../services/db.ts';
 import { sortStudentsByABC, getStudentCanonicalSTT } from '../utils/vietnameseSorting.ts';
 import {
@@ -176,13 +177,15 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
     try {
       const studentBaseScore = isNaN(Number(formBaseScore)) ? (selectedClass?.baseScore ?? 100) : Number(formBaseScore);
 
+      const trimmedDob = formDob.trim();
+
       if (editingStudent) {
         await updateStudent(editingStudent.id, {
           name: formName.trim(),
           gender: formGender,
           group: Number(formGroup),
           roleInGroup: formRole,
-          dob: formDob.trim() || undefined,
+          dob: trimmedDob,
           baseScore: studentBaseScore,
         });
       } else {
@@ -191,7 +194,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
           gender: formGender,
           group: Number(formGroup),
           roleInGroup: formRole,
-          dob: formDob.trim() || undefined,
+          ...(trimmedDob ? { dob: trimmedDob } : {}),
           classId: selectedClassId,
           baseScore: studentBaseScore,
         });
@@ -266,11 +269,15 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
     setIsBatchUpdating(true);
     try {
       const targetScore = Number(batchBaseScoreValue) || 100;
-      for (const stu of students) {
-        await updateStudent(stu.id, {
+      const itemsToUpdate = students
+        .filter((s) => (s.classId || '8A1') === selectedClassId)
+        .map((s) => ({
+          id: s.id,
           baseScore: targetScore,
-          classId: stu.classId || selectedClassId,
-        });
+          classId: s.classId || selectedClassId,
+        }));
+      if (itemsToUpdate.length > 0) {
+        await batchUpdateStudentsBaseScore(itemsToUpdate);
       }
       setShowBatchBaseScoreModal(false);
     } catch (err: any) {
@@ -287,7 +294,7 @@ export const StudentManagementModal: React.FC<StudentManagementModalProps> = ({
       return;
     }
     try {
-      await deleteStudent(id);
+      await deleteStudent(id, selectedClassId);
       setDeletingStudentId(null);
     } catch (err: any) {
       console.error('Error deleting student:', err);

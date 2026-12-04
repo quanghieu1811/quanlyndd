@@ -15,7 +15,7 @@ import {
   maskPayloadWithStudentAliases,
   unmaskTextWithStudentAliases,
 } from '../utils/privacyMasking.ts';
-import { ACADEMIC_MONTHS } from '../utils/academicWeeks.ts';
+import { getAcademicMonths } from '../utils/academicWeeks.ts';
 import { getInMemoryBearerToken } from '../utils/sessionTokenStore.ts';
 
 function normalizeViText(input?: string | null): string {
@@ -45,7 +45,8 @@ function parseWeeksFromText(
   q: string,
   normQ: string,
   currentWeek: number,
-  totalWeeks: number
+  totalWeeks: number,
+  startDate?: string
 ): number[] | 'all' | null {
   if (
     normQ.includes('tat ca cac tuan') ||
@@ -111,9 +112,10 @@ function parseWeeksFromText(
   // Months: "tháng 9", "tháng 10", ..., "tháng 5"
   const monthRegex = /\bthang\s*(\d{1,2})\b/g;
   let monthMatch: RegExpExecArray | null;
+  const academicMonths = getAcademicMonths(startDate);
   while ((monthMatch = monthRegex.exec(normQ)) !== null) {
     const mNum = parseInt(monthMatch[1], 10);
-    const matchedMonth = ACADEMIC_MONTHS.find((m) => m.month === mNum);
+    const matchedMonth = academicMonths.find((m) => m.month === mNum);
     if (matchedMonth) {
       matchedMonth.weeks.forEach((w) => {
         if (w >= 1 && w <= totalWeeks) weekSet.add(w);
@@ -222,7 +224,7 @@ function dissectQueryIntent(params: {
     }
   }
 
-  let weeks = parseWeeksFromText(q, normQ, currentWeek, totalWeeks);
+  let weeks = parseWeeksFromText(q, normQ, currentWeek, totalWeeks, systemConfig?.startDate);
   let groups = parseGroupsFromText(normQ);
 
   // Follow-up context inheritance when user asks short follow-up like "còn điểm cộng thì sao?"
@@ -247,7 +249,8 @@ function dissectQueryIntent(params: {
           prevUserMsg.text.toLowerCase(),
           prevNorm,
           currentWeek,
-          totalWeeks
+          totalWeeks,
+          systemConfig?.startDate
         );
       }
       if (groups === null) {

@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Student, PointRecord, SchoolClass, SchoolSystemConfig } from '../types.ts';
-import { ACADEMIC_WEEKS, getAcademicWeekInfo } from '../utils/academicWeeks.ts';
+import { getAcademicWeekInfo } from '../utils/academicWeeks.ts';
 import { useTheme } from '../context/ThemeContext.tsx';
 import {
   ResponsiveContainer,
@@ -199,6 +199,9 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
     return Math.max(currentWeek, maxRec, 4);
   }, [records, currentWeek]);
 
+  const penaltyThreshold = systemConfig?.penaltyWarningThreshold || 6;
+  const schoolMultiplier = systemConfig?.schoolPenaltyMultiplier || 2;
+
   // Compute stats across all weeks for all students (to get ranks and averages per week)
   const classCrossWeekStats = useMemo(() => {
     const weekMap: Record<
@@ -237,7 +240,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
           minus,
           net,
           recordsCount: stuRecords.length,
-          isWarning: minus > 6,
+          isWarning: minus > penaltyThreshold,
         };
       });
 
@@ -294,7 +297,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
     }
 
     return weekMap;
-  }, [records, students, hiddenWeeksSet, selectedClass?.baseScore]);
+  }, [records, students, hiddenWeeksSet, selectedClass?.baseScore, penaltyThreshold]);
 
   // Overall Cumulative Leaderboard for all students (to get all-time overall ranks)
   const cumulativeLeaderboard = useMemo(() => {
@@ -425,7 +428,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
 
     const weeksData = [];
     for (let w = 1; w <= maxActiveWeek; w++) {
-      const weekInfo = getAcademicWeekInfo(w);
+      const weekInfo = getAcademicWeekInfo(w, systemConfig?.startDate);
       const isHidden = hiddenWeeksSet.has(w);
       const wStat = classCrossWeekStats[w];
       const stuScore = isHidden
@@ -472,7 +475,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
     }
 
     return weeksData;
-  }, [currentStudent, maxActiveWeek, classCrossWeekStats, records, hiddenWeeksSet]);
+  }, [currentStudent, maxActiveWeek, classCrossWeekStats, records, hiddenWeeksSet, systemConfig?.startDate]);
 
   // Comparison student weekly data
   const compareStudentWeeklyData = useMemo(() => {
@@ -2156,7 +2159,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                   <option value="all">Tất cả loại sự vụ</option>
                   <option value="plus">Chỉ điểm cộng (+)</option>
                   <option value="minus">Chỉ điểm trừ (-)</option>
-                  <option value="school_penalty">Chỉ lỗi Sao Đỏ / Toàn trường (x2)</option>
+                  <option value="school_penalty">Chỉ lỗi Sao Đỏ / Toàn trường (x{schoolMultiplier})</option>
                 </select>
               </div>
             </div>
@@ -2203,7 +2206,7 @@ export const StudentWeeklyProgressView: React.FC<StudentWeeklyProgressViewProps>
                           )}
                           {rec.category === 'school_penalty' && (
                             <span className="px-2 py-0.2 rounded text-[10px] font-black bg-rose-600 text-white">
-                              Sao đỏ / Nhà trường trừ (x2)
+                              Sao đỏ / Nhà trường trừ (x{schoolMultiplier})
                             </span>
                           )}
                         </div>

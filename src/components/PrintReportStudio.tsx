@@ -3,10 +3,10 @@ import { Student, PointRecord, SchoolSystemConfig, SchoolClass } from '../types.
 import { useAuth } from '../context/AuthContext.tsx';
 import { sortStudentsByABC, getStudentCanonicalSTT } from '../utils/vietnameseSorting.ts';
 import {
-  ACADEMIC_WEEKS,
-  ACADEMIC_MONTHS,
   detectAcademicMonthFromWeek,
+  getAcademicMonths,
   getAcademicWeekInfo,
+  getAcademicWeeks,
 } from '../utils/academicWeeks.ts';
 import {
   exportWeeklyReportDocx,
@@ -82,12 +82,23 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
     );
   }, [isPhhs, currentUser, students]);
 
+  const academicWeeks = useMemo(
+    () => getAcademicWeeks(systemConfig?.startDate),
+    [systemConfig?.startDate]
+  );
+  const academicMonths = useMemo(
+    () => getAcademicMonths(systemConfig?.startDate),
+    [systemConfig?.startDate]
+  );
+  const penaltyThreshold = systemConfig?.penaltyWarningThreshold || 6;
+  const schoolMultiplier = systemConfig?.schoolPenaltyMultiplier || 2;
+
   const [reportType, setReportType] = useState<PrintReportType>(
     isPhhs ? 'report_parent_cards' : 'report_weekly_class'
   );
   const [selectedWeek, setSelectedWeek] = useState<number>(currentWeek);
   const [selectedMonth, setSelectedMonth] = useState<number>(() =>
-    detectAcademicMonthFromWeek(currentWeek).month
+    detectAcademicMonthFromWeek(currentWeek, systemConfig?.startDate).month
   );
   const [selectedGroup, setSelectedGroup] = useState<number>(1);
   const [selectedStudentId, setSelectedStudentId] = useState<string>(
@@ -154,8 +165,8 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
     [selectedWeek, systemConfig?.startDate]
   );
   const monthInfo = useMemo(() => {
-    return ACADEMIC_MONTHS.find((m) => m.month === selectedMonth) || ACADEMIC_MONTHS[0];
-  }, [selectedMonth]);
+    return academicMonths.find((m) => m.month === selectedMonth) || academicMonths[0];
+  }, [academicMonths, selectedMonth]);
 
   // Sắp xếp danh sách 36 học sinh chuẩn ABC
   const sortedStudents = useMemo(() => sortStudentsByABC(students), [students]);
@@ -230,9 +241,9 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
   // Danh sách học sinh bị trừ điểm nhiều hoặc có lỗi trường (cần chép phạt)
   const penalizedStudents = useMemo(() => {
     return weeklyStudentScores
-      .filter((s) => s.minus > 6 || (s.schoolPenalties && s.schoolPenalties.length > 0))
+      .filter((s) => s.minus > penaltyThreshold || (s.schoolPenalties && s.schoolPenalties.length > 0))
       .sort((a, b) => b.minus - a.minus);
-  }, [weeklyStudentScores]);
+  }, [weeklyStudentScores, penaltyThreshold]);
 
   // =========================================================================
   // 2. DỮ LIỆU THÁNG: BẢNG ĐIỂM 36 HỌC SINH & 4 TỔ
@@ -741,7 +752,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-xs font-bold outline-none cursor-pointer"
               >
-                {ACADEMIC_MONTHS.map((m) => (
+                {academicMonths.map((m) => (
                   <option key={m.month} value={m.month}>
                     {m.label} ({m.weekRangeText})
                   </option>
@@ -758,7 +769,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                 onChange={(e) => setSelectedWeek(Number(e.target.value))}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2 px-3 text-xs font-bold outline-none cursor-pointer"
               >
-                {ACADEMIC_WEEKS.map((w) => (
+                {academicWeeks.map((w) => (
                   <option key={w.week} value={w.week}>
                     {w.fullLabel}
                   </option>
@@ -1059,11 +1070,11 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
               {/* Phần 3: Học Sinh Cần Chép Phạt / Vi Phạm Nề Nếp */}
               <div>
                 <h2 className="text-xs font-black uppercase text-slate-800 mb-2">
-                  III. DANH SÁCH HỌC SINH CẦN RÈN LUYỆN &amp; CHÉP PHẠT NỘI QUY (TRỪ TRÊN 6Đ HOẶC LỖI TRƯỜNG)
+                  III. DANH SÁCH HỌC SINH CẦN RÈN LUYỆN &amp; CHÉP PHẠT NỘI QUY (TRỪ TRÊN {penaltyThreshold}Đ HOẶC LỖI TRƯỜNG)
                 </h2>
                 {penalizedStudents.length === 0 ? (
                   <div className="p-3 border border-slate-400 text-center text-xs font-medium italic text-slate-600">
-                    Tuần này toàn lớp nề nếp tốt, không có học sinh nào bị trừ trên 6 điểm hoặc vi phạm nội quy trường!
+                    Tuần này toàn lớp nề nếp tốt, không có học sinh nào bị trừ trên {penaltyThreshold} điểm hoặc vi phạm nội quy trường!
                   </div>
                 ) : (
                   <table className="w-full text-xs text-center border-collapse border border-slate-700">
@@ -1099,7 +1110,7 @@ export const PrintReportStudio: React.FC<PrintReportStudioProps> = ({
                               {reasons || 'Vi phạm nề nếp'}
                             </td>
                             <td className="border border-slate-700 py-1 px-3 font-semibold text-rose-900">
-                              {isSchoolFault ? 'Chép phạt x2 + Viết bản kiểm điểm' : 'Chép phạt nội quy'}
+                              {isSchoolFault ? `Chép phạt x${schoolMultiplier} + Viết bản kiểm điểm` : 'Chép phạt nội quy'}
                             </td>
                           </tr>
                         );

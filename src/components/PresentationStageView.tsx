@@ -18,8 +18,8 @@ import {
   readStoredPresentationState,
 } from '../services/presentationSync.ts';
 import {
-  ACADEMIC_MONTHS,
   detectAcademicMonthFromWeek,
+  getAcademicMonths,
   getAcademicWeekInfo,
 } from '../utils/academicWeeks.ts';
 import { sortStudentsByABC } from '../utils/vietnameseSorting.ts';
@@ -73,7 +73,7 @@ export const PresentationStageView: React.FC<PresentationStageViewProps> = ({
   const rootRef = useRef<HTMLDivElement>(null);
 
   const [standaloneState, setStandaloneState] = useState<PresentationState>(() =>
-    readStoredPresentationState(selectedClassId, currentWeek)
+    readStoredPresentationState(selectedClassId, currentWeek, systemConfig?.startDate)
   );
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -339,9 +339,10 @@ export const PresentationStageView: React.FC<PresentationStageViewProps> = ({
   }, [studentWeeklyRows, activeClass]);
 
   const monthlyGroupRankings = useMemo(() => {
+    const academicMonths = getAcademicMonths(systemConfig?.startDate);
     const monthInfo =
-      ACADEMIC_MONTHS.find((m) => m.month === state.month) ||
-      detectAcademicMonthFromWeek(state.week);
+      academicMonths.find((m) => m.month === state.month) ||
+      detectAcademicMonthFromWeek(state.week, systemConfig?.startDate);
     const targetWeeks = monthInfo.weeks;
     const monthRecs = records.filter((r) => targetWeeks.includes(r.week));
 
@@ -380,7 +381,7 @@ export const PresentationStageView: React.FC<PresentationStageViewProps> = ({
     }));
 
     return { monthInfo, rankedGroups };
-  }, [records, students, state.month, state.week, classBaseScore, activeClass]);
+  }, [records, students, state.month, state.week, classBaseScore, activeClass, systemConfig?.startDate]);
 
   const monthlyStudentSummary = useMemo(
     () =>
@@ -389,9 +390,10 @@ export const PresentationStageView: React.FC<PresentationStageViewProps> = ({
         records,
         state.month,
         state.week,
-        classBaseScore
+        classBaseScore,
+        systemConfig?.startDate
       ),
-    [students, records, state.month, state.week, classBaseScore]
+    [students, records, state.month, state.week, classBaseScore, systemConfig?.startDate]
   );
 
   const monthlyStudentDisplay = useMemo(() => {

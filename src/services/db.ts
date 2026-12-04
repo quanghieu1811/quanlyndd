@@ -261,14 +261,9 @@ export async function initializeDatabase(): Promise<void> {
           if (existingDoc) {
             const existingData = existingDoc.data();
             const updates: Record<string, any> = {};
-            if (existingData.displayName !== acc.displayName) {
-              updates.displayName = acc.displayName;
-            }
-            if (existingData.role !== acc.role) {
+            // Tuyệt đối không ghi đè displayName hoặc assignedGroup đã tùy biến về DEFAULT_ACCOUNTS
+            if (!existingData.role) {
               updates.role = acc.role;
-            }
-            if (existingData.assignedGroup !== acc.assignedGroup) {
-              updates.assignedGroup = acc.assignedGroup;
             }
             if (existingData.password && OLD_DEFAULT_PASSWORDS.includes(existingData.password)) {
               updates.password = deleteField();
@@ -289,53 +284,29 @@ export async function initializeDatabase(): Promise<void> {
       }
     }
 
-    // 2. Check and seed students only if empty to preserve user modifications & custom rosters
+    // 2. Check and seed students ONLY if collection is completely empty (never resurrect deleted/replaced students)
     const stuSnap = await getDocs(collection(db, STUDENTS_COLL));
     let currentStudentsList: Student[] = [];
-    
+
     if (stuSnap.empty) {
       const allStudents = getAllSchoolStudents();
-      const batch = writeBatch(db);
-      for (const stu of allStudents) {
-        batch.set(doc(db, STUDENTS_COLL, stu.id), stu);
+      const BATCH_SIZE = 400;
+      for (let i = 0; i < allStudents.length; i += BATCH_SIZE) {
+        const chunk = allStudents.slice(i, i + BATCH_SIZE);
+        const batch = writeBatch(db);
+        for (const stu of chunk) {
+          batch.set(doc(db, STUDENTS_COLL, stu.id), stripUndefinedDeep(stu));
+        }
+        await batch.commit();
       }
-      await batch.commit();
       currentStudentsList = allStudents;
     } else {
       currentStudentsList = stuSnap.docs.map((d) => ({ ...d.data(), id: d.id } as Student));
-
-      // Guarantee all 36 canonical 8A1 students (including hs_409 Nguyễn Thế Phong) are in db
-      const existing8A1Ids = new Set(currentStudentsList.filter((s) => (s.classId || '8A1') === '8A1').map((s) => s.id));
-      const missing8A1InDb = INITIAL_STUDENTS.filter((s) => !existing8A1Ids.has(s.id));
-      if (missing8A1InDb.length > 0) {
-        for (const missingStu of missing8A1InDb) {
-          const studentObj: Student = { ...missingStu, classId: '8A1' };
-          await setDoc(doc(db, STUDENTS_COLL, missingStu.id), studentObj, { merge: true });
-          currentStudentsList.push(studentObj);
-        }
-      }
-    }
-
-    // Guarantee all 36 canonical 8A1 students exist in Legacy DB (targetDb for 8A1)
-    const ldb = getLegacyDb();
-    if (ldb) {
-      try {
-        const lSnap = await getDocs(collection(ldb, STUDENTS_COLL));
-        const lExistingIds = new Set(lSnap.docs.map((d) => d.id));
-        for (const stu of INITIAL_STUDENTS) {
-          if (!lExistingIds.has(stu.id)) {
-            await setDoc(doc(ldb, STUDENTS_COLL, stu.id), { ...stu, classId: '8A1' }, { merge: true });
-          }
-        }
-      } catch (lErr) {
-        console.warn('Legacy DB student sync warning:', lErr);
-      }
     }
 
     // 2b. Auto-provision/sync PHHS accounts & credentials ONLY when signed in as verified Firebase Admin
     if (isFirebaseAdminSignedIn()) {
-      const allSchoolStudents = getAllSchoolStudents();
-      const studentsForPhhsSync = currentStudentsList.length > 0 ? currentStudentsList : allSchoolStudents;
+      const studentsForPhhsSync = !stuSnap.empty ? currentStudentsList : getAllSchoolStudents();
 
       for (const stu of studentsForPhhsSync) {
         const classId = stu.classId || '8A1';
@@ -404,32 +375,34 @@ export async function initializeDatabase(): Promise<void> {
       await rulesBatch.commit();
     }
 
-    // 2d. Remove any legacy sample data
-    const legacyDocReqIds = ['req_vang_mat', 'req_min_chung_khen_thuong', 'req_bhyt_thong_tin', 'req_cam_ket_ne_nep'];
-    for (const id of legacyDocReqIds) {
-      try { await deleteDoc(doc(db, PARENT_DOC_CONFIGS_COLL, id)); } catch (_) {}
-    }
+    if (isFirebaseAdminSignedIn()) {
+      // 2d. Remove any legacy sample data
+      const legacyDocReqIds = ['req_vang_mat', 'req_min_chung_khen_thuong', 'req_bhyt_thong_tin', 'req_cam_ket_ne_nep'];
+      for (const id of legacyDocReqIds) {
+        try { await deleteDoc(doc(db, PARENT_DOC_CONFIGS_COLL, id)); } catch (_) {}
+      }
 
-    const legacyConfIds = ['conf_1', 'conf_2', 'conf_3'];
-    for (const id of legacyConfIds) {
-      try { await deleteDoc(doc(db, STUDENT_CONFESSIONS_COLL, id)); } catch (_) {}
-    }
+      const legacyConfIds = ['conf_1', 'conf_2', 'conf_3'];
+      for (const id of legacyConfIds) {
+        try { await deleteDoc(doc(db, STUDENT_CONFESSIONS_COLL, id)); } catch (_) {}
+      }
 
-    // 3. Remove legacy default seeded notifications
-    const notifSnap = await getDocs(collection(db, NOTIFICATIONS_COLL));
-    const legacyTitles = [
-      'Hạn hoàn thành nhập điểm thi đua tuần',
-      'Kiểm tra nề nếp toàn trường - Đội Cờ Đỏ',
-      'Phong trào Thi đua Chào mừng 20/11',
-    ];
-    for (const docSnap of notifSnap.docs) {
-      const data = docSnap.data();
-      if (
-        legacyTitles.includes(data.title) ||
-        data.type === 'score_added' ||
-        data.type === 'score_deleted'
-      ) {
-        await deleteDoc(doc(db, NOTIFICATIONS_COLL, docSnap.id));
+      // 3. Remove legacy default seeded notifications
+      const notifSnap = await getDocs(collection(db, NOTIFICATIONS_COLL));
+      const legacyTitles = [
+        'Hạn hoàn thành nhập điểm thi đua tuần',
+        'Kiểm tra nề nếp toàn trường - Đội Cờ Đỏ',
+        'Phong trào Thi đua Chào mừng 20/11',
+      ];
+      for (const docSnap of notifSnap.docs) {
+        const data = docSnap.data();
+        if (
+          legacyTitles.includes(data.title) ||
+          data.type === 'score_added' ||
+          data.type === 'score_deleted'
+        ) {
+          await deleteDoc(doc(db, NOTIFICATIONS_COLL, docSnap.id));
+        }
       }
     }
   } catch (error) {
@@ -712,23 +685,26 @@ function getOtherClassNamesFor8A1(): Set<string> {
   return set;
 }
 
-// Fetch students strictly scoped by classId with anti-cross-class filtering
+// Fetch students strictly scoped by classId without resurrecting deleted defaults
 export async function getStudents(classId = '8A1'): Promise<Student[]> {
   const targetDb = getTargetDb(classId);
   const otherNames = classId === '8A1' ? getOtherClassNamesFor8A1() : new Set<string>();
   const map = new Map<string, Student>();
+  let collectionEmpty = false;
   try {
     const snap = await getDocs(collection(targetDb, STUDENTS_COLL));
+    collectionEmpty = snap.empty;
     snap.docs.forEach((d) => {
       const item = d.data() as Student;
       delete item.startWeek;
       if (!item.name || !String(item.name).trim()) return;
+      const hasExplicitClass = Boolean(item.classId);
       const assignedClass = item.classId || (targetDb === getLegacyDb() ? '8A1' : classId);
       const studentName = item.name ? item.name.trim().toLowerCase() : '';
       if (assignedClass === classId) {
-        if (classId === '8A1') {
+        if (classId === '8A1' && !hasExplicitClass) {
           if (otherNames.has(studentName)) return;
-          if (!d.id.startsWith('hs_') && !d.id.startsWith('stu_8a1_')) return;
+          if (!d.id.startsWith('hs_') && !d.id.startsWith('stu_8a1_') && !d.id.startsWith('stu_')) return;
         }
         map.set(d.id, {
           ...item,
@@ -740,93 +716,57 @@ export async function getStudents(classId = '8A1'): Promise<Student[]> {
     });
   } catch (e) {
     console.error('Error fetching students:', e);
-  }
-
-  // Safety net for 8A1: Guarantee all canonical 8A1 students (including hs_409 Nguyễn Thế Phong) are present
-  if (classId === '8A1') {
-    INITIAL_STUDENTS.forEach((initStu) => {
-      if (!map.has(initStu.id)) {
-        map.set(initStu.id, {
-          ...initStu,
-          classId: '8A1',
-          stt: getStudentCanonicalSTT(initStu),
-        });
-        setDoc(doc(targetDb, STUDENTS_COLL, initStu.id), { ...initStu, classId: '8A1' }, { merge: true }).catch(() => {});
-      }
-    });
+    if (classId === '8A1') {
+      return sortStudentsByABC(getAllSchoolStudents().filter((s) => (s.classId || '8A1') === '8A1'));
+    }
+    return [];
   }
 
   const list = Array.from(map.values());
-  if (list.length === 0 && classId === '8A1') {
+  if (list.length === 0 && collectionEmpty && classId === '8A1') {
     return sortStudentsByABC(getAllSchoolStudents().filter((s) => (s.classId || '8A1') === '8A1'));
   }
   return sortStudentsByABC(list);
 }
 
-// Subscribe to students in real-time strictly scoped by classId with anti-cross-class filtering
+// Subscribe to students in real-time strictly scoped by classId without resurrecting deleted students
 export function subscribeStudents(callback: (students: Student[]) => void, classId = '8A1'): () => void {
   const targetDb = getTargetDb(classId);
   const otherNames = classId === '8A1' ? getOtherClassNamesFor8A1() : new Set<string>();
-  const map = new Map<string, Student>();
-
-  const update = () => {
-    // Safety net for 8A1: Guarantee all canonical 8A1 students (including hs_409 Nguyễn Thế Phong) are present
-    if (classId === '8A1') {
-      INITIAL_STUDENTS.forEach((initStu) => {
-        if (!map.has(initStu.id)) {
-          map.set(initStu.id, {
-            ...initStu,
-            classId: '8A1',
-            stt: getStudentCanonicalSTT(initStu),
-          });
-          setDoc(doc(targetDb, STUDENTS_COLL, initStu.id), { ...initStu, classId: '8A1' }, { merge: true }).catch(() => {});
-        }
-      });
-    }
-
-    const list = Array.from(map.values());
-    if (list.length > 0) {
-      callback(sortStudentsByABC(list));
-    } else if (classId === '8A1') {
-      callback(sortStudentsByABC(getAllSchoolStudents().filter((s) => (s.classId || '8A1') === '8A1')));
-    } else {
-      callback([]);
-    }
-  };
 
   const q = collection(targetDb, STUDENTS_COLL);
   const unsub = onSnapshot(
     q,
     (snapshot) => {
-      snapshot.docChanges().forEach((change) => {
-        const item = { ...change.doc.data(), id: change.doc.id } as Student;
+      const nextMap = new Map<string, Student>();
+      snapshot.docs.forEach((d) => {
+        const item = { ...d.data(), id: d.id } as Student;
         delete item.startWeek;
-        if (!item.name || !String(item.name).trim()) {
-          map.delete(change.doc.id);
-          return;
-        }
+        if (!item.name || !String(item.name).trim()) return;
+        const hasExplicitClass = Boolean(item.classId);
         const assignedClass = item.classId || (targetDb === getLegacyDb() ? '8A1' : classId);
         const studentName = item.name ? item.name.trim().toLowerCase() : '';
         if (assignedClass === classId) {
-          if (classId === '8A1') {
-            if (otherNames.has(studentName) || (!change.doc.id.startsWith('hs_') && !change.doc.id.startsWith('stu_8a1_'))) {
-              map.delete(change.doc.id);
-              return;
-            }
+          if (classId === '8A1' && !hasExplicitClass) {
+            if (otherNames.has(studentName)) return;
+            if (!d.id.startsWith('hs_') && !d.id.startsWith('stu_8a1_') && !d.id.startsWith('stu_')) return;
           }
-          const formatted = {
+          nextMap.set(d.id, {
             ...item,
             classId: assignedClass,
             stt: getStudentCanonicalSTT(item),
-          };
-          if (change.type === 'removed') {
-            map.delete(change.doc.id);
-          } else {
-            map.set(change.doc.id, formatted);
-          }
+          });
         }
       });
-      update();
+
+      const list = Array.from(nextMap.values());
+      if (list.length > 0) {
+        callback(sortStudentsByABC(list));
+      } else if (snapshot.empty && classId === '8A1') {
+        callback(sortStudentsByABC(getAllSchoolStudents().filter((s) => (s.classId || '8A1') === '8A1')));
+      } else {
+        callback([]);
+      }
     },
     (err) => {
       console.error('Error in onSnapshot students:', err);
@@ -840,20 +780,21 @@ export function subscribeStudents(callback: (students: Student[]) => void, class
 
 // Add or update student
 export async function saveStudent(student: Student): Promise<void> {
-  const ref = doc(db, STUDENTS_COLL, student.id);
-  await setDoc(ref, student);
-  if (isClass8A1(student.classId)) {
-    mirrorToLegacy8A1(STUDENTS_COLL, student.id, student).catch(() => {});
+  const cleanStudent = stripUndefinedDeep(student);
+  const ref = doc(db, STUDENTS_COLL, cleanStudent.id);
+  await setDoc(ref, cleanStudent);
+  if (isClass8A1(cleanStudent.classId)) {
+    mirrorToLegacy8A1(STUDENTS_COLL, cleanStudent.id, cleanStudent).catch(() => {});
   }
 }
 
 // Add a new student
 export async function addStudent(studentData: Omit<Student, 'id'>): Promise<string> {
   const stuId = 'stu_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-  const student: Student = {
+  const student = stripUndefinedDeep({
     ...studentData,
     id: stuId,
-  };
+  }) as Student;
   await setDoc(doc(db, STUDENTS_COLL, stuId), student);
   if (isClass8A1(student.classId)) {
     mirrorToLegacy8A1(STUDENTS_COLL, stuId, student).catch(() => {});
@@ -863,21 +804,25 @@ export async function addStudent(studentData: Omit<Student, 'id'>): Promise<stri
 
 // Batch add students (e.g. Excel Import)
 export async function batchAddStudents(studentsList: Omit<Student, 'id'>[], classId = '8A1'): Promise<number> {
-  const batch = writeBatch(db);
+  const BATCH_SIZE = 400;
   let count = 0;
-  for (const item of studentsList) {
-    const stuId = 'stu_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7) + '_' + count;
-    const student: Student = {
-      ...item,
-      id: stuId,
-      classId: item.classId || classId,
-      baseScore: item.baseScore ?? 100,
-    };
-    const ref = doc(db, STUDENTS_COLL, stuId);
-    batch.set(ref, student);
-    count++;
+  for (let i = 0; i < studentsList.length; i += BATCH_SIZE) {
+    const chunk = studentsList.slice(i, i + BATCH_SIZE);
+    const batch = writeBatch(db);
+    for (const item of chunk) {
+      const stuId = 'stu_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7) + '_' + count;
+      const student = stripUndefinedDeep({
+        ...item,
+        id: stuId,
+        classId: item.classId || classId,
+        baseScore: item.baseScore ?? 100,
+      }) as Student;
+      const ref = doc(db, STUDENTS_COLL, stuId);
+      batch.set(ref, student);
+      count++;
+    }
+    await batch.commit();
   }
-  await batch.commit();
   return count;
 }
 
@@ -916,9 +861,31 @@ export async function batchReplaceClassStudents(studentsList: Omit<Student, 'id'
 // Update existing student
 export async function updateStudent(id: string, updates: Partial<Student>): Promise<void> {
   const ref = doc(db, STUDENTS_COLL, id);
-  await updateDoc(ref, updates);
+  const sanitized = stripUndefinedDeep(updates) as Record<string, any>;
+  if ('dob' in updates && (!updates.dob || !String(updates.dob).trim())) {
+    sanitized.dob = deleteField();
+  }
+  await updateDoc(ref, sanitized);
   if (isClass8A1(updates.classId)) {
-    mirrorToLegacy8A1(STUDENTS_COLL, id, updates).catch(() => {});
+    mirrorToLegacy8A1(STUDENTS_COLL, id, sanitized).catch(() => {});
+  }
+}
+
+// Batch update base scores for multiple students atomically
+export async function batchUpdateStudentsBaseScore(
+  items: Array<{ id: string; baseScore: number; classId: string }>
+): Promise<void> {
+  const BATCH_SIZE = 400;
+  for (let i = 0; i < items.length; i += BATCH_SIZE) {
+    const chunk = items.slice(i, i + BATCH_SIZE);
+    const batch = writeBatch(db);
+    for (const item of chunk) {
+      batch.update(doc(db, STUDENTS_COLL, item.id), {
+        baseScore: item.baseScore,
+        classId: item.classId,
+      });
+    }
+    await batch.commit();
   }
 }
 
@@ -1027,14 +994,50 @@ export function subscribeScoringRules(callback: (rules: RuleItem[]) => void, cla
   };
 }
 
+// Ensure a class's default rules are materialized in Firestore before adding or editing
+async function ensureClassScoringRulesSeeded(targetClassId: string): Promise<void> {
+  const rulesSnap = await getDocs(collection(db, SCORING_RULES_COLL));
+  const classRulesInDb = rulesSnap.docs.filter((d) => {
+    const data = d.data() as RuleItem;
+    return (data.classId || '8A1') === targetClassId;
+  });
+  if (classRulesInDb.length > 0) return;
+
+  const defaultRules = targetClassId === '6A1' ? ALL_DEFAULT_RULES_6A1 : ALL_DEFAULT_RULES;
+  const BATCH_SIZE = 400;
+  for (let i = 0; i < defaultRules.length; i += BATCH_SIZE) {
+    const chunk = defaultRules.slice(i, i + BATCH_SIZE);
+    const seedBatch = writeBatch(db);
+    for (const rule of chunk) {
+      const docId = `${rule.id}_${targetClassId}`;
+      const ref = doc(db, SCORING_RULES_COLL, docId);
+      seedBatch.set(ref, {
+        ...rule,
+        id: docId,
+        classId: targetClassId,
+        referenceDoc:
+          rule.category === 'school_penalty' || rule.referenceDoc === 'THCS Nguyễn Đăng Đạo'
+            ? 'THCS Nguyễn Đăng Đạo'
+            : targetClassId,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    await seedBatch.commit();
+  }
+}
+
 // Add a new scoring rule
 export async function addScoringRule(ruleData: Omit<RuleItem, 'id'>, classId = '8A1'): Promise<string> {
+  const targetClassId = ruleData.classId || classId || '8A1';
+  await ensureClassScoringRulesSeeded(targetClassId);
+
   const ruleId = 'rule_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-  const newRule: RuleItem = {
+  const newRule = stripUndefinedDeep({
     ...ruleData,
-    classId: ruleData.classId || classId,
+    classId: targetClassId,
     id: ruleId,
-  };
+    updatedAt: new Date().toISOString(),
+  }) as RuleItem;
   await setDoc(doc(db, SCORING_RULES_COLL, ruleId), newRule);
   if (isClass8A1(newRule.classId)) {
     mirrorToLegacy8A1(SCORING_RULES_COLL, ruleId, newRule).catch(() => {});
@@ -1050,17 +1053,44 @@ export async function addScoringRule(ruleData: Omit<RuleItem, 'id'>, classId = '
   return ruleId;
 }
 
-// Update existing scoring rule
-export async function updateScoringRule(id: string, updates: Partial<RuleItem>): Promise<void> {
-  await updateDoc(doc(db, SCORING_RULES_COLL, id), updates);
-  mirrorToLegacy8A1(SCORING_RULES_COLL, id, updates).catch(() => {});
+// Update existing scoring rule (auto-seeds class rules if previously using in-memory defaults)
+export async function updateScoringRule(
+  id: string,
+  updates: Partial<RuleItem>,
+  classId?: string
+): Promise<void> {
+  const targetClassId = updates.classId || classId || '8A1';
+  await ensureClassScoringRulesSeeded(targetClassId);
+
+  const directRef = doc(db, SCORING_RULES_COLL, id);
+  const directSnap = await getDoc(directRef);
+  let targetDocId = id;
+  if (!directSnap.exists()) {
+    const suffixedId = id.endsWith(`_${targetClassId}`) ? id : `${id}_${targetClassId}`;
+    const suffixedRef = doc(db, SCORING_RULES_COLL, suffixedId);
+    const suffixedSnap = await getDoc(suffixedRef);
+    if (suffixedSnap.exists()) {
+      targetDocId = suffixedId;
+    }
+  }
+
+  const sanitized = stripUndefinedDeep({
+    ...updates,
+    classId: targetClassId,
+    id: targetDocId,
+    updatedAt: new Date().toISOString(),
+  });
+  await setDoc(doc(db, SCORING_RULES_COLL, targetDocId), sanitized, { merge: true });
+  if (isClass8A1(targetClassId)) {
+    mirrorToLegacy8A1(SCORING_RULES_COLL, targetDocId, sanitized).catch(() => {});
+  }
   void recordAuditEvent({
     category: 'system',
     severity: 'info',
     action: 'scoring_rule_updated',
-    summary: `Cập nhật quy định điểm (${updates.title || id})`,
-    target: id,
-    classId: updates.classId,
+    summary: `Cập nhật quy định điểm (${updates.title || targetDocId})`,
+    target: targetDocId,
+    classId: targetClassId,
   });
 }
 
@@ -3045,15 +3075,21 @@ export async function deleteStudentConfession(id: string): Promise<boolean> {
 
 const CACHE_CONFIG_KEY = 'cached_school_system_config';
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object') return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
 function stripUndefinedDeep<T>(value: T): T {
   if (Array.isArray(value)) {
     return value
       .filter((item) => item !== undefined)
       .map((item) => stripUndefinedDeep(item)) as unknown as T;
   }
-  if (value !== null && typeof value === 'object') {
+  if (isPlainObject(value)) {
     const cleaned: Record<string, unknown> = {};
-    for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+    for (const [key, val] of Object.entries(value)) {
       if (val !== undefined) {
         cleaned[key] = stripUndefinedDeep(val);
       }
@@ -3276,7 +3312,8 @@ export async function ensureClassCadreAccounts(cls: SchoolClass): Promise<void> 
  * Cập nhật cấu hình hệ thống (atomic transaction, không bao giờ ghi đè trường đã tùy biến bằng mặc định)
  */
 export async function updateSystemConfig(
-  updates: Partial<SchoolSystemConfig>
+  updates: Partial<SchoolSystemConfig>,
+  options?: { preserveClassVisibility?: boolean }
 ): Promise<void> {
   const now = new Date().toISOString();
   const sanitizedUpdates = stripUndefinedDeep({
@@ -3293,10 +3330,31 @@ export async function updateSystemConfig(
       : null;
 
     if (existingData) {
-      tx.set(docRef, sanitizedUpdates, { merge: true });
+      let mergedUpdates = sanitizedUpdates;
+      if (
+        options?.preserveClassVisibility &&
+        Array.isArray(sanitizedUpdates.classes) &&
+        Array.isArray(existingData.classes)
+      ) {
+        const liveById = new Map(existingData.classes.map((c) => [c.id, c]));
+        mergedUpdates = {
+          ...sanitizedUpdates,
+          classes: sanitizedUpdates.classes.map((cls) => {
+            const live = liveById.get(cls.id);
+            if (!live) return cls;
+            return stripUndefinedDeep({
+              ...cls,
+              hiddenWeeks2_1: live.hiddenWeeks2_1,
+              hiddenMonths2_2: live.hiddenMonths2_2,
+              hiddenMonths2_3_2: live.hiddenMonths2_3_2,
+            });
+          }),
+        };
+      }
+      tx.set(docRef, mergedUpdates, { merge: true });
       return normalizeSystemConfig({
         ...existingData,
-        ...sanitizedUpdates,
+        ...mergedUpdates,
       });
     }
 

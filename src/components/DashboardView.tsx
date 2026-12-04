@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
 import { isWeekLocked } from '../services/db.ts';
 import { getAcademicWeekInfo } from '../utils/academicWeeks.ts';
+import { PRESENTATION_SLIDES } from '../services/presentationSync.ts';
 import { StudentWeeklyProgressModal } from './StudentWeeklyProgressModal.tsx';
 import {
   isGlobalRankingHidden,
@@ -172,7 +173,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       schoolPenaltiesPoints,
       warningStudentsCount: studentsWithWarning.length,
     };
-  }, [students, activeRecords]);
+  }, [students, activeRecords, systemConfig?.penaltyWarningThreshold]);
 
   // Group Rankings for Selected Scope
   const groupRankings = useMemo(() => {
@@ -384,7 +385,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return withRank.slice(0, 5);
   }, [students, activeRecords]);
 
-  // Students Needing Support / Warning (>6 points minus or school errors)
+  // Students Needing Support / Warning (> penaltyThreshold points minus or school errors)
+  const penaltyThreshold = systemConfig?.penaltyWarningThreshold || 6;
+  const schoolMultiplier = systemConfig?.schoolPenaltyMultiplier || 2;
+
   const needAttentionStudents = useMemo(() => {
     let list = students
       .map((stu) => {
@@ -398,14 +402,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           plus,
           net: plus - minus,
           schoolErrors,
-          isPenaltyWarning: minus > 6,
+          isPenaltyWarning: minus > penaltyThreshold,
         };
       })
       .filter((item) => item.minus > 0 || item.schoolErrors > 0);
 
     list.sort((a, b) => b.minus - a.minus);
     return list;
-  }, [students, activeRecords]);
+  }, [students, activeRecords, penaltyThreshold]);
 
   // Recent scores feed (last 8 visible records)
   const recentRecords = useMemo(() => {
@@ -418,7 +422,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // Scoring rules count breakdown
   const rulesBreakdown = useMemo(() => {
-    const total = rules.length || 114;
+    const total = rules.length;
     const rewards = rules.filter((r) => r.category === 'class_reward').length;
     const classPenalties = rules.filter((r) => r.category === 'class_penalty').length;
     const schoolPenalties = rules.filter((r) => r.category === 'school_penalty').length;
@@ -749,7 +753,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {isScopeHidden ? MASK_RANK : classStats.warningStudentsCount}
               </span>
             </div>
-            <span className="text-[10px] text-amber-700 mt-1 block">Bị trừ trên 6 điểm</span>
+            <span className="text-[10px] text-amber-700 mt-1 block">Bị trừ trên {penaltyThreshold} điểm</span>
           </div>
         </div>
       </div>
@@ -808,7 +812,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
 
                 <p className="text-xs text-slate-300 leading-relaxed mb-4">
-                  Chỉnh sửa thang điểm cộng/trừ, thêm quy định thi đua mới, cập nhật lỗi sao đỏ trường tính hệ số 2 hoặc khôi phục khung chuẩn ban đầu.
+                  Chỉnh sửa thang điểm cộng/trừ, thêm quy định thi đua mới, cập nhật lỗi sao đỏ trường tính hệ số {schoolMultiplier} hoặc khôi phục khung chuẩn ban đầu.
                 </p>
 
                 <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-black/20 border border-white/5 text-center text-xs mb-4">
@@ -821,7 +825,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <b className="text-sm font-mono text-white">{rulesBreakdown.classPenalties}</b>
                   </div>
                   <div>
-                    <span className="text-[10px] text-amber-400 block font-medium">Lỗi trường (x2)</span>
+                    <span className="text-[10px] text-amber-400 block font-medium">Lỗi trường (x{schoolMultiplier})</span>
                     <b className="text-sm font-mono text-white">{rulesBreakdown.schoolPenalties}</b>
                   </div>
                 </div>
@@ -904,7 +908,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <div>
                         <h3 className="text-sm font-bold text-white">Trình Chiếu Điểm (Extend)</h3>
                         <span className="text-xs text-sky-200/70">
-                          8 trang trình chiếu • Máy chiếu lớp
+                          {PRESENTATION_SLIDES.length} trang trình chiếu • Máy chiếu lớp
                         </span>
                       </div>
                     </div>
@@ -1395,7 +1399,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             )}
                             {!maskIdentity && item.isPenaltyWarning && (
                               <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-rose-600 text-white">
-                                Chép phạt (&gt;6đ)
+                                Chép phạt (&gt;{penaltyThreshold}đ)
                               </span>
                             )}
                           </div>

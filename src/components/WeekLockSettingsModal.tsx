@@ -12,7 +12,7 @@ import {
   lockAllWeeks,
   unlockAllWeeks,
 } from '../services/db.ts';
-import { ACADEMIC_WEEKS, ACADEMIC_MONTHS, getAcademicWeekInfo } from '../utils/academicWeeks.ts';
+import { formatFullDate, getAcademicWeeks, getAcademicMonths, getAcademicWeekInfo } from '../utils/academicWeeks.ts';
 import { DEFAULT_SCHOOL_CLASSES } from '../data/schoolClasses.ts';
 import {
   X,
@@ -74,14 +74,32 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
     };
   }, [isOpen]);
 
+  const schoolClasses = useMemo(
+    () => (systemConfig?.classes?.length ? systemConfig.classes : DEFAULT_SCHOOL_CLASSES),
+    [systemConfig]
+  );
+
+  const academicWeeks = useMemo(
+    () => getAcademicWeeks(systemConfig?.startDate),
+    [systemConfig?.startDate]
+  );
+  const firstWeekStartText = academicWeeks[0]
+    ? formatFullDate(academicWeeks[0].startDate)
+    : '07/09/2026';
+
+  const academicMonths = useMemo(
+    () => getAcademicMonths(systemConfig?.startDate),
+    [systemConfig?.startDate]
+  );
+
   const targetClass = useMemo(() => {
-    const list = systemConfig?.classes?.length ? systemConfig.classes : DEFAULT_SCHOOL_CLASSES;
-    return list.find((c) => c.id === selectedClassId) || list[0];
-  }, [systemConfig, selectedClassId]);
+    return schoolClasses.find((c) => c.id === selectedClassId) || schoolClasses[0];
+  }, [schoolClasses, selectedClassId]);
 
   // Bulk / Toggle data visibility handlers
   const handleToggleHide2_1 = async (weekNum: number) => {
     if (!targetClass) return;
+    setError(null);
     const current = targetClass.hiddenWeeks2_1 || [];
     const updated = current.includes(weekNum)
       ? current.filter((w) => w !== weekNum)
@@ -91,20 +109,30 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
       ...targetClass,
       hiddenWeeks2_1: updated,
     };
-    await saveSchoolClass(updatedClass);
+    try {
+      await saveSchoolClass(updatedClass);
+    } catch (err: any) {
+      setError(err?.message || 'Không thể lưu trạng thái ẩn/hiện Tuần ' + weekNum);
+    }
   };
 
   const handleBulkHide2_1 = async (hideAll: boolean) => {
     if (!targetClass) return;
-    const allWeeks = ACADEMIC_WEEKS.map((w) => w.week);
-    await saveSchoolClass({
-      ...targetClass,
-      hiddenWeeks2_1: hideAll ? allWeeks : [],
-    });
+    setError(null);
+    const allWeeks = academicWeeks.map((w) => w.week);
+    try {
+      await saveSchoolClass({
+        ...targetClass,
+        hiddenWeeks2_1: hideAll ? allWeeks : [],
+      });
+    } catch (err: any) {
+      setError(err?.message || 'Không thể cập nhật ẩn/hiện 35 tuần.');
+    }
   };
 
   const handleToggleHide2_2 = async (monthNum: number) => {
     if (!targetClass) return;
+    setError(null);
     const current = targetClass.hiddenMonths2_2 || [];
     const updated = current.includes(monthNum)
       ? current.filter((m) => m !== monthNum)
@@ -114,20 +142,30 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
       ...targetClass,
       hiddenMonths2_2: updated,
     };
-    await saveSchoolClass(updatedClass);
+    try {
+      await saveSchoolClass(updatedClass);
+    } catch (err: any) {
+      setError(err?.message || 'Không thể lưu trạng thái ẩn/hiện Tháng ' + monthNum);
+    }
   };
 
   const handleBulkHide2_2 = async (hideAll: boolean) => {
     if (!targetClass) return;
-    const allMonths = ACADEMIC_MONTHS.map((m) => m.month);
-    await saveSchoolClass({
-      ...targetClass,
-      hiddenMonths2_2: hideAll ? allMonths : [],
-    });
+    setError(null);
+    const allMonths = academicMonths.map((m) => m.month);
+    try {
+      await saveSchoolClass({
+        ...targetClass,
+        hiddenMonths2_2: hideAll ? allMonths : [],
+      });
+    } catch (err: any) {
+      setError(err?.message || 'Không thể cập nhật ẩn/hiện các tháng Mục 2.2.');
+    }
   };
 
   const handleToggleHide2_3_2 = async (monthNum: number) => {
     if (!targetClass) return;
+    setError(null);
     const current = targetClass.hiddenMonths2_3_2 || [];
     const updated = current.includes(monthNum)
       ? current.filter((m) => m !== monthNum)
@@ -137,16 +175,25 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
       ...targetClass,
       hiddenMonths2_3_2: updated,
     };
-    await saveSchoolClass(updatedClass);
+    try {
+      await saveSchoolClass(updatedClass);
+    } catch (err: any) {
+      setError(err?.message || 'Không thể lưu trạng thái ẩn/hiện Tháng ' + monthNum);
+    }
   };
 
   const handleBulkHide2_3_2 = async (hideAll: boolean) => {
     if (!targetClass) return;
-    const allMonths = ACADEMIC_MONTHS.map((m) => m.month);
-    await saveSchoolClass({
-      ...targetClass,
-      hiddenMonths2_3_2: hideAll ? allMonths : [],
-    });
+    setError(null);
+    const allMonths = academicMonths.map((m) => m.month);
+    try {
+      await saveSchoolClass({
+        ...targetClass,
+        hiddenMonths2_3_2: hideAll ? allMonths : [],
+      });
+    } catch (err: any) {
+      setError(err?.message || 'Không thể cập nhật ẩn/hiện các tháng Mục 2.3.2.');
+    }
   };
 
   // Confirmation dialog modal state (replacing window.confirm)
@@ -165,7 +212,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
   // Form states for selected week
   const currentConfig = weekLocks[selectedWeek];
   const isCurrentlyLocked = isWeekLocked(currentConfig);
-  const selectedWeekInfo = getAcademicWeekInfo(selectedWeek);
+  const selectedWeekInfo = getAcademicWeekInfo(selectedWeek, systemConfig?.startDate);
 
   const [autoLockEnabled, setAutoLockEnabled] = useState<boolean>(
     Boolean(currentConfig?.autoLockEnabled)
@@ -237,7 +284,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
   const handleSetPresetDeadline = (
     type: 'saturday_17' | 'saturday_21' | 'sunday_17' | 'sunday_21' | 'sunday_2359' | 'tonight_2359'
   ) => {
-    const weekInfo = getAcademicWeekInfo(selectedWeek);
+    const weekInfo = getAcademicWeekInfo(selectedWeek, systemConfig?.startDate);
     const start = new Date(weekInfo.startDate); // Monday 00:00:00
 
     let targetDate = new Date(start);
@@ -372,13 +419,13 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
 
     let targetWeeks: number[] = [];
     if (batchScope === 'all') {
-      targetWeeks = ACADEMIC_WEEKS.map((w) => w.week);
+      targetWeeks = academicWeeks.map((w) => w.week);
     } else if (batchScope === 'sem1') {
-      targetWeeks = ACADEMIC_WEEKS.slice(0, 18).map((w) => w.week);
+      targetWeeks = academicWeeks.slice(0, 18).map((w) => w.week);
     } else if (batchScope === 'sem2') {
-      targetWeeks = ACADEMIC_WEEKS.slice(18).map((w) => w.week);
+      targetWeeks = academicWeeks.slice(18).map((w) => w.week);
     } else if (batchScope === 'from_current') {
-      targetWeeks = ACADEMIC_WEEKS.filter((w) => w.week >= currentWeek).map((w) => w.week);
+      targetWeeks = academicWeeks.filter((w) => w.week >= currentWeek).map((w) => w.week);
     }
 
     if (targetWeeks.length === 0) {
@@ -395,7 +442,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
       const configsToSave: WeekLockConfig[] = [];
 
       for (const w of targetWeeks) {
-        const weekInfo = getAcademicWeekInfo(w);
+        const weekInfo = getAcademicWeekInfo(w, systemConfig?.startDate);
         const start = new Date(weekInfo.startDate);
 
         const deadlineDate = new Date(start);
@@ -468,13 +515,13 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
 
     let targetWeeks: number[] = [];
     if (batchScope === 'all') {
-      targetWeeks = ACADEMIC_WEEKS.map((w) => w.week);
+      targetWeeks = academicWeeks.map((w) => w.week);
     } else if (batchScope === 'sem1') {
-      targetWeeks = ACADEMIC_WEEKS.slice(0, 18).map((w) => w.week);
+      targetWeeks = academicWeeks.slice(0, 18).map((w) => w.week);
     } else if (batchScope === 'sem2') {
-      targetWeeks = ACADEMIC_WEEKS.slice(18).map((w) => w.week);
+      targetWeeks = academicWeeks.slice(18).map((w) => w.week);
     } else if (batchScope === 'from_current') {
-      targetWeeks = ACADEMIC_WEEKS.filter((w) => w.week >= currentWeek).map((w) => w.week);
+      targetWeeks = academicWeeks.filter((w) => w.week >= currentWeek).map((w) => w.week);
     }
 
     // Prioritize upcoming weeks from currentWeek for the 5-week preview
@@ -484,7 +531,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
     }
 
     return previewWeeks.slice(0, 5).map((w) => {
-      const weekInfo = getAcademicWeekInfo(w);
+      const weekInfo = getAcademicWeekInfo(w, systemConfig?.startDate);
       const start = new Date(weekInfo.startDate);
       const deadlineDate = new Date(start);
       if (batchDay === 'friday') {
@@ -510,7 +557,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
         isPast,
       };
     });
-  }, [batchScope, batchDay, batchTime, currentWeek]);
+  }, [batchScope, batchDay, batchTime, currentWeek, academicWeeks, systemConfig?.startDate]);
 
   // Quick toggle lock for current week
   const handleQuickToggleCurrentWeek = async () => {
@@ -627,17 +674,17 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
     let locked = 0;
     let open = 0;
     let scheduled = 0;
-    ACADEMIC_WEEKS.forEach((w) => {
+    academicWeeks.forEach((w) => {
       const cfg = weekLocks[w.week];
       if (isWeekLocked(cfg)) locked++;
       else if (cfg?.autoLockEnabled && cfg?.lockDeadline) scheduled++;
       else open++;
     });
-    return { locked, open, scheduled, total: 35 };
-  }, [weekLocks]);
+    return { locked, open, scheduled, total: academicWeeks.length };
+  }, [weekLocks, academicWeeks]);
 
   const filteredWeeksSem1 = useMemo(() => {
-    return ACADEMIC_WEEKS.slice(0, 18).filter((w) => {
+    return academicWeeks.slice(0, 18).filter((w) => {
       const cfg = weekLocks[w.week];
       const locked = isWeekLocked(cfg);
       const scheduled = Boolean(cfg?.autoLockEnabled && cfg?.lockDeadline && !locked);
@@ -646,10 +693,10 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
       if (gridFilter === 'scheduled') return scheduled;
       return true;
     });
-  }, [weekLocks, gridFilter]);
+  }, [weekLocks, gridFilter, academicWeeks]);
 
   const filteredWeeksSem2 = useMemo(() => {
-    return ACADEMIC_WEEKS.slice(18).filter((w) => {
+    return academicWeeks.slice(18).filter((w) => {
       const cfg = weekLocks[w.week];
       const locked = isWeekLocked(cfg);
       const scheduled = Boolean(cfg?.autoLockEnabled && cfg?.lockDeadline && !locked);
@@ -658,7 +705,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
       if (gridFilter === 'scheduled') return scheduled;
       return true;
     });
-  }, [weekLocks, gridFilter]);
+  }, [weekLocks, gridFilter, academicWeeks]);
 
   if (!isOpen) return null;
 
@@ -743,7 +790,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
             {(currentUser?.role === 'admin' || isAllPermitted) && onSelectClass && (
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-[11px] text-slate-500 font-medium">Chuyển lớp:</span>
-                {DEFAULT_SCHOOL_CLASSES.map((cls) => (
+                {schoolClasses.map((cls) => (
                   <button
                     key={cls.id}
                     type="button"
@@ -1093,15 +1140,15 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                       onChange={(e) => setSelectedWeek(parseInt(e.target.value, 10))}
                       className="rounded-xl border border-slate-300 bg-white py-1.5 px-3 text-xs font-bold text-blue-700 outline-none focus:border-blue-500 shadow-2xs cursor-pointer"
                     >
-                      <optgroup label="HỌC KỲ 1 (Tuần 1 – 18: Từ 07/09/2026)">
-                        {ACADEMIC_WEEKS.slice(0, 18).map((w) => (
+                      <optgroup label={`HỌC KỲ 1 (Tuần 1 – 18: Từ ${firstWeekStartText})`}>
+                        {academicWeeks.slice(0, 18).map((w) => (
                           <option key={w.week} value={w.week}>
                             {w.fullLabel} {w.week === currentWeek ? '⭐ (Hiện tại)' : ''}
                           </option>
                         ))}
                       </optgroup>
                       <optgroup label="HỌC KỲ 2 (Tuần 19 – 35)">
-                        {ACADEMIC_WEEKS.slice(18).map((w) => (
+                        {academicWeeks.slice(18).map((w) => (
                           <option key={w.week} value={w.week}>
                             {w.fullLabel} {w.week === currentWeek ? '⭐ (Hiện tại)' : ''}
                           </option>
@@ -1376,7 +1423,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                   Khi ẩn một tuần, Học sinh &amp; Phụ huynh sẽ không nhìn thấy điểm số và bảng xếp hạng thi đua 4 tổ của tuần đó (Mục 2.1).
                 </p>
                 <div className="grid grid-cols-5 sm:grid-cols-7 md:grid-cols-12 gap-1.5 pt-1">
-                  {ACADEMIC_WEEKS.map((wInfo) => {
+                  {academicWeeks.map((wInfo) => {
                     const w = wInfo.week;
                     const isHidden = targetClass?.hiddenWeeks2_1?.includes(w);
                     return (
@@ -1410,14 +1457,14 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">
-                      Đang ẩn {(targetClass?.hiddenMonths2_2 || []).length} / 9 tháng
+                      Đang ẩn {(targetClass?.hiddenMonths2_2 || []).length} / {academicMonths.length} tháng
                     </span>
                     <button
                       type="button"
                       onClick={() => handleBulkHide2_2(true)}
                       className="px-2 py-0.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 text-[10px] font-bold cursor-pointer transition"
                     >
-                      Ẩn 9 tháng
+                      Ẩn {academicMonths.length} tháng
                     </button>
                     <button
                       type="button"
@@ -1432,7 +1479,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                   Khi ẩn một tháng, Học sinh &amp; Phụ huynh sẽ không nhìn thấy tổng kết thi đua 4 tổ của tháng đó (Mục 2.2).
                 </p>
                 <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-2 pt-1">
-                  {ACADEMIC_MONTHS.map((mInfo) => {
+                  {academicMonths.map((mInfo) => {
                     const m = mInfo.month;
                     const isHidden = targetClass?.hiddenMonths2_2?.includes(m);
                     return (
@@ -1466,14 +1513,14 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-[11px] font-bold text-indigo-800 bg-indigo-100 px-2.5 py-0.5 rounded-full">
-                      Đang ẩn {(targetClass?.hiddenMonths2_3_2 || []).length} / 9 tháng
+                      Đang ẩn {(targetClass?.hiddenMonths2_3_2 || []).length} / {academicMonths.length} tháng
                     </span>
                     <button
                       type="button"
                       onClick={() => handleBulkHide2_3_2(true)}
                       className="px-2 py-0.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 text-[10px] font-bold cursor-pointer transition"
                     >
-                      Ẩn 9 tháng
+                      Ẩn {academicMonths.length} tháng
                     </button>
                     <button
                       type="button"
@@ -1488,7 +1535,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
                   Khi ẩn một tháng, Học sinh &amp; Phụ huynh sẽ không nhìn thấy Bảng vàng thi đua cá nhân 36 học sinh của tháng đó (Mục 2.3.2).
                 </p>
                 <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-2 pt-1">
-                  {ACADEMIC_MONTHS.map((mInfo) => {
+                  {academicMonths.map((mInfo) => {
                     const m = mInfo.month;
                     const isHidden = targetClass?.hiddenMonths2_3_2?.includes(m);
                     return (
@@ -1537,7 +1584,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2">
               <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                Tổng quan 35 tuần học năm 2026 – 2027:
+                Tổng quan 35 tuần học năm {systemConfig?.academicYear || '2026 – 2027'}:
               </span>
 
               {/* Grid Filter Buttons */}
@@ -1596,7 +1643,7 @@ export const WeekLockSettingsModal: React.FC<WeekLockSettingsModalProps> = ({
             {filteredWeeksSem1.length > 0 && (
               <div className="space-y-1">
                 <div className="text-[11px] font-bold text-blue-700 px-1 flex items-center justify-between">
-                  <span>HỌC KỲ 1 (Tuần 1 – 18: Từ 07/09/2026)</span>
+                  <span>HỌC KỲ 1 (Tuần 1 – 18: Từ {firstWeekStartText})</span>
                   <span className="text-[10px] text-slate-400 font-normal">{filteredWeeksSem1.length} tuần</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 max-h-44 overflow-y-auto pr-1">

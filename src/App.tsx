@@ -32,6 +32,7 @@ import {
   subscribeFeatureSuggestions,
   canApproveSupplementalRequests,
   DEFAULT_SYSTEM_CONFIG,
+  getCachedSystemConfig,
   finalizeAutoLock,
 } from './services/db.ts';
 import { Navbar } from './components/Navbar.tsx';
@@ -98,7 +99,9 @@ function MainContent() {
   const [activeTab, setActiveTabState] = useState<AppTab>(() => {
     return initialRoute.tab === 'mobile_scores' ? 'welcome' : initialRoute.tab;
   });
-  const [currentWeek, setCurrentWeek] = useState<number>(() => detectCurrentAcademicWeek());
+  const [currentWeek, setCurrentWeek] = useState<number>(() =>
+    detectCurrentAcademicWeek(new Date(), getCachedSystemConfig().startDate)
+  );
   const [students, setStudents] = useState<Student[]>([]);
   const [records, setRecords] = useState<PointRecord[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -119,7 +122,7 @@ function MainContent() {
   const [selectedClassId, setSelectedClassId] = useState<string>('8A1');
   const [isCityContestOpen, setIsCityContestOpen] = useState<boolean>(false);
 
-  const [systemConfig, setSystemConfig] = useState<SchoolSystemConfig>(DEFAULT_SYSTEM_CONFIG);
+  const [systemConfig, setSystemConfig] = useState<SchoolSystemConfig>(() => getCachedSystemConfig());
   const [isSystemSettingsOpen, setIsSystemSettingsOpen] = useState<boolean>(false);
   const [isSecurityCenterOpen, setIsSecurityCenterOpen] = useState<boolean>(false);
 
@@ -1229,12 +1232,14 @@ function MainContent() {
         rules={currentClassRules}
         onOpenEditRules={() => setIsRulesManagementOpen(true)}
         classId={selectedClassId}
+        schoolPenaltyMultiplier={systemConfig.schoolPenaltyMultiplier}
       />
       <RulesManagementModal
         isOpen={isRulesManagementOpen}
         onClose={() => setIsRulesManagementOpen(false)}
         rules={currentClassRules}
         classId={selectedClassId}
+        schoolPenaltyMultiplier={systemConfig.schoolPenaltyMultiplier}
       />
       <StudentManagementModal
         isOpen={isStudentManagementOpen}

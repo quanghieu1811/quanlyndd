@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext.tsx';
 import { Student, WeekLockConfig, SupplementalScoreRequest } from '../types.ts';
 import { createSupplementalScoreRequest, isWeekLocked } from '../services/db.ts';
-import { ACADEMIC_WEEKS } from '../utils/academicWeeks.ts';
+import { getAcademicWeeks } from '../utils/academicWeeks.ts';
 import { sortStudentsByABC } from '../utils/vietnameseSorting.ts';
 import {
   X,
@@ -26,6 +26,7 @@ interface RequestSupplementalScoreModalProps {
   students?: Student[];
   weekLocks?: Record<number, WeekLockConfig>;
   existingRequests?: SupplementalScoreRequest[];
+  startDate?: string;
   onSubmitted?: (created: SupplementalScoreRequest) => void;
 }
 
@@ -52,8 +53,10 @@ export const RequestSupplementalScoreModal: React.FC<RequestSupplementalScoreMod
   students = [],
   weekLocks = {},
   existingRequests = [],
+  startDate,
   onSubmitted,
 }) => {
+  const academicWeeks = useMemo(() => getAcademicWeeks(startDate), [startDate]);
   const { currentUser } = useAuth();
   const effectiveGroup = currentUser?.assignedGroup || defaultGroup || 1;
   const effectiveClassId = currentUser?.classId || classId || '8A1';
@@ -231,7 +234,7 @@ export const RequestSupplementalScoreModal: React.FC<RequestSupplementalScoreMod
                 onChange={(e) => setWeek(Number(e.target.value))}
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 px-3 font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-blue-500"
               >
-                {ACADEMIC_WEEKS.map((w) => {
+                {academicWeeks.map((w) => {
                   const locked = isWeekLocked(weekLocks[w.week]);
                   return (
                     <option key={w.week} value={w.week}>

@@ -1,6 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { SchoolClass, SchoolSystemConfig } from '../types.ts';
-import { updateSystemConfig, resetSystemConfig, DEFAULT_SYSTEM_CONFIG } from '../services/db.ts';
+import {
+  updateSystemConfig,
+  resetSystemConfig,
+  DEFAULT_SYSTEM_CONFIG,
+  saveSchoolClass,
+  deleteSchoolClass,
+  addCustomSubject,
+  updateCustomSubject,
+  deleteCustomSubject,
+} from '../services/db.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import {
   X,
@@ -49,6 +58,8 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
   const [formData, setFormData] = useState<SchoolSystemConfig>(systemConfig);
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string>('Đã lưu cấu hình thành công!');
+  const [isDirty, setIsDirty] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
 
   // Class editing state
@@ -89,18 +100,32 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
     })),
   });
 
-  // Only sync formData when modal transitions from closed -> open so background snapshots don't discard unsaved edits
+  const showSaveToast = (msg: string) => {
+    setSaveMessage(msg);
+    setSaveSuccess(true);
+    setTimeout(() => setSaveSuccess(false), 2500);
+  };
+
+  const updateFormFields = (updater: (prev: SchoolSystemConfig) => SchoolSystemConfig) => {
+    setIsDirty(true);
+    setFormData(updater);
+  };
+
+  // Sync formData when modal opens, and keep in sync with live server config while user hasn't made unsaved edits
   useEffect(() => {
     const wasOpen = wasOpenRef.current;
     wasOpenRef.current = isOpen;
     if (isOpen && !wasOpen) {
       setFormData(cloneConfig(systemConfig));
+      setIsDirty(false);
       setSaveSuccess(false);
       setShowResetConfirm(false);
       setIsAddingClass(false);
       setEditingClass(null);
+    } else if (isOpen && !isDirty) {
+      setFormData(cloneConfig(systemConfig));
     }
-  }, [isOpen, systemConfig]);
+  }, [isOpen, systemConfig, isDirty]);
 
   if (!isOpen) return null;
 
@@ -109,11 +134,22 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
       alert('Chỉ có Quản trị viên (Admin) mới có quyền thay đổi cài đặt hệ thống.');
       return;
     }
+    const trimmedSchoolName = (formData.schoolName || '').trim();
+    if (!trimmedSchoolName) {
+      alert('Tên trường đầy đủ không được để trống.');
+      return;
+    }
     try {
       setIsSaving(true);
-      await updateSystemConfig(formData);
-      setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 2500);
+      const payload: SchoolSystemConfig = {
+        ...formData,
+        schoolName: trimmedSchoolName,
+        schoolShortName: (formData.schoolShortName || '').trim() || trimmedSchoolName,
+      };
+      await updateSystemConfig(payload, { preserveClassVisibility: true });
+      setFormData(cloneConfig(payload));
+      setIsDirty(false);
+      showSaveToast('Đã lưu cấu hình thành công!');
     } catch (err) {
       console.error('Error saving system config:', err);
       alert('Không thể lưu cấu hình. Vui lòng kiểm tra kết nối mạng!');
@@ -131,9 +167,9 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
       setIsSaving(true);
       await resetSystemConfig();
       setFormData(cloneConfig(DEFAULT_SYSTEM_CONFIG));
+      setIsDirty(false);
       setShowResetConfirm(false);
-      setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 2500);
+      showSaveToast('Đã khôi phục cấu hình mặc định!');
     } catch (err) {
       console.error('Error resetting system config:', err);
       alert('Không thể khôi phục mặc định.');
@@ -178,7 +214,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
     setIsAddingClass(false);
   };
 
-  const handleSaveClass = () => {
+  const handleSaveClass = async () => {
     const rawId = classForm.id.trim().toUpperCase();
     if (currentUser?.role !== 'admin' && !canManageClass(rawId)) {
       alert(`Bạn không có quyền lưu thay đổi cho lớp ${rawId}.`);
@@ -198,21 +234,29 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
       totalStudents: Number(classForm.totalStudents) || 36,
     };
 
-    let updatedClasses = [...formData.classes];
-    const existingIndex = updatedClasses.findIndex((c) => c.id === rawId);
-
-    if (existingIndex >= 0) {
-      updatedClasses[existingIndex] = newClassItem;
-    } else {
-      updatedClasses.push(newClassItem);
+    try {
+      setIsSaving(true);
+      await saveSchoolClass(newClassItem);
+      const updatedClasses = [...formData.classes];
+      const existingIndex = updatedClasses.findIndex((c) => c.id === rawId);
+      if (existingIndex >= 0) {
+        updatedClasses[existingIndex] = { ...updatedClasses[existingIndex], ...newClassItem };
+      } else {
+        updatedClasses.push(newClassItem);
+      }
+      setFormData((prev) => ({ ...prev, classes: updatedClasses }));
+      setIsAddingClass(false);
+      setEditingClass(null);
+      showSaveToast(`Đã lưu thông tin Lớp ${rawId}!`);
+    } catch (err) {
+      console.error('Error saving class:', err);
+      alert('Không thể lưu thông tin lớp học lên hệ thống. Vui lòng thử lại!');
+    } finally {
+      setIsSaving(false);
     }
-
-    setFormData((prev) => ({ ...prev, classes: updatedClasses }));
-    setIsAddingClass(false);
-    setEditingClass(null);
   };
 
-  const handleDeleteClass = (classId: string) => {
+  const handleDeleteClass = async (classId: string) => {
     if (currentUser?.role !== 'admin') {
       alert('Chỉ có Quản trị viên (Admin) mới có quyền xóa lớp học.');
       return;
@@ -222,62 +266,126 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
       return;
     }
     if (confirm(`Bạn có chắc muốn xóa lớp ${classId} khỏi danh sách cấu hình?`)) {
-      const updatedClasses = formData.classes.filter((c) => c.id !== classId);
-      setFormData((prev) => ({ ...prev, classes: updatedClasses }));
-      if (selectedClassId === classId && onSelectClass && updatedClasses.length > 0) {
-        onSelectClass(updatedClasses[0].id);
+      try {
+        setIsSaving(true);
+        await deleteSchoolClass(classId);
+        const updatedClasses = formData.classes.filter((c) => c.id !== classId);
+        setFormData((prev) => ({ ...prev, classes: updatedClasses }));
+        if (selectedClassId === classId && onSelectClass && updatedClasses.length > 0) {
+          onSelectClass(updatedClasses[0].id);
+        }
+        showSaveToast(`Đã xóa Lớp ${classId}!`);
+      } catch (err) {
+        console.error('Error deleting class:', err);
+        alert('Không thể xóa lớp học khỏi hệ thống.');
+      } finally {
+        setIsSaving(false);
       }
     }
   };
 
   // Subject Handlers
-  const handleAddSubject = () => {
+  const handleAddSubject = async () => {
+    if (currentUser?.role !== 'admin') {
+      alert('Chỉ có Quản trị viên (Admin) mới có quyền thêm môn học.');
+      return;
+    }
     const trimmed = newSubjectInput.trim();
     if (!trimmed) return;
     if (formData.subjects.includes(trimmed)) {
       alert('Môn học này đã có trong danh mục!');
       return;
     }
-    setFormData((prev) => ({
-      ...prev,
-      subjects: [...prev.subjects, trimmed],
-    }));
-    setNewSubjectInput('');
+    try {
+      setIsSaving(true);
+      await addCustomSubject(trimmed);
+      setFormData((prev) => ({
+        ...prev,
+        subjects: [...prev.subjects, trimmed],
+      }));
+      setNewSubjectInput('');
+      showSaveToast(`Đã thêm môn "${trimmed}"!`);
+    } catch (err) {
+      console.error('Error adding subject:', err);
+      alert('Không thể thêm môn học lên hệ thống.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleRemoveSubject = (subjectName: string) => {
+  const handleRemoveSubject = async (subjectName: string) => {
+    if (currentUser?.role !== 'admin') {
+      alert('Chỉ có Quản trị viên (Admin) mới có quyền xóa môn học.');
+      return;
+    }
     if (formData.subjects.length <= 1) {
       alert('Cần có ít nhất 1 môn học trong hệ thống!');
       return;
     }
-    const nextSubjects = formData.subjects.filter((s) => s !== subjectName);
-    let nextDefault = formData.defaultSubject;
-    if (nextDefault === subjectName) {
-      nextDefault = nextSubjects[0] || 'Toán';
+    try {
+      setIsSaving(true);
+      await deleteCustomSubject(subjectName);
+      const nextSubjects = formData.subjects.filter((s) => s !== subjectName);
+      let nextDefault = formData.defaultSubject;
+      if (nextDefault === subjectName) {
+        nextDefault = nextSubjects[0] || 'Toán';
+      }
+      setFormData((prev) => ({
+        ...prev,
+        subjects: nextSubjects,
+        defaultSubject: nextDefault,
+      }));
+      showSaveToast(`Đã xóa môn "${subjectName}"!`);
+    } catch (err) {
+      console.error('Error removing subject:', err);
+      alert('Không thể xóa môn học khỏi hệ thống.');
+    } finally {
+      setIsSaving(false);
     }
-    setFormData((prev) => ({
-      ...prev,
-      subjects: nextSubjects,
-      defaultSubject: nextDefault,
-    }));
   };
 
-  const handleSaveEditSubject = (index: number) => {
+  const handleSaveEditSubject = async (index: number) => {
+    if (currentUser?.role !== 'admin') {
+      alert('Chỉ có Quản trị viên (Admin) mới có quyền sửa tên môn học.');
+      return;
+    }
     const trimmed = editingSubjectValue.trim();
     if (!trimmed) return;
     const oldName = formData.subjects[index];
-    const nextSubjects = [...formData.subjects];
-    nextSubjects[index] = trimmed;
-    let nextDefault = formData.defaultSubject;
-    if (nextDefault === oldName) {
-      nextDefault = trimmed;
+    try {
+      setIsSaving(true);
+      await updateCustomSubject(oldName, trimmed);
+      const nextSubjects = [...formData.subjects];
+      nextSubjects[index] = trimmed;
+      let nextDefault = formData.defaultSubject;
+      if (nextDefault === oldName) {
+        nextDefault = trimmed;
+      }
+      setFormData((prev) => ({
+        ...prev,
+        subjects: nextSubjects,
+        defaultSubject: nextDefault,
+      }));
+      setEditingSubjectIndex(null);
+      showSaveToast(`Đã cập nhật môn "${trimmed}"!`);
+    } catch (err) {
+      console.error('Error updating subject:', err);
+      alert('Không thể cập nhật tên môn học lên hệ thống.');
+    } finally {
+      setIsSaving(false);
     }
-    setFormData((prev) => ({
-      ...prev,
-      subjects: nextSubjects,
-      defaultSubject: nextDefault,
-    }));
-    setEditingSubjectIndex(null);
+  };
+
+  const handleDefaultSubjectChange = async (nextDefault: string) => {
+    updateFormFields((prev) => ({ ...prev, defaultSubject: nextDefault }));
+    if (currentUser?.role === 'admin') {
+      try {
+        await updateSystemConfig({ defaultSubject: nextDefault }, { preserveClassVisibility: true });
+        showSaveToast(`Đã đặt "${nextDefault}" làm môn mặc định!`);
+      } catch (err) {
+        console.error('Error saving defaultSubject:', err);
+      }
+    }
   };
 
   return (
@@ -389,7 +497,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   <input
                     type="text"
                     value={formData.schoolName}
-                    onChange={(e) => setFormData({ ...formData, schoolName: e.target.value })}
+                    onChange={(e) => updateFormFields((prev) => ({ ...prev, schoolName: e.target.value }))}
                     placeholder="Ví dụ: Trường THCS Nguyễn Đăng Đạo"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                   />
@@ -402,7 +510,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   <input
                     type="text"
                     value={formData.schoolShortName}
-                    onChange={(e) => setFormData({ ...formData, schoolShortName: e.target.value })}
+                    onChange={(e) => updateFormFields((prev) => ({ ...prev, schoolShortName: e.target.value }))}
                     placeholder="Ví dụ: THCS NGUYỄN ĐĂNG ĐẠO"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                   />
@@ -415,7 +523,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   <input
                     type="text"
                     value={formData.academicYear}
-                    onChange={(e) => setFormData({ ...formData, academicYear: e.target.value })}
+                    onChange={(e) => updateFormFields((prev) => ({ ...prev, academicYear: e.target.value }))}
                     placeholder="Ví dụ: 2026 - 2027"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                   />
@@ -428,7 +536,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   <input
                     type="text"
                     value={formData.locationName}
-                    onChange={(e) => setFormData({ ...formData, locationName: e.target.value })}
+                    onChange={(e) => updateFormFields((prev) => ({ ...prev, locationName: e.target.value }))}
                     placeholder="Ví dụ: Bắc Ninh, Hà Nội, TP. Hồ Chí Minh..."
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                   />
@@ -440,7 +548,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   </label>
                   <select
                     value={formData.currentSemester}
-                    onChange={(e) => setFormData({ ...formData, currentSemester: Number(e.target.value) as 1 | 2 })}
+                    onChange={(e) => updateFormFields((prev) => ({ ...prev, currentSemester: Number(e.target.value) as 1 | 2 }))}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                   >
                     <option value={1}>Học kỳ 1 (Tuần 1 – 18)</option>
@@ -455,7 +563,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   <input
                     type="date"
                     value={formData.startDate}
-                    onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                    onChange={(e) => updateFormFields((prev) => ({ ...prev, startDate: e.target.value }))}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
                   />
                   <span className="text-[10px] text-slate-400 mt-1 block">
@@ -470,7 +578,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   <input
                     type="text"
                     value={formData.slogan}
-                    onChange={(e) => setFormData({ ...formData, slogan: e.target.value })}
+                    onChange={(e) => updateFormFields((prev) => ({ ...prev, slogan: e.target.value }))}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                   />
                 </div>
@@ -482,7 +590,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   <input
                     type="text"
                     value={formData.motto}
-                    onChange={(e) => setFormData({ ...formData, motto: e.target.value })}
+                    onChange={(e) => updateFormFields((prev) => ({ ...prev, motto: e.target.value }))}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                   />
                 </div>
@@ -496,7 +604,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     min={1}
                     max={50}
                     value={formData.penaltyWarningThreshold}
-                    onChange={(e) => setFormData({ ...formData, penaltyWarningThreshold: Number(e.target.value) || 6 })}
+                    onChange={(e) => updateFormFields((prev) => ({ ...prev, penaltyWarningThreshold: Number(e.target.value) || 6 }))}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                   />
                   <span className="text-[10px] text-slate-400 mt-1 block">
@@ -510,7 +618,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   </label>
                   <select
                     value={formData.schoolPenaltyMultiplier}
-                    onChange={(e) => setFormData({ ...formData, schoolPenaltyMultiplier: Number(e.target.value) || 2 })}
+                    onChange={(e) => updateFormFields((prev) => ({ ...prev, schoolPenaltyMultiplier: Number(e.target.value) || 2 }))}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                   >
                     <option value={1}>x1 (Không nhân hệ số)</option>
@@ -526,7 +634,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   <select
                     value={formData.idleTimeoutMinutes ?? 20}
                     onChange={(e) =>
-                      setFormData({ ...formData, idleTimeoutMinutes: Number(e.target.value) })
+                      updateFormFields((prev) => ({ ...prev, idleTimeoutMinutes: Number(e.target.value) }))
                     }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                   >
@@ -564,7 +672,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                         type="checkbox"
                         className="sr-only peer"
                         checked={formData.hideRankingScores || false}
-                        onChange={(e) => setFormData({ ...formData, hideRankingScores: e.target.checked })}
+                        onChange={(e) => updateFormFields((prev) => ({ ...prev, hideRankingScores: e.target.checked }))}
                       />
                       <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
                     </label>
@@ -944,7 +1052,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                 <span className="font-bold text-slate-700 dark:text-slate-300">Môn học mặc định khi mở form nhập điểm:</span>
                 <select
                   value={formData.defaultSubject}
-                  onChange={(e) => setFormData({ ...formData, defaultSubject: e.target.value })}
+                  onChange={(e) => handleDefaultSubjectChange(e.target.value)}
                   className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-blue-700 dark:text-blue-400 outline-none cursor-pointer"
                 >
                   {formData.subjects.map((sub) => (
@@ -1062,7 +1170,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     <input
                       type="checkbox"
                       checked={formData.showContestBadge}
-                      onChange={(e) => setFormData({ ...formData, showContestBadge: e.target.checked })}
+                      onChange={(e) => updateFormFields((prev) => ({ ...prev, showContestBadge: e.target.checked }))}
                       className="sr-only peer"
                     />
                     <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600" />
@@ -1077,7 +1185,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     <input
                       type="text"
                       value={formData.contestBadgeTitle}
-                      onChange={(e) => setFormData({ ...formData, contestBadgeTitle: e.target.value })}
+                      onChange={(e) => updateFormFields((prev) => ({ ...prev, contestBadgeTitle: e.target.value }))}
                       placeholder="Ví dụ: Dự án KHKT Cấp Thành Phố"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                     />
@@ -1095,7 +1203,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                 <textarea
                   rows={3}
                   value={formData.teacherDefaultNote}
-                  onChange={(e) => setFormData({ ...formData, teacherDefaultNote: e.target.value })}
+                  onChange={(e) => updateFormFields((prev) => ({ ...prev, teacherDefaultNote: e.target.value }))}
                   placeholder="Nhập lời nhận xét mẫu..."
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-medium focus:ring-2 focus:ring-blue-500 outline-none resize-none leading-relaxed"
                 />
@@ -1141,7 +1249,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             {saveSuccess && (
               <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1 animate-in fade-in">
                 <CheckCircle2 className="w-4 h-4" />
-                Đã lưu cấu hình thành công!
+                {saveMessage}
               </span>
             )}
 

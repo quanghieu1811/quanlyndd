@@ -69,33 +69,41 @@ export function getAcademicWeekInfo(week: number, customStartDateStr?: string): 
   };
 }
 
-/**
- * Danh sách toàn bộ 35 tuần học (với tuần 1 đến 18 là Học kỳ 1)
- */
-export const ACADEMIC_WEEKS: AcademicWeekInfo[] = Array.from({ length: 35 }, (_, i) =>
-  getAcademicWeekInfo(i + 1)
-);
+export function getAcademicWeeks(customStartDateStr?: string): AcademicWeekInfo[] {
+  return Array.from({ length: 35 }, (_, i) =>
+    getAcademicWeekInfo(i + 1, customStartDateStr)
+  );
+}
 
 /**
- * Tự động xác định tuần học hiện tại dựa trên ngày thực tế
+ * Danh sách toàn bộ 35 tuần học mặc định (với tuần 1 đến 18 là Học kỳ 1)
  */
-export function detectCurrentAcademicWeek(date: Date = new Date()): number {
+export const ACADEMIC_WEEKS: AcademicWeekInfo[] = getAcademicWeeks();
+
+/**
+ * Tự động xác định tuần học hiện tại dựa trên ngày thực tế và ngày bắt đầu năm học
+ */
+export function detectCurrentAcademicWeek(
+  date: Date = new Date(),
+  customStartDateStr?: string
+): number {
   const time = date.getTime();
-  const firstWeek = getAcademicWeekInfo(1);
+  const weeks = customStartDateStr ? getAcademicWeeks(customStartDateStr) : ACADEMIC_WEEKS;
+  const firstWeek = weeks[0];
 
-  // Nếu trước ngày 07/09/2026, mặc định là Tuần 1
+  // Nếu trước ngày bắt đầu Tuần 1, mặc định là Tuần 1
   if (time < firstWeek.startDate.getTime()) {
     return 1;
   }
 
-  for (const w of ACADEMIC_WEEKS) {
+  for (const w of weeks) {
     if (time >= w.startDate.getTime() && time <= w.endDate.getTime()) {
       return w.week;
     }
   }
 
   // Nếu quá tuần 35, giữ tuần 35
-  const lastWeek = ACADEMIC_WEEKS[ACADEMIC_WEEKS.length - 1];
+  const lastWeek = weeks[weeks.length - 1];
   if (time > lastWeek.endDate.getTime()) {
     return 35;
   }
@@ -127,14 +135,15 @@ const MONTH_THEMES: Record<number, { theme: string; semester: 1 | 2 }> = {
 };
 
 /**
- * Tạo danh sách các tháng học 2026-2027 theo quy tắc chuẩn:
+ * Tạo danh sách các tháng học theo ngày bắt đầu năm học và quy tắc chuẩn:
  * "Ngày đầu tiên của tuần (Thứ 2) thuộc tháng nào thì toàn bộ tuần đó thuộc về tháng ấy."
  */
-function buildAcademicMonths(): AcademicMonthInfo[] {
-  // Gom các tuần theo tháng của ngày Thứ Hai (startDate)
+export function getAcademicMonths(customStartDateStr?: string): AcademicMonthInfo[] {
+  const weeks = customStartDateStr ? getAcademicWeeks(customStartDateStr) : ACADEMIC_WEEKS;
   const monthMap = new Map<string, { month: number; year: number; weeks: number[] }>();
+  const encounteredKeys: string[] = [];
 
-  for (const weekInfo of ACADEMIC_WEEKS) {
+  for (const weekInfo of weeks) {
     const monday = weekInfo.startDate;
     const m = monday.getMonth() + 1;
     const y = monday.getFullYear();
@@ -142,22 +151,26 @@ function buildAcademicMonths(): AcademicMonthInfo[] {
 
     if (!monthMap.has(key)) {
       monthMap.set(key, { month: m, year: y, weeks: [] });
+      encounteredKeys.push(key);
     }
     monthMap.get(key)!.weeks.push(weekInfo.week);
   }
 
-  // Danh sách thứ tự các tháng trong năm học (Tháng 9/2026 -> Tháng 5/2027)
-  const orderedKeys = [
-    '2026-9',
-    '2026-10',
-    '2026-11',
-    '2026-12',
-    '2027-1',
-    '2027-2',
-    '2027-3',
-    '2027-4',
-    '2027-5',
-  ];
+  const firstMonday = weeks[0].startDate;
+  const startMonthIdx = firstMonday.getMonth();
+  const startYear = firstMonday.getFullYear();
+
+  const orderedKeys: string[] = [];
+  for (let offset = 0; offset < 9; offset++) {
+    const totalMonths = startMonthIdx + offset;
+    const y = startYear + Math.floor(totalMonths / 12);
+    const m = (totalMonths % 12) + 1;
+    const key = `${y}-${m}`;
+    if (!orderedKeys.includes(key)) orderedKeys.push(key);
+  }
+  for (const k of encounteredKeys) {
+    if (!orderedKeys.includes(k)) orderedKeys.push(k);
+  }
 
   return orderedKeys.map((key) => {
     const data = monthMap.get(key) || {
@@ -177,7 +190,7 @@ function buildAcademicMonths(): AcademicMonthInfo[] {
 
     const config = MONTH_THEMES[data.month] || {
       theme: 'Thi đua Dạy tốt - Học tốt',
-      semester: (data.year === 2026 || (data.year === 2027 && data.month === 1 && lastWeek <= 18) ? 1 : 2) as 1 | 2,
+      semester: (data.weeks.length > 0 && lastWeek <= 18 ? 1 : 2) as 1 | 2,
     };
 
     return {
@@ -194,24 +207,28 @@ function buildAcademicMonths(): AcademicMonthInfo[] {
 }
 
 /**
- * Danh sách 9 tháng của năm học 2026 - 2027 theo quy tắc ngày Thứ 2 đầu tuần
+ * Danh sách các tháng học mặc định
  */
-export const ACADEMIC_MONTHS: AcademicMonthInfo[] = buildAcademicMonths();
+export const ACADEMIC_MONTHS: AcademicMonthInfo[] = getAcademicMonths();
 
 /**
  * Lấy thông tin tháng học tương ứng với một tuần cụ thể:
  * Dựa trên ngày Thứ 2 đầu tuần (startDate) của tuần đó.
  */
-export function detectAcademicMonthFromWeek(week: number): AcademicMonthInfo {
+export function detectAcademicMonthFromWeek(
+  week: number,
+  customStartDateStr?: string
+): AcademicMonthInfo {
   const safeWeek = Math.max(1, Math.min(35, week));
-  const weekInfo = getAcademicWeekInfo(safeWeek);
+  const weekInfo = getAcademicWeekInfo(safeWeek, customStartDateStr);
   const mondayMonth = weekInfo.startDate.getMonth() + 1;
   const mondayYear = weekInfo.startDate.getFullYear();
+  const months = customStartDateStr ? getAcademicMonths(customStartDateStr) : ACADEMIC_MONTHS;
 
-  const found = ACADEMIC_MONTHS.find(
+  const found = months.find(
     (m) => m.month === mondayMonth && m.year === mondayYear
   );
 
-  return found || ACADEMIC_MONTHS.find((m) => m.weeks.includes(safeWeek)) || ACADEMIC_MONTHS[0];
+  return found || months.find((m) => m.weeks.includes(safeWeek)) || months[0];
 }
 

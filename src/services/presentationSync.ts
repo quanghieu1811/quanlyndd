@@ -119,13 +119,15 @@ const VALID_SLIDE_IDS = new Set<PresentationSlideId>(
 
 export function createDefaultPresentationState(
   classId = '8A1',
-  week = detectCurrentAcademicWeek()
+  week?: number,
+  customStartDateStr?: string
 ): PresentationState {
-  const month = detectAcademicMonthFromWeek(week).month;
+  const resolvedWeek = week ?? detectCurrentAcademicWeek(new Date(), customStartDateStr);
+  const month = detectAcademicMonthFromWeek(resolvedWeek, customStartDateStr).month;
   return {
     slide: 'group_1',
     classId,
-    week,
+    week: resolvedWeek,
     month,
     stageTheme: 'dark',
     fontScale: 'large',
@@ -145,9 +147,14 @@ export function createDefaultPresentationState(
 
 export function readStoredPresentationState(
   fallbackClassId = '8A1',
-  fallbackWeek = detectCurrentAcademicWeek()
+  fallbackWeek?: number,
+  customStartDateStr?: string
 ): PresentationState {
-  const defaults = createDefaultPresentationState(fallbackClassId, fallbackWeek);
+  const defaults = createDefaultPresentationState(
+    fallbackClassId,
+    fallbackWeek,
+    customStartDateStr
+  );
   if (typeof window === 'undefined') return defaults;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);

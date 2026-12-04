@@ -2,11 +2,10 @@ import React, { useState, useRef, useMemo } from 'react';
 import { Student, PointRecord, SchoolSystemConfig, SchoolClass } from '../types.ts';
 import { sortStudentsByABC } from '../utils/vietnameseSorting.ts';
 import {
-  ACADEMIC_WEEKS,
-  ACADEMIC_MONTHS,
-  detectCurrentAcademicWeek,
   detectAcademicMonthFromWeek,
+  getAcademicMonths,
   getAcademicWeekInfo,
+  getAcademicWeeks,
 } from '../utils/academicWeeks.ts';
 import { useTheme } from '../context/ThemeContext.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
@@ -80,8 +79,21 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
   // Active sub-tab in Export Studio: default to print_reports for instant access to official A4 reports
   const [activeTemplate, setActiveTemplate] = useState<PosterType>('print_reports');
 
+  const academicWeeks = useMemo(
+    () => getAcademicWeeks(systemConfig?.startDate),
+    [systemConfig?.startDate]
+  );
+  const academicMonths = useMemo(
+    () => getAcademicMonths(systemConfig?.startDate),
+    [systemConfig?.startDate]
+  );
+  const penaltyThreshold = systemConfig?.penaltyWarningThreshold || 6;
+  const schoolMultiplier = systemConfig?.schoolPenaltyMultiplier || 2;
+
   // Selected Scope: Month or Week
-  const [selectedMonth, setSelectedMonth] = useState<number>(() => detectAcademicMonthFromWeek(currentWeek).month);
+  const [selectedMonth, setSelectedMonth] = useState<number>(() =>
+    detectAcademicMonthFromWeek(currentWeek, systemConfig?.startDate).month
+  );
   const [selectedWeek, setSelectedWeek] = useState<number>(currentWeek);
   const [posterTheme, setPosterTheme] = useState<PosterTheme>('royal_gold');
   const [exportQuality, setExportQuality] = useState<number>(4); // 4 = Ultra 4K, 2.5 = 2K HD
@@ -96,16 +108,16 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
 
   // Month info
   const monthInfo = useMemo(() => {
-    return ACADEMIC_MONTHS.find((m) => m.month === selectedMonth) || ACADEMIC_MONTHS[0];
-  }, [selectedMonth]);
+    return academicMonths.find((m) => m.month === selectedMonth) || academicMonths[0];
+  }, [academicMonths, selectedMonth]);
 
-  // Index of selected month in ACADEMIC_MONTHS
+  // Index of selected month in academicMonths
   const currentMonthIdx = useMemo(() => {
-    return ACADEMIC_MONTHS.findIndex((m) => m.month === selectedMonth);
-  }, [selectedMonth]);
+    return academicMonths.findIndex((m) => m.month === selectedMonth);
+  }, [academicMonths, selectedMonth]);
 
   // Preceding month info (tháng liền kề trước đó)
-  const prevMonthInfo = currentMonthIdx > 0 ? ACADEMIC_MONTHS[currentMonthIdx - 1] : null;
+  const prevMonthInfo = currentMonthIdx > 0 ? academicMonths[currentMonthIdx - 1] : null;
 
   // Week info
   const weekInfo = useMemo(() => {
@@ -700,7 +712,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
     const penalized = weeklyStudentRankings
       .filter(
         (s) =>
-          s.minus > 6 ||
+          s.minus > penaltyThreshold ||
           weekRecs.some(
             (r) =>
               (r.studentId === s.student.id || r.studentName === s.student.name) &&
@@ -718,13 +730,13 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
           'Điểm trừ': s.minus,
           'Lỗi chi tiết': stuRecs.map((r) => r.ruleTitle || r.reason).join('; '),
           'Hình thức phạt': stuRecs.some((r) => r.category === 'school_penalty')
-            ? 'Chép phạt x2 + Viết kiểm điểm'
+            ? `Chép phạt x${schoolMultiplier} + Viết kiểm điểm`
             : 'Chép phạt nội quy',
         };
       });
 
     const wsPenalized = XLSX.utils.json_to_sheet(
-      penalized.length > 0 ? penalized : [{ 'Thông báo': 'Tuần này không có học sinh bị trừ trên 6đ hoặc lỗi trường' }]
+      penalized.length > 0 ? penalized : [{ 'Thông báo': `Tuần này không có học sinh bị trừ trên ${penaltyThreshold}đ hoặc lỗi trường` }]
     );
     XLSX.utils.book_append_sheet(wb, wsPenalized, 'Hoc_Sinh_Chep_Phat');
 
@@ -992,7 +1004,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
                     onChange={(e) => setSelectedMonth(Number(e.target.value))}
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2.5 px-3 text-xs font-bold outline-none cursor-pointer"
                   >
-                    {ACADEMIC_MONTHS.map((m) => (
+                    {academicMonths.map((m) => (
                       <option key={m.month} value={m.month}>
                         {m.label} ({m.weekRangeText})
                       </option>
@@ -1009,7 +1021,7 @@ export const ExportStudioView: React.FC<ExportStudioViewProps> = ({
                     onChange={(e) => setSelectedWeek(Number(e.target.value))}
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 py-2.5 px-3 text-xs font-bold outline-none cursor-pointer"
                   >
-                    {ACADEMIC_WEEKS.map((w) => (
+                    {academicWeeks.map((w) => (
                       <option key={w.week} value={w.week}>
                         {w.fullLabel}
                       </option>

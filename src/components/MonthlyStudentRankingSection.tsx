@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Student, PointRecord, SchoolClass, SchoolSystemConfig } from '../types.ts';
-import { ACADEMIC_MONTHS, AcademicMonthInfo, detectAcademicMonthFromWeek } from '../utils/academicWeeks.ts';
+import { AcademicMonthInfo, detectAcademicMonthFromWeek, getAcademicMonths } from '../utils/academicWeeks.ts';
 import { getStudentCanonicalSTT } from '../utils/vietnameseSorting.ts';
 import { useTheme } from '../context/ThemeContext.tsx';
 import { saveSchoolClass } from '../services/db.ts';
@@ -91,10 +91,15 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
   const className = selectedClass?.name || (students[0]?.classId ? `Lớp ${students[0].classId}` : 'Lớp 8A1');
   const classIdLabel = selectedClass?.id || students[0]?.classId || '8A1';
 
+  const academicMonths = useMemo(
+    () => getAcademicMonths(systemConfig?.startDate),
+    [systemConfig?.startDate]
+  );
+
   // Current month default
   const defaultMonth = useMemo(() => {
-    return detectAcademicMonthFromWeek(currentWeek).month;
-  }, [currentWeek]);
+    return detectAcademicMonthFromWeek(currentWeek, systemConfig?.startDate).month;
+  }, [currentWeek, systemConfig?.startDate]);
 
   const [selectedMonth, setSelectedMonth] = useState<number>(defaultMonth);
   const [groupFilter, setGroupFilter] = useState<number | 'all'>('all');
@@ -103,15 +108,15 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
 
   // Active month info
   const activeMonthInfo: AcademicMonthInfo = useMemo(() => {
-    return ACADEMIC_MONTHS.find((m) => m.month === selectedMonth) || ACADEMIC_MONTHS[0];
-  }, [selectedMonth]);
+    return academicMonths.find((m) => m.month === selectedMonth) || academicMonths[0];
+  }, [academicMonths, selectedMonth]);
 
-  // Index of active month in ACADEMIC_MONTHS
+  // Index of active month in academicMonths
   const currentMonthIdx = useMemo(() => {
-    return ACADEMIC_MONTHS.findIndex((m) => m.month === selectedMonth);
-  }, [selectedMonth]);
+    return academicMonths.findIndex((m) => m.month === selectedMonth);
+  }, [academicMonths, selectedMonth]);
 
-  const prevMonthInfo = currentMonthIdx > 0 ? ACADEMIC_MONTHS[currentMonthIdx - 1] : null;
+  const prevMonthInfo = currentMonthIdx > 0 ? academicMonths[currentMonthIdx - 1] : null;
 
   const isMonthHiddenBySetting = Boolean(selectedClass?.hiddenMonths2_3_2?.includes(selectedMonth));
   const isMonthHidden = isMonthHidden2_3_2ForUser(selectedMonth, selectedClass, isTeacherOrAdmin);
@@ -492,15 +497,15 @@ export const MonthlyStudentRankingSection: React.FC<MonthlyStudentRankingSection
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
                 className="bg-transparent font-bold text-xs text-slate-800 dark:text-slate-100 py-1.5 px-2 outline-none cursor-pointer"
               >
-                <optgroup label="HỌC KỲ 1 (2026)">
-                  {ACADEMIC_MONTHS.slice(0, 4).map((m) => (
+                <optgroup label={`HỌC KỲ 1 (${academicMonths[0]?.year || 2026})`}>
+                  {academicMonths.slice(0, 4).map((m) => (
                     <option key={m.month} value={m.month}>
                       {m.label} ({m.weekRangeText}) {m.month === defaultMonth ? '⭐ Hiện tại' : ''}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="HỌC KỲ 2 (2027)">
-                  {ACADEMIC_MONTHS.slice(4).map((m) => (
+                <optgroup label={`HỌC KỲ 2 (${academicMonths[4]?.year || 2027})`}>
+                  {academicMonths.slice(4).map((m) => (
                     <option key={m.month} value={m.month}>
                       {m.label} ({m.weekRangeText}) {m.month === defaultMonth ? '⭐ Hiện tại' : ''}
                     </option>

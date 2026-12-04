@@ -49,6 +49,7 @@ interface AddPointModalProps {
   rules?: RuleItem[];
   availableSubjects?: string[];
   defaultSubject?: string;
+  schoolPenaltyMultiplier?: number;
   onSuccess?: (addedCount: number) => void;
 }
 
@@ -93,6 +94,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
   rules = [],
   availableSubjects,
   defaultSubject = 'Toán',
+  schoolPenaltyMultiplier = 2,
   onSuccess,
 }) => {
   const { currentUser, isAllPermitted, canManageGroup, canManageClass } = useAuth();
@@ -171,7 +173,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
   // 1. Lỗi gì / Thưởng gì
   const [faultOrReward, setFaultOrReward] = useState<string>('');
   // 2. Môn nào
-  const [subject, setSubject] = useState<string>('Toán');
+  const [subject, setSubject] = useState<string>(defaultSubject || 'Toán');
   const [customSubject, setCustomSubject] = useState<string>('');
   // 3. Thứ mấy (can select multiple days for multi-entry)
   const getTodayDefault = () => {
@@ -223,7 +225,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
     }
   }, [isOpen, targetStudent, preselectedStudents, sortedStudentsInGroup]);
 
-  // Reset queue when modal is closed
+  // Reset queue & sync defaultSubject when modal closes or defaultSubject changes while closed
   React.useEffect(() => {
     if (!isOpen) {
       setQueuedItems([]);
@@ -232,10 +234,11 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
       setFaultOrReward('');
       setRuleTitle('');
       setSelectedRuleId(null);
+      setSubject(defaultSubject || 'Toán');
       setCustomSubject('');
       setSelectedDays([getTodayDefault()]);
     }
-  }, [isOpen]);
+  }, [isOpen, defaultSubject]);
 
   if (!isOpen) return null;
 
@@ -405,7 +408,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
           pointType,
           points: Number(points),
           category,
-          multiplier: activeTab === 'penalty_school' ? 2 : 1,
+          multiplier: activeTab === 'penalty_school' ? schoolPenaltyMultiplier : 1,
           ruleTitle:
             ruleTitle ||
             (pointType === 'plus' ? 'Cộng điểm thi đua' : 'Trừ điểm vi phạm'),
@@ -428,7 +431,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
     setRuleTitle('');
     setSelectedRuleId(null);
     if (!keepSubject) {
-      setSubject('Toán');
+      setSubject(defaultSubject || 'Toán');
       setCustomSubject('');
     }
     if (!keepDay) {
@@ -489,7 +492,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
             pointType,
             points: Number(points),
             category,
-            multiplier: activeTab === 'penalty_school' ? 2 : 1,
+            multiplier: activeTab === 'penalty_school' ? schoolPenaltyMultiplier : 1,
             ruleTitle:
               ruleTitle ||
               (pointType === 'plus' ? 'Cộng điểm thi đua' : 'Trừ điểm vi phạm'),
@@ -519,7 +522,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
               pointType,
               points: Number(points),
               category,
-              multiplier: activeTab === 'penalty_school' ? 2 : 1,
+              multiplier: activeTab === 'penalty_school' ? schoolPenaltyMultiplier : 1,
               ruleTitle:
                 ruleTitle ||
                 (pointType === 'plus' ? 'Cộng điểm thi đua' : 'Trừ điểm vi phạm'),
@@ -887,7 +890,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                     }`}
                   >
                     <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">Lỗi Trường (x2)</span>
+                    <span className="truncate">Lỗi Trường (x{schoolPenaltyMultiplier})</span>
                   </button>
 
                   <button
@@ -975,7 +978,7 @@ export const AddPointModal: React.FC<AddPointModalProps> = ({
                                 <span className="truncate">{rule.title}</span>
                               </div>
                               <span className="text-purple-600 dark:text-purple-300 text-[11px] block truncate mt-0.5">
-                                Trường phạt {Math.round(rule.points / (rule.multiplier || 2))}đ • Tính lớp x{rule.multiplier || 2} = -{rule.points}đ
+                                Trường phạt {Math.round(rule.points / (rule.multiplier || schoolPenaltyMultiplier))}đ • Tính lớp x{rule.multiplier || schoolPenaltyMultiplier} = -{rule.points}đ
                               </span>
                             </div>
                             <span className="shrink-0 font-black text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-950/60 px-2.5 py-1 rounded-lg border border-purple-200 dark:border-purple-800">

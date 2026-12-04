@@ -182,6 +182,9 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
     return sortStudentsByABC(students.filter((s) => s.group === groupNumber));
   }, [students, groupNumber]);
 
+  const penaltyThreshold = systemConfig?.penaltyWarningThreshold || 6;
+  const schoolMultiplier = systemConfig?.schoolPenaltyMultiplier || 2;
+
   // Compute points and ranking within the group for currentWeek
   const studentRows = useMemo(() => {
     // 1. Calculate points
@@ -198,7 +201,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
       const classBaseScore = selectedClass?.baseScore ?? 100;
       const baseScore = currentWeek >= (stu.startWeek || 1) ? (stu.baseScore ?? classBaseScore) : 0;
       const totalScore = baseScore + totalPlus - totalMinus;
-      const isPenaltyWarning = totalMinus > 6; // PDF: "Bị trừ trên 6 điểm / tuần: Chép phạt"
+      const isPenaltyWarning = totalMinus > penaltyThreshold;
       const schoolPenalties = studentRecords.filter((r) => r.category === 'school_penalty');
 
       return {
@@ -225,7 +228,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
         rankInGroup: rankIndex + 1,
       };
     });
-  }, [groupStudents, records, currentWeek, groupNumber]);
+  }, [groupStudents, records, currentWeek, groupNumber, selectedClass?.baseScore, penaltyThreshold]);
 
   // Group aggregate statistics
   const groupStats = useMemo(() => {
@@ -1334,7 +1337,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
         {/* Table footer note */}
         <div className="p-3 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 gap-2">
           <span>
-            * Ghi chú: Học sinh bị trừ trên 6 điểm/tuần sẽ phải chép phạt theo đúng nội quy Lớp {classId}.
+            * Ghi chú: Học sinh bị trừ trên {penaltyThreshold} điểm/tuần sẽ phải chép phạt theo đúng nội quy Lớp {classId}.
           </span>
           <span>
             Đang hiển thị {filteredStudentRows.length} thành viên của Tổ {groupNumber}
@@ -1361,6 +1364,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
         rules={rules}
         availableSubjects={systemConfig?.subjects}
         defaultSubject={systemConfig?.defaultSubject}
+        schoolPenaltyMultiplier={schoolMultiplier}
         onSuccess={(addedCount) => {
           if (isBulkAddMode) {
             setSelectedStudentIds([]);
@@ -1473,6 +1477,7 @@ export const GroupScoreView: React.FC<GroupScoreViewProps> = ({
         students={students}
         weekLocks={weekLocks}
         existingRequests={supplementalRequests}
+        startDate={systemConfig?.startDate}
       />
     </div>
   );

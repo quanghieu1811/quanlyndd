@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
 import { WeekLockConfig } from '../types.ts';
 import { isWeekLocked } from '../services/db.ts';
-import { ACADEMIC_WEEKS, getAcademicWeekInfo } from '../utils/academicWeeks.ts';
+import { formatFullDate, getAcademicWeekInfo, getAcademicWeeks } from '../utils/academicWeeks.ts';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
 import {
   School,
@@ -165,6 +165,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const currentWeekConfig = weekLocks[currentWeek];
   const isLocked = isWeekLocked(currentWeekConfig);
+  const academicWeeks = React.useMemo(
+    () => getAcademicWeeks(systemConfig?.startDate),
+    [systemConfig?.startDate]
+  );
+  const firstWeekStartText = academicWeeks[0]
+    ? formatFullDate(academicWeeks[0].startDate)
+    : '07/09/2026';
   const currentWeekInfo = getAcademicWeekInfo(currentWeek, systemConfig?.startDate);
 
   return (
@@ -306,15 +313,15 @@ export const Navbar: React.FC<NavbarProps> = ({
               onChange={(e) => setCurrentWeek(parseInt(e.target.value, 10))}
               className="bg-transparent font-bold text-blue-700 outline-none cursor-pointer text-xs pr-1"
             >
-              <optgroup label="HỌC KỲ 1 (Tuần 1 – 18: từ 07/09/2026)">
-                {ACADEMIC_WEEKS.slice(0, 18).map((w) => (
+              <optgroup label={`HỌC KỲ 1 (Tuần 1 – 18: từ ${firstWeekStartText})`}>
+                {academicWeeks.slice(0, 18).map((w) => (
                   <option key={w.week} value={w.week}>
                     {w.fullLabel}
                   </option>
                 ))}
               </optgroup>
               <optgroup label="HỌC KỲ 2 (Tuần 19 – 35)">
-                {ACADEMIC_WEEKS.slice(18).map((w) => (
+                {academicWeeks.slice(18).map((w) => (
                   <option key={w.week} value={w.week}>
                     {w.fullLabel}
                   </option>

@@ -75,6 +75,8 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
     return Math.max(currentWeek, maxRec, 4);
   }, [records, currentWeek]);
 
+  const penaltyThreshold = systemConfig?.penaltyWarningThreshold || 6;
+
   // Compute stats across weeks for this student
   const weeklyData = useMemo(() => {
     if (!student) return [];
@@ -116,11 +118,11 @@ export const StudentWeeklyProgressModal: React.FC<StudentWeeklyProgressModalProp
         groupAvg: isWeekHidden ? null : groupAvg,
         rankInGroup,
         recordsCount: stuRecords.length,
-        isWarning: !isWeekHidden && minus > 6,
+        isWarning: !isWeekHidden && minus > penaltyThreshold,
       });
     }
     return data;
-  }, [student, maxActiveWeek, records, students, hiddenWeeksSet]);
+  }, [student, maxActiveWeek, records, students, hiddenWeeksSet, penaltyThreshold]);
 
   // Overall stats (excluding hidden weeks for non-teachers)
   const overallKPI = useMemo(() => {

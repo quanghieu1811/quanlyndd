@@ -16,6 +16,7 @@ interface RulesHandbookModalProps {
   rules?: RuleItem[];
   onOpenEditRules?: () => void;
   classId?: string;
+  schoolPenaltyMultiplier?: number;
 }
 
 export const RulesHandbookModal: React.FC<RulesHandbookModalProps> = ({
@@ -24,6 +25,7 @@ export const RulesHandbookModal: React.FC<RulesHandbookModalProps> = ({
   rules = [],
   onOpenEditRules,
   classId = '8A1',
+  schoolPenaltyMultiplier = 2,
 }) => {
   const { isAllPermitted } = useAuth();
   const [activeTab, setActiveTab] = useState<'reward' | 'penalty_class' | 'penalty_school'>('reward');
@@ -81,7 +83,7 @@ export const RulesHandbookModal: React.FC<RulesHandbookModalProps> = ({
                 Sổ tay Quy chế Thi đua &amp; Khung điểm Lớp {classId}
               </h2>
               <p className="text-xs text-slate-500">
-                Căn cứ Nội quy Lớp {classId} &amp; Quy định THCS Nguyễn Đăng Đạo (Các lỗi trường tính hệ số 2)
+                Căn cứ Nội quy Lớp {classId} &amp; Quy định THCS Nguyễn Đăng Đạo (Các lỗi trường tính hệ số {schoolPenaltyMultiplier})
               </p>
             </div>
           </div>
@@ -142,7 +144,7 @@ export const RulesHandbookModal: React.FC<RulesHandbookModalProps> = ({
               }`}
             >
               <ShieldAlert className="w-4 h-4 text-purple-600" />
-              {classId === '6A1' ? 'Lỗi Trường (0)' : `Lỗi Trường (Hệ số x2) (${schoolPenaltyRules.length})`}
+              {classId === '6A1' ? 'Lỗi Trường (0)' : `Lỗi Trường (Hệ số x${schoolPenaltyMultiplier}) (${schoolPenaltyRules.length})`}
             </button>
           </div>
 

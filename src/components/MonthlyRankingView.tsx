@@ -2,9 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { Student, PointRecord, SchoolClass, SchoolSystemConfig } from '../types.ts';
 import { StudentWeeklyProgressModal } from './StudentWeeklyProgressModal.tsx';
 import {
-  ACADEMIC_MONTHS,
   AcademicMonthInfo,
   detectAcademicMonthFromWeek,
+  getAcademicMonths,
 } from '../utils/academicWeeks.ts';
 import { saveSchoolClass } from '../services/db.ts';
 import {
@@ -78,10 +78,15 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
   const className = selectedClass?.name || (students[0]?.classId ? `Lớp ${students[0].classId}` : 'Lớp 8A1');
   const classNameUpper = className.toUpperCase();
 
+  const academicMonths = useMemo(
+    () => getAcademicMonths(systemConfig?.startDate),
+    [systemConfig?.startDate]
+  );
+
   // Default to month matching currentWeek
   const initialMonth = useMemo(() => {
-    return detectAcademicMonthFromWeek(currentWeek).month;
-  }, [currentWeek]);
+    return detectAcademicMonthFromWeek(currentWeek, systemConfig?.startDate).month;
+  }, [currentWeek, systemConfig?.startDate]);
 
   const [selectedMonth, setSelectedMonth] = useState<number>(initialMonth);
   const [selectedStudentForProgress, setSelectedStudentForProgress] = useState<Student | null>(null);
@@ -92,10 +97,10 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
 
   const activeMonthInfo: AcademicMonthInfo = useMemo(() => {
     return (
-      ACADEMIC_MONTHS.find((m) => m.month === selectedMonth) ||
-      ACADEMIC_MONTHS[0]
+      academicMonths.find((m) => m.month === selectedMonth) ||
+      academicMonths[0]
     );
-  }, [selectedMonth]);
+  }, [academicMonths, selectedMonth]);
 
   // Filter records belonging to the selected academic month excluding hidden weeks for non-admin/teacher
   const monthRecords = useMemo(() => {
@@ -405,7 +410,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-blue-600" />
-              Chọn tháng thi đua trong năm học 2026 - 2027:
+              Chọn tháng thi đua trong năm học {systemConfig?.academicYear || '2026 - 2027'}:
             </span>
             <span className="text-[11px] text-slate-400">
               Chủ đề: <b className="text-slate-700">{activeMonthInfo.theme}</b>
@@ -413,7 +418,7 @@ export const MonthlyRankingView: React.FC<MonthlyRankingViewProps> = ({
           </div>
 
           <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1.5 sm:gap-2">
-            {ACADEMIC_MONTHS.map((m) => {
+            {academicMonths.map((m) => {
               const isSelected = m.month === selectedMonth;
               const hasCurrentWeek = m.weeks.includes(currentWeek);
 

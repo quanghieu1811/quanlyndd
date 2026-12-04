@@ -87,6 +87,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
   const classBase = selectedClass?.baseScore ?? 100;
   const className = selectedClass?.name || `Lớp ${selectedClassId}`;
   const classNameUpper = className.toUpperCase();
+  const penaltyThreshold = systemConfig?.penaltyWarningThreshold || 6;
 
   // Filter records based on view scope and visible weeks for user
   const targetRecords = useMemo(() => {
@@ -182,7 +183,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
         plus,
         minus,
         score,
-        isPenalized: minus > 6,
+        isPenalized: minus > penaltyThreshold,
       };
     });
 
@@ -192,9 +193,9 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
       rank: sorted.findIndex((s) => s.score === item.score && s.plus === item.plus) + 1,
     }));
     return withRank.slice(0, 5);
-  }, [students, targetRecords, classBase, viewScope, currentWeek, effectiveHideData, hiddenWeeksSet]);
+  }, [students, targetRecords, classBase, viewScope, currentWeek, effectiveHideData, hiddenWeeksSet, penaltyThreshold]);
 
-  // Penalized students (>6 minus points -> Chép phạt)
+  // Penalized students (> penaltyThreshold minus points -> Chép phạt)
   const penalizedStudents = useMemo(() => {
     return students
       .map((stu) => {
@@ -210,9 +211,9 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
           schoolPenalties,
         };
       })
-      .filter((s) => s.minus > 6 || (s.schoolPenalties && s.schoolPenalties.length > 0))
+      .filter((s) => s.minus > penaltyThreshold || (s.schoolPenalties && s.schoolPenalties.length > 0))
       .sort((a, b) => b.minus - a.minus);
-  }, [students, targetRecords]);
+  }, [students, targetRecords, penaltyThreshold]);
 
   const handlePrint = () => {
     window.print();
@@ -741,7 +742,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-800">
-                  Cảnh báo: Bị trừ trên 6 điểm / tuần
+                  Cảnh báo: Bị trừ trên {penaltyThreshold} điểm / tuần
                 </h3>
                 <span className="text-[10px] text-rose-600 font-semibold block">
                   Quy chế {className}: Phải chép phạt theo quy định
@@ -769,7 +770,7 @@ export const ClassRankingView: React.FC<ClassRankingViewProps> = ({
                 <div className="p-8 text-center text-xs text-slate-500 border border-dashed border-emerald-200 bg-emerald-50/20 rounded-xl space-y-1.5">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-1" />
                   <div className="font-bold text-emerald-800 text-xs">
-                    Không có học sinh nào bị trừ trên 6 điểm tuần này!
+                    Không có học sinh nào bị trừ trên {penaltyThreshold} điểm tuần này!
                   </div>
                 </div>
               );

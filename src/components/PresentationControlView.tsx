@@ -25,10 +25,10 @@ import {
 import { PresentationStageView } from './PresentationStageView.tsx';
 import { AddPointModal } from './AddPointModal.tsx';
 import {
-  ACADEMIC_MONTHS,
-  ACADEMIC_WEEKS,
   detectAcademicMonthFromWeek,
+  getAcademicMonths,
   getAcademicWeekInfo,
+  getAcademicWeeks,
 } from '../utils/academicWeeks.ts';
 import { sortStudentsByABC } from '../utils/vietnameseSorting.ts';
 import { computeMonthlyStudentSummaries } from '../utils/monthlyStudentStats.ts';
@@ -87,13 +87,26 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
   const controlIdRef = useRef(`ctrl_${Math.random().toString(36).slice(2, 9)}`);
   const channelRef = useRef<BroadcastChannel | null>(null);
 
+  const academicWeeks = useMemo(
+    () => getAcademicWeeks(systemConfig?.startDate),
+    [systemConfig?.startDate]
+  );
+  const academicMonths = useMemo(
+    () => getAcademicMonths(systemConfig?.startDate),
+    [systemConfig?.startDate]
+  );
+
   const [state, setState] = useState<PresentationState>(() => {
-    const initial = readStoredPresentationState(selectedClassId, currentWeek);
+    const initial = readStoredPresentationState(
+      selectedClassId,
+      currentWeek,
+      systemConfig?.startDate
+    );
     return {
       ...initial,
       classId: selectedClassId,
       week: currentWeek,
-      month: detectAcademicMonthFromWeek(currentWeek).month,
+      month: detectAcademicMonthFromWeek(currentWeek, systemConfig?.startDate).month,
     };
   });
 
@@ -128,17 +141,20 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
   // Sync when top Navbar class or week changes
   useEffect(() => {
     commitState((prev) => {
-      if (prev.classId === selectedClassId && prev.week === currentWeek) return prev;
+      const nextMonth = detectAcademicMonthFromWeek(currentWeek, systemConfig?.startDate).month;
+      if (prev.classId === selectedClassId && prev.week === currentWeek && prev.month === nextMonth) {
+        return prev;
+      }
       return {
         ...prev,
         classId: selectedClassId,
         week: currentWeek,
-        month: detectAcademicMonthFromWeek(currentWeek).month,
+        month: nextMonth,
         spotlightStudentId:
           prev.classId !== selectedClassId ? null : prev.spotlightStudentId,
       };
     });
-  }, [selectedClassId, currentWeek]);
+  }, [selectedClassId, currentWeek, systemConfig?.startDate]);
 
   // Setup BroadcastChannel + Stage connection heartbeat detection
   useEffect(() => {
@@ -323,9 +339,10 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
         records,
         state.month,
         state.week,
-        classBaseScore
+        classBaseScore,
+        systemConfig?.startDate
       ),
-    [students, records, state.month, state.week, classBaseScore]
+    [students, records, state.month, state.week, classBaseScore, systemConfig?.startDate]
   );
 
   const monthlyControlList = useMemo(() => {
@@ -404,7 +421,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
     commitState((prev) => ({
       ...prev,
       week: newWeek,
-      month: detectAcademicMonthFromWeek(newWeek).month,
+      month: detectAcademicMonthFromWeek(newWeek, systemConfig?.startDate).month,
     }));
   };
 
@@ -570,7 +587,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                 onChange={(e) => handleWeekChange(parseInt(e.target.value, 10))}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-slate-800 dark:text-white outline-none cursor-pointer"
               >
-                {ACADEMIC_WEEKS.map((w) => (
+                {academicWeeks.map((w) => (
                   <option key={w.week} value={w.week}>
                     Tuần {w.week} ({w.dateRangeText})
                   </option>
@@ -833,7 +850,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                     Chọn tháng học cần trình chiếu xếp hạng 4 tổ:
                   </label>
                   <div className="flex flex-wrap gap-1.5">
-                    {ACADEMIC_MONTHS.map((m) => (
+                    {academicMonths.map((m) => (
                       <button
                         key={m.month}
                         type="button"
@@ -1026,7 +1043,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
                     Chọn tháng tổng kết:
                   </label>
                   <div className="flex flex-wrap gap-1.5">
-                    {ACADEMIC_MONTHS.map((m) => (
+                    {academicMonths.map((m) => (
                       <button
                         key={m.month}
                         type="button"
@@ -1412,6 +1429,7 @@ export const PresentationControlView: React.FC<PresentationControlViewProps> = (
           rules={rules}
           availableSubjects={systemConfig?.subjects}
           defaultSubject={systemConfig?.defaultSubject || 'Toán'}
+          schoolPenaltyMultiplier={systemConfig?.schoolPenaltyMultiplier || 2}
         />
       )}
     </div>
